@@ -672,3 +672,7 @@ class HeartIcon extends Control:
 			Vector2(s * 0.94, s * 0.42),
 			Vector2(s * 0.50, s * 0.94),
 		]), color)
+		
+## Muestra un aviso grande (lo usa el sistema de eventos).
+func show_event_banner(message: String) -> void:
+	_show_banner(message)

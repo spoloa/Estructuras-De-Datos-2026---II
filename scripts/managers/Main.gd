@@ -3,13 +3,14 @@ extends Node2D
 
 @onready var wave_manager: WaveManager = $WaveManager
 @onready var timeline: EventTimeline = $EventTimeline
+@export var hud: Control # Control es el padre de Label, así que funcionará
 
 func _ready() -> void:
 	wave_manager.wave_started.connect(_on_wave_started)
 	wave_manager.wave_completed.connect(_on_wave_completed)
-	timeline.loot_multiplier_changed.connect(_on_loot_multiplier_changed)
 	timeline.event_started.connect(_on_event_started)
 	timeline.event_ended.connect(_on_event_ended)
+	timeline.loot_multiplier_changed.connect(_on_loot_multiplier_changed)
 
 func _on_wave_started(number: int) -> void:
 	timeline.start_wave(_events_for_wave(number))
@@ -18,37 +19,68 @@ func _on_wave_completed(_number: int) -> void:
 	timeline.stop()
 	ItemDrop.reset_chances()
 
+func _on_event_started(id: String, data: Dictionary) -> void:
+	var nombre = data.get("nombre", "¡EVENTO ESPECIAL!")
+	# Hacemos que salga el texto grande usando tu HUD
+	if hud != null:
+		hud.show_event_banner(nombre)
+	print("[Main] Inicia: ", nombre)
+
+func _on_event_ended(id: String, data: Dictionary) -> void:
+	var type = data.get("type", "")
+	if type == "loot_hour" or type == "bomb_rain":
+		ItemDrop.reset_chances()
+
 func _on_loot_multiplier_changed(mult: float) -> void:
 	ItemDrop.set_chance_multiplier(mult)
 
-func _on_event_started(id: String, data: Dictionary) -> void:
-	print("[Main] Evento iniciado: %s (%s)" % [id, data.get("type", "")])
-
-func _on_event_ended(id: String, data: Dictionary) -> void:
-	print("[Main] Evento terminado: %s (%s)" % [id, data.get("type", "")])
-	if data.get("type", "") == "loot_hour":
-		ItemDrop.set_chance_multiplier(1.0)
-
+# --- GENERADOR ROGUELIKE ---
 func _events_for_wave(number: int) -> Array:
-	match number:
-		1:
-			return [
-				{"id": "f1", "start_sec": 2.0, "end_sec": 6.0, "effect_type": "frenzy",
-				 "params": {"speed_mult": 1.6}},
-				{"id": "l1", "start_sec": 5.0, "end_sec": 9.0, "effect_type": "loot_hour",
-				 "params": {"chance_mult": 2.0}},
-				{"id": "d1", "start_sec": 7.0, "end_sec": 10.0, "effect_type": "danger_zone",
-				 "params": {"radius": 120.0, "dps": 2.0}},
-			]
-		2:
-			return [
-				{"id": "l2", "start_sec": 1.0, "end_sec": 5.0, "effect_type": "loot_hour",
-				 "params": {"chance_mult": 2.0}},
-				{"id": "f2", "start_sec": 6.0, "end_sec": 10.0, "effect_type": "frenzy",
-				 "params": {"speed_mult": 1.8}},
-			]
-		_:
-			return [
-				{"id": "d3", "start_sec": 3.0, "end_sec": 8.0, "effect_type": "danger_zone",
-				 "params": {"radius": 160.0, "dps": 3.0}},
-			]
+	# Oleada 1: Cero eventos, para que el jugador aprenda
+	if number == 1:
+		return []
+		
+	var eventos_generados: Array = []
+	var pool = ["frenzy", "loot_hour", "tear_gas", "curfew", "bomb_rain"]
+	pool.shuffle() # Aleatoriza el orden
+	
+	# En oleadas tempranas salen 2 eventos, en las últimas hasta 4
+	var cantidad = randi_range(2, mini(4, number))
+	var tiempo = 4.0 
+	
+	for i in range(cantidad):
+		var tipo = pool.pop_back()
+		var duracion = randf_range(5.0, 8.0)
+		
+		# Diccionario con los nombres chéveres para el HUD
+		var nombres = {
+			"frenzy": "¡FRENESÍ!",
+			"loot_hour": "¡HORA DEL BOTÍN!",
+			"tear_gas": "¡GASES LACRIMÓGENOS!",
+			"curfew": "¡TOQUE DE QUEDA!",
+			"bomb_rain": "¡LLUVIA DE BOMBAS!"
+		}
+		
+		var evento = {
+			"id": "oleada%d_evento%d" % [number, i],
+			"nombre": nombres[tipo],
+			"start_sec": tiempo,
+			"end_sec": tiempo + duracion,
+			"effect_type": tipo,
+			"params": {}
+		}
+		
+		# Parámetros aleatorios para que cada partida sea distinta
+		if tipo == "frenzy":
+			evento["params"] = {"speed_mult": randf_range(1.5, 2.2)}
+		elif tipo == "loot_hour":
+			evento["params"] = {"chance_mult": randf_range(2.0, 3.0)}
+		elif tipo == "tear_gas":
+			evento["params"] = {"radius": randf_range(90.0, 130.0), "dps": 1.0}
+		elif tipo == "bomb_rain":
+			evento["params"] = {"bomb_mult": randf_range(2.5, 4.0)}
+		
+		eventos_generados.append(evento)
+		tiempo += duracion + randf_range(3.0, 6.0)
+		
+	return eventos_generados

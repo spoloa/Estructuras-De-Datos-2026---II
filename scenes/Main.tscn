@@ -24,9 +24,10 @@ size = Vector2(20, 491.79996)
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_kuu7v"]
 size = Vector2(29.800003, 514.6)
 
-[node name="Main" type="Node2D" unique_id=1813334530]
+[node name="Main" type="Node2D" unique_id=1813334530 node_paths=PackedStringArray("hud")]
 position = Vector2(-2, 0)
 script = ExtResource("1_bjd11")
+hud = NodePath("CanvasLayer/Label")
 
 [node name="TextureRect" type="TextureRect" parent="." unique_id=348086992]
 offset_left = -1785.0
