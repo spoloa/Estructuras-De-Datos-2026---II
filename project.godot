@@ -10,7 +10,7 @@ config_version=5
 
 [application]
 
-config/name="Bienvenido a la patria milagro"
+config/name="BIENVENIDO A LA PATRIA MILAGRO"
 run/main_scene="res://scenes/MainMenu.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://icon.svg"

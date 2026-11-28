@@ -1,5 +1,6 @@
 [gd_scene format=3 uid="uid://bxopteykr2dg5"]
 
+[ext_resource type="PackedScene" path="res://scenes/tiger.tscn" id="99_tiger"]
 [ext_resource type="Script" uid="uid://t0im44mo7rr3" path="res://scripts/managers/Main.gd" id="1_bjd11"]
 [ext_resource type="PackedScene" uid="uid://dbbpoeqhdi12b" path="res://scenes/Player.tscn" id="1_elqb8"]
 [ext_resource type="Texture2D" uid="uid://c7glof864oi4v" path="res://Tilesets/Freud (1).png" id="1_nxtc6"]
@@ -63,6 +64,7 @@ shape = SubResource("RectangleShape2D_kuu7v")
 script = ExtResource("3_0bbpv")
 shooter_scene = ExtResource("2_rarhs")
 chaser_scene = ExtResource("5_vcsgt")
+tiger_scene = ExtResource("99_tiger")
 spawn_points = [NodePath("../spawn1"), NodePath("../spawn2")]
 time_between_waves = 6.0
 spawn_interval = 2.5
