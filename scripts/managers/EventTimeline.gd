@@ -112,13 +112,17 @@ func _cleanup_node(id: String) -> void:
 			if is_instance_valid(node): node.queue_free()
 			_event_nodes.erase(key)
 
+# ... (todo tu código anterior de EventTimeline se mantiene igual hasta el _apply_effect)
+
 func _apply_effect(id: String, data: Dictionary) -> void:
 	var effect: String = data.get("type", "")
 	var params: Dictionary = data.get("params", {})
 	
 	match effect:
 		"frenzy":
-			print("[Evento] ¡Frenesí!")
+			# En lugar de hacerlos rápidos, duplicamos la XP
+			UpgradeManager.xp_multiplier = 2.0
+			print("[Evento] ¡XP Doble Activada!")
 		"loot_hour", "bomb_rain":
 			var mult: float = params.get("chance_mult", params.get("bomb_mult", 2.0))
 			loot_multiplier_changed.emit(mult)
@@ -130,13 +134,57 @@ func _apply_effect(id: String, data: Dictionary) -> void:
 			_spawn_danger_zone(id + "_2", params, true)
 			_spawn_danger_zone(id + "_3", params, true)
 			print("[Evento] ¡Gases!")
+			
 		"curfew":
+			# 1. Oscurecer casi por completo el mundo
 			var dark = CanvasModulate.new()
-			dark.color = Color(0.3, 0.3, 0.4) # Tinte oscuro
+			dark.color = Color(0.02, 0.02, 0.04) # Casi negro absoluto
 			get_tree().current_scene.add_child(dark)
-			_event_nodes[id] = dark
-			print("[Evento] Toque de queda")
+			_event_nodes[id + "_dark"] = dark
+			
+			# 2. Crear la linterna y pegarla al jugador
+			var player = get_tree().get_first_node_in_group("player")
+			if player != null:
+				var flashlight = Flashlight.new()
+				flashlight.texture = _create_cone_texture()
+				flashlight.texture_scale = 5.0 # Escala del cono (hazlo más grande si quieres)
+				flashlight.energy = 1.5 # Brillo
+				player.add_child(flashlight)
+				_event_nodes[id + "_light"] = flashlight
+			print("[Evento] Toque de queda (Linterna)")
 
+# ... (abajo del todo, fuera de _apply_effect, pega estas dos funciones)
+
+## Genera una textura de luz en forma de cono de manera procedural.
+func _create_cone_texture() -> ImageTexture:
+	var size = 256
+	var img = Image.create(size, size, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0)) # Transparente por defecto
+	var center = Vector2(size / 2.0, size / 2.0)
+	var radius = size / 2.0
+	
+	for x in size:
+		for y in size:
+			var pos = Vector2(x, y)
+			var dist = center.distance_to(pos)
+			if dist <= radius:
+				# Calcula el ángulo (0 grados = derecha, 90 = abajo, etc.)
+				var angle = rad_to_deg(center.angle_to_point(pos))
+				# Si el ángulo está entre -45 y 45 grados (apunta a la derecha)
+				if angle > -45.0 and angle < 45.0:
+					# Hace que se desvanezca hacia los bordes
+					var alpha = 1.0 - (dist / radius)
+					alpha = alpha * alpha 
+					img.set_pixel(x, y, Color(1, 1, 1, alpha))
+	return ImageTexture.create_from_image(img)
+
+## Clase interna para que la luz apunte siempre hacia el mouse.
+class Flashlight extends PointLight2D:
+	func _process(_delta: float) -> void:
+		# Calcula el ángulo desde el jugador hasta el mouse
+		var mouse_pos = get_global_mouse_position()
+		var player_pos = get_parent().global_position
+		rotation = (mouse_pos - player_pos).angle()
 func _spawn_danger_zone(id: String, params: Dictionary, random_pos: bool) -> void:
 	var scene: PackedScene = load("res://scenes/DangerZone.tscn")
 	if scene == null: return

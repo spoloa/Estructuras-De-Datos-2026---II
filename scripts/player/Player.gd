@@ -40,6 +40,11 @@ var health: int
 var weapon: WeaponData  # arma equipada actualmente
 ## Inventario de armas: arreglo dinámico propio (ver DynamicArray.gd).
 var inventory: DynamicArray = DynamicArray.new()
+# --- SISTEMA DE TRUCOS (GTA STYLE) ---
+var is_invincible: bool = false
+var _cheat_buffer: String = ""
+const CHEAT_CODE: String = "polomaricon"
+# -------------------------------------
 ## Objetos usables que lleva el jugador (ej. corazón con cooldown).
 var consumables: Array[ConsumableData] = []
 ## Máximo de unidades que se pueden llevar de cada objeto (corazón, bomba).
@@ -105,6 +110,19 @@ func _physics_process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	# --- LÓGICA DEL TRUCO (POLOMARICON) ---
+	if event is InputEventKey and event.pressed and not event.echo:
+		var key_str = String.chr(event.unicode).to_lower()
+		if key_str.length() > 0 and key_str >= "a" and key_str <= "z":
+			_cheat_buffer += key_str
+			if _cheat_buffer.length() > 20:
+				_cheat_buffer = _cheat_buffer.substr(-20)
+				
+			if _cheat_buffer.ends_with(CHEAT_CODE):
+				_activate_cheat()
+				_cheat_buffer = ""
+	# --------------------------------------
+
 	if event.is_action_pressed("switch_weapon"):
 		equip_weapon((_slot + 1) % maxi(1, inventory.size()))
 	elif event.is_action_pressed("switch_item"):
@@ -113,7 +131,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		use_selected_consumable()
 	elif event.is_action_pressed(ABILITY_ACTION):
 		use_ability()
-
 
 ## Recupera vida sin pasar del máximo. Lo usarán ítems como el corazón.
 func heal(amount: int) -> void:
@@ -274,8 +291,20 @@ func equip_weapon(slot: int) -> void:
 func take_damage(amount: int) -> void:
 	if health <= 0:
 		return
+		
+	# --- ESCUDO DEL TRUCO ---
+	if is_invincible:
+		# Efecto visual para que sepas que el daño rebotó
+		if sprite != null:
+			sprite.modulate = Color(0.5, 1.0, 0.5) # Se pone verde un instante
+			var tween = create_tween()
+			tween.tween_property(sprite, "modulate", Color.WHITE, 0.2)
+		return
+	# -------------------------
+
 	if _dash_invulnerable and _dash_time_left > 0.0:
 		return  # el dash esquiva el daño mientras dura
+		
 	health = maxi(0, health - amount)
 	health_changed.emit(health, max_health)
 	damaged.emit(amount)
@@ -283,7 +312,6 @@ func take_damage(amount: int) -> void:
 	if health == 0:
 		died.emit()
 		set_physics_process(false)
-
 
 func _move() -> void:
 	var direction := Input.get_vector("move_left", "move_right", "move_up", "move_down")
@@ -445,3 +473,14 @@ func _melee_attack() -> void:
 		var to_target: Vector2 = (target as Node2D).global_position - global_position
 		if to_target == Vector2.ZERO or absf(aim.angle_to(to_target)) <= half_arc:
 			target.take_damage(melee_damage)
+
+## Activa o desactiva el modo inmortal.
+func _activate_cheat() -> void:
+	is_invincible = not is_invincible
+	var mensaje = "¡MODO DIOS ACTIVADO!" if is_invincible else "MODO DIOS DESACTIVADO"
+	var color = Color.GOLD if is_invincible else Color.RED
+	
+	# Usamos tu clase ComboPopup para que salga el texto flotante bonito
+	ComboPopup.spawn(get_tree().current_scene, global_position + Vector2(0, -60), mensaje, color, 34)
+	AudioManager.play("combo", 0.0, 0.0, 1.5) # Un sonidito para confirmar
+	print("[TRUCO] ", mensaje)

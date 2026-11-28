@@ -15,6 +15,7 @@ extends Node
 ## Jefe final (opcional). Si se asigna, la victoria llega al destruirlo y no al acabar las oleadas.
 @export var boss_encounter: BossEncounter
 @export var end_delay: float = 1.2
+@export var timeline: EventTimeline
 
 const COLOR_COMBO: Color = Color(1.0, 0.55, 0.15)
 ## Segundos que dura la animación de muerte antes de mostrar "GAME OVER" (en la victoria se usa end_delay).
@@ -79,6 +80,10 @@ func _finish(title: String, victory: bool) -> void:
 	if _finished:
 		return
 	_finished = true
+	
+	if timeline != null:
+		timeline.stop()
+		
 	# Se guarda de inmediato (antes de la espera): si cierran el juego en ese momento no se pierde.
 	var result: Dictionary = ScoreManager.submit(victory, PlayerProfile.nickname)
 	ScreenManager.pause_enabled = false  # ya no tiene sentido pausar

@@ -6,6 +6,8 @@ extends Node2D
 @export var hud: Control # Control es el padre de Label, así que funcionará
 
 func _ready() -> void:
+	randomize() # <--- Agrega esta línea para que Godot genere una semilla nueva cada vez
+	
 	wave_manager.wave_started.connect(_on_wave_started)
 	wave_manager.wave_completed.connect(_on_wave_completed)
 	timeline.event_started.connect(_on_event_started)
@@ -28,8 +30,12 @@ func _on_event_started(id: String, data: Dictionary) -> void:
 
 func _on_event_ended(id: String, data: Dictionary) -> void:
 	var type = data.get("type", "")
+	
 	if type == "loot_hour" or type == "bomb_rain":
 		ItemDrop.reset_chances()
+	elif type == "frenzy":
+		UpgradeManager.xp_multiplier = 1.0 # <--- Vuelve a la normalidad
+		print("[Evento] XP normal restaurada")
 
 func _on_loot_multiplier_changed(mult: float) -> void:
 	ItemDrop.set_chance_multiplier(mult)
@@ -42,19 +48,20 @@ func _events_for_wave(number: int) -> Array:
 		
 	var eventos_generados: Array = []
 	var pool = ["frenzy", "loot_hour", "tear_gas", "curfew", "bomb_rain"]
-	pool.shuffle() # Aleatoriza el orden
+	pool.shuffle() # Mezcla el mazo de eventos
 	
 	# En oleadas tempranas salen 2 eventos, en las últimas hasta 4
 	var cantidad = randi_range(2, mini(4, number))
-	var tiempo = 4.0 
+	
+	# El primer evento puede salir entre el segundo 2 y el 6
+	var tiempo = randf_range(2.0, 6.0)
 	
 	for i in range(cantidad):
-		var tipo = pool.pop_back()
-		var duracion = randf_range(5.0, 8.0)
+		var tipo = pool.pop_back() # Saca un evento al azar del mazo
+		var duracion = 10.0 if tipo == "curfew" else randf_range(5.0, 8.0)
 		
-		# Diccionario con los nombres chéveres para el HUD
 		var nombres = {
-			"frenzy": "¡FRENESÍ!",
+			"frenzy": "¡CONOCIMIENTO DOBLE!",
 			"loot_hour": "¡HORA DEL BOTÍN!",
 			"tear_gas": "¡GASES LACRIMÓGENOS!",
 			"curfew": "¡TOQUE DE QUEDA!",
@@ -70,9 +77,8 @@ func _events_for_wave(number: int) -> Array:
 			"params": {}
 		}
 		
-		# Parámetros aleatorios para que cada partida sea distinta
 		if tipo == "frenzy":
-			evento["params"] = {"speed_mult": randf_range(1.5, 2.2)}
+			evento["params"] = {"speed_mult": 2.0} # (Aunque ya no se usa, es bueno dejarlo por si acaso)
 		elif tipo == "loot_hour":
 			evento["params"] = {"chance_mult": randf_range(2.0, 3.0)}
 		elif tipo == "tear_gas":
@@ -81,6 +87,9 @@ func _events_for_wave(number: int) -> Array:
 			evento["params"] = {"bomb_mult": randf_range(2.5, 4.0)}
 		
 		eventos_generados.append(evento)
-		tiempo += duracion + randf_range(3.0, 6.0)
+		
+		# El siguiente evento saldrá después de que termine el actual, 
+		# más un espacio aleatorio de entre 2 y 5 segundos.
+		tiempo += duracion + randf_range(2.0, 5.0)
 		
 	return eventos_generados

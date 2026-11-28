@@ -1,6 +1,5 @@
 [gd_scene format=3 uid="uid://bxopteykr2dg5"]
 
-[ext_resource type="PackedScene" path="res://scenes/tiger.tscn" id="99_tiger"]
 [ext_resource type="Script" uid="uid://t0im44mo7rr3" path="res://scripts/managers/Main.gd" id="1_bjd11"]
 [ext_resource type="PackedScene" uid="uid://dbbpoeqhdi12b" path="res://scenes/Player.tscn" id="1_elqb8"]
 [ext_resource type="Texture2D" uid="uid://c7glof864oi4v" path="res://Tilesets/Freud (1).png" id="1_nxtc6"]
@@ -15,6 +14,7 @@
 [ext_resource type="PackedScene" path="res://scenes/boss/BossArena.tscn" id="20_arena"]
 [ext_resource type="Script" uid="uid://crvn3qly5qjh2" path="res://scripts/boss/BossEncounter.gd" id="21_encounter"]
 [ext_resource type="PackedScene" path="res://scenes/boss/TankBoss.tscn" id="22_tank"]
+[ext_resource type="PackedScene" path="res://scenes/tiger.tscn" id="99_tiger"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_rkej8"]
 size = Vector2(4168, 60)
@@ -28,9 +28,10 @@ size = Vector2(20, 491.79996)
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_kuu7v"]
 size = Vector2(29.800003, 514.6)
 
-[node name="Main" type="Node2D" unique_id=1813334530]
+[node name="Main" type="Node2D" unique_id=1813334530 node_paths=PackedStringArray("hud")]
 position = Vector2(-2, 0)
 script = ExtResource("1_bjd11")
+hud = NodePath("CanvasLayer/Label")
 
 [node name="TextureRect" type="TextureRect" parent="." unique_id=348086992]
 offset_left = -1785.0
@@ -88,12 +89,13 @@ position = Vector2(1928, -690)
 [node name="spawn2" type="Marker2D" parent="." unique_id=162030113]
 position = Vector2(-1641, -683)
 
-[node name="GameFlow" type="Node" parent="." unique_id=1953034399 node_paths=PackedStringArray("player", "wave_manager", "boss_encounter")]
+[node name="GameFlow" type="Node" parent="." unique_id=1953034399 node_paths=PackedStringArray("player", "wave_manager", "boss_encounter", "timeline")]
 script = ExtResource("7_nxtc6")
 player = NodePath("../Player")
 wave_manager = NodePath("../WaveManager")
 boss_encounter = NodePath("../BossEncounter")
 end_delay = 1.5
+timeline = NodePath("../EventTimeline")
 
 [node name="EventTimeline" type="Node" parent="." unique_id=1729460774]
 script = ExtResource("11_wp0k4")
