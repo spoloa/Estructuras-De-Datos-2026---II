@@ -26,6 +26,10 @@ enum AttackType { PROJECTILE, MELEE }
 @export var icon: Texture2D
 ## Tipo de ataque del arma.
 @export var attack_type: AttackType = AttackType.PROJECTILE
+## Sonido al disparar (nombre registrado en AudioManager.SFX: "shoot", "shotgun", "bazooka"...).
+@export var shoot_sound: String = "shoot"
+## Volumen de ese sonido en dB (0 = normal, negativo = más bajo).
+@export var shoot_volume_db: float = -6.0
 
 @export_group("Cohete (bazuca)")
 ## Escena del cohete (Rocket.tscn). Si queda vacía, el arma dispara balas normales.

@@ -12,11 +12,11 @@ extends MenuScreen
 ## Tamaño de cada casilla de la ventana 1 en píxeles.
 const SLOT_SIZE: float = 64.0
 ## Ancho de cada botón de mejora de la ventana 2.
-const NODE_WIDTH: float = 132.0
+const NODE_WIDTH: float = 150.0
 const NODE_HEIGHT: float = 52.0
 ## Ancho de las ventanas.
 const OWNED_WIDTH: float = 300.0
-const TREE_WIDTH: float = 580.0
+const TREE_WIDTH: float = 664.0
 ## Alto de la zona con scroll del árbol.
 const TREE_HEIGHT: float = 215.0
 
@@ -52,7 +52,7 @@ func _ready() -> void:
 	_build_owned_window()
 	_build_tree_window()
 
-	add_button(box, "Cerrar  [U]", ScreenManager.pop_screen).grab_focus()
+	add_button(box, "Cerrar  [%s]" % SettingsManager.hint("open_upgrades"), ScreenManager.pop_screen).grab_focus()
 	_refresh()
 
 
@@ -131,7 +131,7 @@ func _make_detail(width: float) -> Label:
 # ---------------------------------------------------------------------------
 
 func _refresh() -> void:
-	_xp_label.text = "XP: %d        [U] o [Esc] para cerrar" % UpgradeManager.xp
+	_xp_label.text = "XP: %d        [%s] o [Esc] para cerrar" % [UpgradeManager.xp, SettingsManager.hint("open_upgrades")]
 	_clear(_slots_grid)
 	_clear(_tree_box)
 	_fill_owned()
@@ -277,7 +277,7 @@ func _add_node_button(row: HBoxContainer, node: NaryNode) -> void:
 	button.custom_minimum_size = Vector2(NODE_WIDTH, NODE_HEIGHT)
 	button.text = "Nivel 1\n%s" % line2 if data.level == 1 else "%s\n%s" % [data.display_name, line2]
 	button.clip_text = true
-	button.add_theme_font_size_override("font_size", 14)
+	button.add_theme_font_size_override("font_size", 13)
 	button.disabled = not UpgradeManager.can_buy(node)
 	for state in ["normal", "pressed", "disabled"]:
 		button.add_theme_stylebox_override(state, _flat(bg, border))

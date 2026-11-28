@@ -1,6 +1,6 @@
 class_name MainMenu
 extends MenuScreen
-## Menú principal: Jugar, Ranking, Cambiar nombre, Controles y Salir.
+## Menú principal: Jugar, Ranking, Controles, Opciones, Cambiar nombre y Salir.
 ##
 ## Hereda de MenuScreen (igual que PauseMenu y OptionsMenu) para reutilizar
 ## build_layout() y add_button(). Es la raíz de la escena MainMenu.tscn.
@@ -11,24 +11,24 @@ extends MenuScreen
 ## Escena del juego. Cambiar aquí si el nivel principal se mueve o se renombra.
 const GAME_SCENE: String = "res://scenes/Main.tscn"
 
-const CONTROLS_TEXT: String = "Mover: W A S D\nDisparar: clic izquierdo (hacia el mouse)\nUsar objeto: clic derecho (hacia el mouse)\nCambiar arma: Q\nCambiar objeto: E\nHabilidad (dash): Shift izquierdo\nPausa / volver atrás: Esc"
-
-var _controls_label: Label
 var _player_label: Label
 
 
 func _ready() -> void:
 	# En el menú principal Esc no debe abrir la pausa.
 	ScreenManager.pause_enabled = false
+	UpgradeManager.reset()  # al volver al menú se descarta la XP y las mejoras de la partida anterior
 	AudioManager.play_music("menu")
 
 	var game_title: String = ProjectSettings.get_setting("application/config/name", "Juego")
 	var box := build_layout(game_title)
 
 	# build_layout() crea primero un fondo semitransparente: aquí lo volvemos sólido.
-	(get_child(0) as ColorRect).color = Color(0.07, 0.07, 0.1, 1.0)
+	(get_child(0) as ColorRect).color = Color(0.03, 0.03, 0.04, 1.0)
+	(get_child(1).get_child(0) as PanelContainer).custom_minimum_size.x = 480  # antes de agregar el resplandor (cambia los índices)
+	_add_backdrop()
 	# El primer hijo de la columna es el título: lo hacemos más grande.
-	(box.get_child(0) as Label).add_theme_font_size_override("font_size", 32)
+	(box.get_child(0) as Label).add_theme_font_size_override("font_size", 40)
 
 	_player_label = Label.new()
 	_player_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -39,15 +39,17 @@ func _ready() -> void:
 
 	add_button(box, "Jugar", _on_play_pressed).grab_focus()
 	add_button(box, "Ranking", _on_ranking_pressed)
-	add_button(box, "Cambiar nombre", _on_change_name_pressed)
 	add_button(box, "Controles", _on_controls_pressed)
+	add_button(box, "Opciones", _on_options_pressed)
+	add_button(box, "Cambiar nombre", _on_change_name_pressed)
 	add_button(box, "Salir", get_tree().quit)
 
-	_controls_label = Label.new()
-	_controls_label.text = CONTROLS_TEXT
-	_controls_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_controls_label.visible = false
-	box.add_child(_controls_label)
+	var footer := Label.new()
+	footer.text = "Estructuras de Datos · 2026-II"
+	footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	footer.add_theme_font_size_override("font_size", 14)
+	footer.add_theme_color_override("font_color", COLOR_TEXT_DIM)
+	box.add_child(footer)
 
 	# Primera vez (o perfil borrado): se pide el nombre antes de jugar.
 	if not PlayerProfile.has_nickname():
@@ -81,6 +83,33 @@ func _on_ranking_pressed() -> void:
 	ScreenManager.push_screen(RankingScreen.new())
 
 
-## Muestra u oculta la lista de controles.
+## Abre la pantalla para ver y cambiar los controles.
 func _on_controls_pressed() -> void:
-	_controls_label.visible = not _controls_label.visible
+	ScreenManager.push_screen(ControlsScreen.new())
+
+
+## Abre las opciones (sonido y acceso a los controles).
+func _on_options_pressed() -> void:
+	ScreenManager.push_screen(OptionsMenu.new())
+
+
+## Fondo del menú: un resplandor cálido en el centro que se oscurece hacia los bordes.
+func _add_backdrop() -> void:
+	var gradient := Gradient.new()
+	gradient.set_color(0, Color(0.20, 0.14, 0.07, 1.0))
+	gradient.set_color(1, Color(0.02, 0.02, 0.03, 1.0))
+	var texture := GradientTexture2D.new()
+	texture.gradient = gradient
+	texture.fill = GradientTexture2D.FILL_RADIAL
+	texture.fill_from = Vector2(0.5, 0.5)
+	texture.fill_to = Vector2(1.0, 0.5)
+	texture.width = 512
+	texture.height = 512
+	var glow := TextureRect.new()
+	glow.texture = texture
+	glow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	glow.stretch_mode = TextureRect.STRETCH_SCALE
+	glow.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(glow)
+	move_child(glow, 1)  # justo encima del fondo y debajo del panel

@@ -68,6 +68,14 @@ const DASH_ALPHA: float = 0.45
 var _dash_time_left: float = 0.0
 var _dash_velocity: Vector2 = Vector2.ZERO
 var _dash_invulnerable: bool = false
+## true durante el dash "Bomba de humo" (nivel 3): atraviesa balas y enemigos.
+var _dash_phasing: bool = false
+var _saved_collision_layer: int = 1
+var _trail_timer: float = 0.0
+## Cada cuántos segundos deja una nube de humo mientras hace el dash de humo.
+const SMOKE_TRAIL_INTERVAL: float = 0.035
+## Opacidad del jugador mientras es humo.
+const SMOKE_ALPHA: float = 0.25
 
 @onready var sprite: AnimatedSprite2D = $AnimatedSprite2D
 
@@ -322,8 +330,20 @@ func _start_dash(data: AbilityData) -> bool:
 	_dash_velocity = dir.normalized() * (distance / duration)
 	_dash_time_left = duration
 	_dash_invulnerable = data.dash_invulnerable
+	# Mejora nivel 3 ("Bomba de humo"): durante el impulso te vuelves humo. Se pone la capa de
+	# colisión en 0: las balas, los enemigos y las zonas de peligro dejan de "verte" y te atraviesan.
+	_dash_phasing = UpgradeManager.stat(data.display_name, "dash_phase", 0.0) > 0.0
+	if _dash_phasing:
+		_dash_invulnerable = true
+		_saved_collision_layer = collision_layer
+		collision_layer = 0
+		_trail_timer = 0.0
+		SmokePuff.spawn(get_tree().current_scene, global_position, 1.2)
+		AudioManager.play("smoke", -3.0, 0.05)
+	else:
+		AudioManager.play("dash", -4.0, 0.06)
 	if sprite != null:
-		sprite.modulate.a = DASH_ALPHA
+		sprite.modulate.a = SMOKE_ALPHA if _dash_phasing else DASH_ALPHA
 	return true
 
 
@@ -332,10 +352,19 @@ func _dash_step(delta: float) -> void:
 	_dash_time_left -= delta
 	velocity = _dash_velocity
 	move_and_slide()
+	if _dash_phasing:
+		_trail_timer -= delta
+		if _trail_timer <= 0.0:
+			_trail_timer = SMOKE_TRAIL_INTERVAL
+			SmokePuff.spawn(get_tree().current_scene, global_position, 0.8)
 	if _dash_time_left <= 0.0:
 		_dash_time_left = 0.0
 		_dash_invulnerable = false
 		velocity = Vector2.ZERO
+		if _dash_phasing:
+			_dash_phasing = false
+			collision_layer = _saved_collision_layer  # vuelve a ser sólido
+			SmokePuff.spawn(get_tree().current_scene, global_position, 1.0)
 		if sprite != null:
 			sprite.modulate.a = 1.0
 
@@ -349,7 +378,7 @@ func _shoot() -> void:
 		AudioManager.play("swing", -2.0, 0.1)
 		_melee_attack()
 	else:
-		AudioManager.play("shoot", -6.0, 0.08)
+		AudioManager.play(weapon.shoot_sound, weapon.shoot_volume_db, 0.06)
 		_fire_projectiles()
 
 
@@ -363,6 +392,7 @@ func _fire_projectiles() -> void:
 	var pellets: int = maxi(1, roundi(UpgradeManager.stat(key, "bullets_per_shot", weapon.bullets_per_shot)))
 	var damage: int = roundi(UpgradeManager.stat(key, "damage", weapon.damage))
 	var blast: float = UpgradeManager.stat(key, "blast_radius", weapon.blast_radius)
+	var pierce: int = roundi(UpgradeManager.stat(key, "pierce", 0.0))  # enemigos que atraviesa cada bala
 	for i in pellets:
 		var angle := deg_to_rad(randf_range(-weapon.spread_degrees, weapon.spread_degrees))
 		var dir := base_dir.rotated(angle)
@@ -376,6 +406,7 @@ func _fire_projectiles() -> void:
 			get_tree().current_scene.add_child(bullet)
 			bullet.global_position = global_position
 			bullet.setup(dir, weapon.bullet_speed, damage, weapon.bullet_lifetime, self)
+			bullet.pierce_left = pierce
 
 
 ## Golpe cuerpo a cuerpo: daña a todo lo que esté dentro del alcance y del arco hacia el mouse.

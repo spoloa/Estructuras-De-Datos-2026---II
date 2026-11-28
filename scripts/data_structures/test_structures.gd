@@ -6,6 +6,8 @@ extends Node
 
 const ScoreManagerScript := preload("res://scripts/managers/ScoreManager.gd")
 const PlayerProfileScript := preload("res://scripts/managers/PlayerProfile.gd")
+const UpgradeManagerScript := preload("res://scripts/managers/UpgradeManager.gd")
+const SettingsManagerScript := preload("res://scripts/managers/SettingsManager.gd")
 
 var _passed: int = 0
 var _failed: int = 0
@@ -27,6 +29,8 @@ func _ready() -> void:
 	_test_combo_and_bonus()
 	_test_ranking_limit()
 	_test_interval_tree()
+	_test_upgrade_changes()
+	_test_settings()
 	print("--- Resultado: %d OK, %d fallos ---" % [_passed, _failed])
 
 
@@ -517,3 +521,75 @@ func _test_ranking_limit() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	for n in [sm, big, small]:
 		n.free()
+
+
+## Mejoras cambiadas: escopeta (cadencia y doble cañón) y dash nivel 3 (bomba de humo).
+func _test_upgrade_changes() -> void:
+	var tree: NaryTree = UpgradeCatalog.build_tree()
+	var um: Node = UpgradeManagerScript.new()
+	um.tree = tree
+	var shotgun_base: NaryNode = tree.find(func(n: NaryNode) -> bool: return (n.value as UpgradeData).id == "escopeta_1")
+	um._base_nodes["Escopeta"] = shotgun_base
+	um._purchased["escopeta_2"] = true
+	_check(is_equal_approx(um.stat("Escopeta", "fire_rate", 0.5), 1.1), "Escopeta nivel 2: la cadencia sube de 0.5 a 1.1 disparos/s")
+	_check(um.stat("Escopeta", "damage", 2.0) == 2.0 and um.stat("Escopeta", "pierce", 0.0) == 0.0, "Escopeta nivel 2: no toca daño ni perforación")
+	um._purchased["escopeta_3"] = true
+	_check(um.stat("Escopeta", "bullets_per_shot", 5.0) == 9.0 and um.stat("Escopeta", "pierce", 0.0) == 1.0, "Escopeta nivel 3: 9 perdigones que atraviesan 1 enemigo")
+	_check(um.stat("Escopeta", "damage", 2.0) == 2.0, "Escopeta nivel 3: ya no es solo +1 de daño")
+	var dash_base: NaryNode = tree.find(func(n: NaryNode) -> bool: return (n.value as UpgradeData).id == "dash_1")
+	um._base_nodes["Dash"] = dash_base
+	_check(um.stat("Dash", "dash_phase", 0.0) == 0.0, "Dash: sin la mejora 3 no atraviesa nada")
+	um._purchased["dash_2"] = true
+	_check(um.stat("Dash", "dash_phase", 0.0) == 0.0, "Dash nivel 2: tampoco")
+	um._purchased["dash_3"] = true
+	_check(um.stat("Dash", "dash_phase", 0.0) > 0.0 and ((dash_base.children[0].children[0].value as UpgradeData).display_name == "Bomba de humo"), "Dash nivel 3: bomba de humo (atraviesa)")
+	um.reset()
+	_check(um.stat("Escopeta", "bullets_per_shot", 5.0) == 5.0 and um.stat("Dash", "dash_phase", 0.0) == 0.0, "reset borra las mejoras compradas")
+	um.free()
+
+
+## Controles reasignables y volumen (sin escribir el archivo de ajustes real).
+func _test_settings() -> void:
+	var sm: Node = SettingsManagerScript.new()
+	sm.autosave = false
+	sm.ensure_actions()
+	sm.reset_bindings()
+	# Guardar y leer un control.
+	var shift: InputEvent = sm.default_event("dash")
+	var back: InputEvent = sm.event_from_dict(sm.event_to_dict(shift))
+	_check(back != null and sm.same_input(shift, back), "Ajustes: un control se guarda y se lee igual (Shift izq.)")
+	var mouse: InputEvent = sm.event_from_dict(sm.event_to_dict(sm.default_event("shoot")))
+	_check(mouse is InputEventMouseButton and (mouse as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT, "Ajustes: el clic izquierdo se guarda y se lee igual")
+	_check(sm.event_from_dict({"type": "key", "code": 0}) == null and sm.event_from_dict("basura") == null, "Ajustes: datos dañados se ignoran")
+	# Textos.
+	_check(sm.binding_text("switch_item") == "E" and sm.binding_text("shoot") == "Clic izq." and sm.binding_text("dash") == "Shift izq.", "Ajustes: textos de las teclas de fábrica")
+	# Reasignar a una tecla libre.
+	var key_f := InputEventKey.new()
+	key_f.physical_keycode = KEY_F
+	_check(sm.rebind("switch_item", key_f) == SettingsManager.Result.OK and sm.binding_text("switch_item") == "F", "Ajustes: reasignar a una tecla libre")
+	# Tecla repetida: se intercambian.
+	var key_w := InputEventKey.new()
+	key_w.physical_keycode = KEY_W
+	_check(sm.rebind("switch_item", key_w) == SettingsManager.Result.SWAPPED, "Ajustes: usar la tecla de otra acción las intercambia")
+	_check(sm.binding_text("switch_item") == "W" and sm.binding_text("move_up") == "F", "Ajustes: la otra acción recibe la tecla anterior")
+	# Esc reservado.
+	var esc := InputEventKey.new()
+	esc.physical_keycode = KEY_ESCAPE
+	_check(sm.rebind("shoot", esc) == SettingsManager.Result.RESERVED and sm.binding_text("shoot") == "Clic izq.", "Ajustes: Esc no se puede asignar")
+	# Un botón del mouse sí.
+	var right := InputEventMouseButton.new()
+	right.button_index = MOUSE_BUTTON_RIGHT
+	_check(sm.rebind("dash", right) == SettingsManager.Result.SWAPPED and sm.binding_text("dash") == "Clic der.", "Ajustes: el mouse también se puede asignar")
+	sm.reset_bindings()
+	_check(sm.binding_text("move_up") == "W" and sm.binding_text("dash") == "Shift izq.", "Ajustes: restablecer vuelve a los controles de fábrica")
+	# Volumen.
+	AudioBuses.ensure()
+	sm.set_volume("music", 0.5)
+	_check(is_equal_approx(sm.get_volume("music"), 0.5), "Ajustes: volumen de la música")
+	sm.set_volume("sfx", 2.0)
+	_check(is_equal_approx(sm.get_volume("sfx"), 1.0), "Ajustes: el volumen no pasa de 100 %")
+	sm.set_volume("master", 0.0)
+	_check(sm.get_volume("master") == 0.0, "Ajustes: volumen 0 silencia")
+	sm.reset_volumes()
+	_check(is_equal_approx(sm.get_volume("master"), 1.0) and is_equal_approx(sm.get_volume("music"), 1.0), "Ajustes: restablecer sonido deja todo al 100 %")
+	sm.free()

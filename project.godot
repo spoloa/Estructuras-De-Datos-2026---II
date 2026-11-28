@@ -17,6 +17,7 @@ config/icon="res://icon.svg"
 
 [autoload]
 
+SettingsManager="*res://scripts/managers/SettingsManager.gd"
 ScreenManager="*uid://c8tvysgb2wjig"
 ScoreManager="*res://scripts/managers/ScoreManager.gd"
 UpgradeManager="*res://scripts/managers/UpgradeManager.gd"

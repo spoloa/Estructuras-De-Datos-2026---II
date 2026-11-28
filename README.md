@@ -115,6 +115,10 @@ Raíz
 
 **Objetos apilables y drops sin repetir:** los corazones y las bombas se apilan en el inventario (`Player.add_consumable`, máximo 9 por tipo) y cada uso gasta una unidad, además de respetar su cooldown. Las armas y el dash no se sueltan si el jugador ya los tiene o si ya hay uno igual en el suelo (`ItemPickup.is_on_floor`), y al recoger uno se borran los demás del suelo.
 
+**Ajustes (controles y sonido):** `SettingsManager` (Autoload, debe ir antes de `AudioManager`) guarda en `user://settings.cfg` los controles reasignables (`ControlsScreen`) y tres volúmenes: general, música y efectos (`OptionsMenu`). Los volúmenes usan los buses `Master`, `Musica` y `Efectos`, que crea `AudioBuses.gd` por código. Si el jugador elige una tecla que ya usa otra acción, las dos se intercambian. Los efectos nuevos (escopeta, bazuca, dash y humo) los genera `tools/generar_sonidos.py`.
+
+**Mejoras especiales:** la *Escopeta* nivel 2 ("Recámara rápida") dispara más del doble de rápido y el nivel 3 ("Doble cañón") suma 4 perdigones que atraviesan a un enemigo (`pierce`, lo lee `Bullet.gd`). El *Dash* nivel 3 ("Bomba de humo", `dash_phase`) pone la capa de colisión del jugador en 0 mientras dura el impulso: las balas, los enemigos y las zonas de peligro dejan de detectarlo y lo atraviesan, con una estela de humo (`SmokePuff`). Se reinician con `UpgradeManager.reset()`, que llaman `GameFlow` y el menú principal.
+
 **Para agregar o balancear mejoras** solo hay que editar las tablas de `UpgradeCatalog.gd`.
 
 **Archivos:** `scripts/data_structures/NaryNode.gd` y `NaryTree.gd` (estructura), `scripts/upgrades/UpgradeData.gd` y `UpgradeCatalog.gd` (datos y árbol), `scripts/managers/UpgradeManager.gd` (XP y reglas), `scripts/ui/UpgradeScreen.gd` (interfaz).

@@ -15,9 +15,11 @@ extends RefCounted
 ##   habilidades -> AbilityData.display_name    (Dash)
 ##
 ## Stats que entiende el juego (las lee Player.gd a través de UpgradeManager.stat()):
-##   armas:       damage, fire_rate, bullets_per_shot, blast_radius, melee_range
+##   armas:       damage, fire_rate, bullets_per_shot, blast_radius, melee_range,
+##                pierce (cuántos enemigos más atraviesa cada bala)
 ##   objetos:     heal_amount, cooldown, damage, blast_radius
-##   habilidades: cooldown, dash_distance
+##   habilidades: cooldown, dash_distance,
+##                dash_phase (si es mayor que 0 el dash atraviesa balas y enemigos: "bomba de humo")
 ## El nivel 1 (base) es lo que ya está en los .tres y no tiene mods.
 
 const WEAPONS: Dictionary = {
@@ -26,8 +28,8 @@ const WEAPONS: Dictionary = {
 		{"name": "Punta hueca", "desc": "Cada bala hace +1 de daño.", "cost": 35, "mods": {"damage": 1}},
 	],
 	"Escopeta": [
-		{"name": "Cartuchos extra", "desc": "+2 perdigones por disparo.", "cost": 20, "mods": {"bullets_per_shot": 2}},
-		{"name": "Recámara rápida", "desc": "Más cadencia y +1 de daño por perdigón.", "cost": 40, "mods": {"fire_rate": 0.3, "damage": 1}},
+		{"name": "Recámara rápida", "desc": "Dispara más del doble de rápido.", "cost": 25, "mods": {"fire_rate": 0.6}},
+		{"name": "Doble cañón", "desc": "+4 perdigones y cada uno atraviesa un enemigo.", "cost": 45, "mods": {"bullets_per_shot": 4, "pierce": 1}},
 	],
 	"Bazuca": [
 		{"name": "Ojiva grande", "desc": "Explosión más ancha y +3 de daño.", "cost": 25, "mods": {"blast_radius": 60.0, "damage": 3}},
@@ -53,7 +55,7 @@ const CONSUMABLES: Dictionary = {
 const ABILITIES: Dictionary = {
 	"Dash": [
 		{"name": "Piernas ligeras", "desc": "Se recarga 1 segundo más rápido.", "cost": 15, "mods": {"cooldown": -1.0}},
-		{"name": "Impulso largo", "desc": "El dash llega 100 píxeles más lejos.", "cost": 30, "mods": {"dash_distance": 100.0}},
+		{"name": "Bomba de humo", "desc": "Te vuelves humo: atraviesas balas y enemigos mientras te mueves.", "cost": 35, "mods": {"dash_phase": 1, "dash_distance": 60.0}},
 	],
 }
 

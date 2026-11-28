@@ -6,6 +6,8 @@ var speed: float = 600.0
 var damage: int = 1
 var shooter: Node = null   # quién la disparó
 var shooter_is_enemy: bool = false
+## Cuántos enemigos más puede atravesar la bala después del primero (mejora de la escopeta).
+var pierce_left: int = 0
 
 ## Zona de juego (borde interior de las paredes). Fuera de ella la bala se destruye.
 const ARENA := Rect2(-1789, -778, 3862, 2172)
@@ -14,6 +16,8 @@ const ARENA := Rect2(-1789, -778, 3862, 2172)
 const WALL_GRACE_DISTANCE: float = 60.0
 
 var _start: Vector2 = Vector2.ZERO
+## Cuerpos que ya recibieron daño de esta bala (para no golpear dos veces al mismo mientras la atraviesa).
+var _already_hit: Dictionary = {}
 
 func _ready() -> void:
 	body_entered.connect(_on_body_entered)
@@ -47,5 +51,11 @@ func _on_body_entered(body: Node) -> void:
 	if shooter_is_enemy and body.is_in_group("enemy"):
 		return
 	if body.has_method("take_damage"):
+		if _already_hit.has(body):
+			return
+		_already_hit[body] = true
 		body.take_damage(damage)
+		if pierce_left > 0 and body.is_in_group("enemy"):
+			pierce_left -= 1
+			return  # atraviesa al enemigo y sigue su camino
 	queue_free()

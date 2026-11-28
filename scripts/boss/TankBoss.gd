@@ -1,0 +1,595 @@
+class_name TankBoss
+extends CharacterBody2D
+## Jefe final: la tanqueta del ESMAD.
+##
+## FASE 1 (blindada): la tanqueta no hace nada y no recibe daño. Por la puerta trasera salen
+##   escuadrones de agentes (con escudo y con lanzagás). Hay que derrotarlos a todos.
+## FASE 2 (expuesta): se activan los cañones de agua del techo y la tanqueta ataca con chorros
+##   (barrido, seguimiento, cruzado) y, cuando está enfurecida (poca vida), embiste.
+##
+## Quien la maneja es BossEncounter: llama a setup() y luego a start().
+
+signal armor_progress(cleared: int, total: int)
+signal health_changed(current: int, maximum: int)
+signal phase_changed(phase: int)
+signal enraged
+## Se emite cuando muere un agente de la tanqueta (type = "shooter" para el puntaje).
+signal agent_defeated(type: String)
+signal defeated
+
+## Vida de la fase 2.
+@export var max_health: int = 300
+@export var agent_shield_scene: PackedScene
+@export var agent_gas_scene: PackedScene
+
+## Escuadrones de la fase 1: cuántos agentes de cada tipo salen en cada uno. Edita a gusto.
+const SQUADS: Array[Dictionary] = [
+	{"shield": 2, "gas": 1},
+	{"shield": 3, "gas": 2},
+	{"shield": 3, "gas": 3},
+]
+## Segundos entre un agente y el siguiente al salir de la puerta.
+const AGENT_INTERVAL: float = 0.9
+## Descanso (s) entre escuadrones.
+const SQUAD_BREAK: float = 2.4
+
+## Tamaño de un "píxel" del dibujo en pantalla (el sprite de la tanqueta es de 128x80 px).
+const PIXEL: float = 4.0
+const CANNON_POS: Array[Vector2] = [Vector2(-144.0, -100.0), Vector2(144.0, -112.0)]
+const NOZZLE_DISTANCE: float = 100.0
+const HATCH_EXIT := Vector2(262.0, 96.0)
+const DRIVE_SPEED: float = 175.0
+const CHARGE_SPEED: float = 640.0
+const BODY_HALF := Vector2(235.0, 107.0)   # mitad del tamaño del cuerpo (para ariete y chispas)
+
+enum State { IDLE, DRIVE, TELEGRAPH, FIRE, RECOVER, CHARGE_TELE, CHARGE, STUN, DEAD }
+enum Pattern { SWEEP, TRACK, CROSS, CHARGE }
+
+var phase: int = 1
+var health: int = 0
+var enraged_mode: bool = false
+
+var _arena: Rect2 = Rect2(-1200, -700, 2400, 1400)
+var _player: Player = null
+var _state: State = State.IDLE
+var _state_time: float = 0.0
+var _halted: bool = false
+var _dead: bool = false
+var _vulnerable: bool = false
+var _agents: Array = []
+var _total_agents: int = 0
+var _cleared_agents: int = 0
+var _jets: Array[WaterJet] = []
+var _pattern: Pattern = Pattern.SWEEP
+var _aim_from: Array[float] = [0.0, 0.0]
+var _aim_to: Array[float] = [0.0, 0.0]
+var _drive_target: Vector2 = Vector2.ZERO
+var _charge_dir: Vector2 = Vector2.RIGHT
+var _charge_hit: bool = false
+var _contact_cooldown: float = 0.0
+var _last_ping_msec: int = 0
+var _time: float = 0.0
+var _sirens: Sirens
+var _steam: CPUParticles2D
+
+@onready var body: AnimatedSprite2D = $Body
+@onready var hatch: AnimatedSprite2D = $Hatch
+@onready var cannons: Array[Node2D] = [$CannonFront, $CannonRear]
+
+
+func _ready() -> void:
+	add_to_group("boss")
+	body.sprite_frames = EsmadSprites.tank()
+	body.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	body.play(&"idle")
+	hatch.sprite_frames = EsmadSprites.hatch()
+	hatch.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	hatch.play(&"closed")
+	for i in cannons.size():
+		cannons[i].position = CANNON_POS[i]
+		cannons[i].visible = false          # en la fase 1 los cañones están guardados
+		cannons[i].scale = Vector2.ZERO
+		var jet := WaterJet.new()
+		add_child(jet)
+		jet.z_index = 6
+		_jets.append(jet)
+	_sirens = Sirens.new()
+	_sirens.position = Vector2((44.0 - 64.0) * PIXEL, (15.5 - 40.0) * PIXEL)
+	_sirens.z_index = 5
+	add_child(_sirens)
+	_steam = _make_steam()
+	add_child(_steam)
+	health = max_health
+
+
+## Le dice a la tanqueta dónde está la arena y quién es el jugador.
+func setup(arena_rect: Rect2, player: Player) -> void:
+	_arena = arena_rect
+	_player = player
+
+
+## Empieza el combate (fase 1).
+func start() -> void:
+	_run_phase_one()
+
+
+## Detiene todo (el jugador murió o terminó la partida).
+func halt() -> void:
+	_halted = true
+	_set_jets_off()
+	velocity = Vector2.ZERO
+	set_physics_process(false)
+
+
+# ------------------------------------------------------------------ FASE 1
+
+func _run_phase_one() -> void:
+	_total_agents = 0
+	for squad in SQUADS:
+		_total_agents += int(squad.get("shield", 0)) + int(squad.get("gas", 0))
+	armor_progress.emit(0, _total_agents)
+	phase_changed.emit(1)
+	if not await _wait(1.6):
+		return
+	for i in SQUADS.size():
+		var roles: Array[int] = []
+		for r in int(SQUADS[i].get("shield", 0)):
+			roles.append(EsmadAgent.Role.SHIELD)
+		for r in int(SQUADS[i].get("gas", 0)):
+			roles.append(EsmadAgent.Role.GAS)
+		roles.shuffle()
+		hatch.play(&"open")
+		AudioManager.play("click", -4.0, 0.0, 0.6)
+		if not await _wait(0.7):
+			return
+		for role in roles:
+			_spawn_agent(role)
+			if not await _wait(AGENT_INTERVAL):
+				return
+		hatch.play(&"close")
+		# se espera a que no quede ningún agente vivo de este escuadrón
+		while not _agents.is_empty():
+			if not await _wait(0.25):
+				return
+		if i < SQUADS.size() - 1:
+			if not await _wait(SQUAD_BREAK):
+				return
+	_start_phase_two()
+
+
+func _spawn_agent(role: int) -> void:
+	var scene: PackedScene = agent_shield_scene if role == EsmadAgent.Role.SHIELD else agent_gas_scene
+	if scene == null:
+		push_warning("TankBoss: falta asignar las escenas de agente")
+		return
+	var agent: EsmadAgent = scene.instantiate() as EsmadAgent
+	get_parent().add_child(agent)
+	# sale desde dentro de la puerta y camina hasta la salida
+	var door: Vector2 = global_position + Vector2((116.0 - 64.0) * PIXEL, (35.0 - 40.0) * PIXEL)
+	agent.global_position = door
+	agent.player = _player
+	agent.modulate.a = 0.0
+	agent.set_physics_process(false)
+	var tween := agent.create_tween().set_parallel(true)
+	tween.tween_property(agent, "global_position", global_position + HATCH_EXIT + Vector2(randf_range(-20.0, 40.0), randf_range(-30.0, 30.0)), 0.55)
+	tween.tween_property(agent, "modulate:a", 1.0, 0.25)
+	tween.chain().tween_callback(func() -> void:
+		if is_instance_valid(agent):
+			agent.set_physics_process(true))
+	_agents.append(agent)
+	agent.died.connect(_on_agent_died.bind(agent))
+	GameFeel.burst(door, Color(1.0, 0.85, 0.5), 8, 140.0, 5.0)
+
+
+func _on_agent_died(agent: Node) -> void:
+	_agents.erase(agent)
+	_cleared_agents += 1
+	agent_defeated.emit("shooter")
+	armor_progress.emit(_cleared_agents, _total_agents)
+
+
+# ------------------------------------------------------------------ FASE 2
+
+func _start_phase_two() -> void:
+	if _dead or _halted:
+		return
+	phase = 2
+	phase_changed.emit(2)
+	AudioManager.play("wave_start", -2.0, 0.0, 0.6)
+	_sirens.fast = true
+	# la tanqueta tiembla mientras se "activa"
+	GameFeel.shake(10.0, 1.4)
+	var shake := create_tween()
+	for i in 14:
+		shake.tween_property(body, "position", Vector2(randf_range(-6.0, 6.0), randf_range(-4.0, 4.0)), 0.07)
+	shake.tween_property(body, "position", Vector2.ZERO, 0.08)
+	GameFeel.flash(body, Color(2.5, 1.2, 1.2), 0.5)
+	if not await _wait(1.5):
+		return
+	# los cañones salen del techo
+	for c in cannons:
+		c.visible = true
+		var t := create_tween()
+		t.tween_property(c, "scale", Vector2.ONE * PIXEL, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	AudioManager.play("click", -2.0, 0.0, 0.5)
+	if not await _wait(0.9):
+		return
+	health = max_health
+	health_changed.emit(health, max_health)
+	_vulnerable = true
+	_go_drive()
+
+
+func _physics_process(delta: float) -> void:
+	_time += delta
+	_state_time += delta
+	_contact_cooldown = maxf(0.0, _contact_cooldown - delta)
+	if _player == null or _dead:
+		return
+	body.position.y = sin(_time * 5.0) * 1.5 if _state != State.STUN else body.position.y
+	match _state:
+		State.DRIVE:
+			_tick_drive(delta)
+		State.TELEGRAPH:
+			_tick_telegraph(delta)
+		State.FIRE:
+			_tick_fire(delta)
+		State.RECOVER:
+			_tick_recover()
+		State.CHARGE_TELE:
+			_tick_charge_tele(delta)
+		State.CHARGE:
+			_tick_charge(delta)
+		State.STUN:
+			_tick_stun()
+		_:
+			velocity = Vector2.ZERO
+	if phase == 2:
+		_check_contact()
+
+
+func _set_state(s: State) -> void:
+	_state = s
+	_state_time = 0.0
+
+
+## Reposicionarse: la tanqueta conduce a un punto de la zona alta de la arena.
+func _go_drive() -> void:
+	var margin: float = 430.0
+	var x: float = randf_range(_arena.position.x + margin, _arena.end.x - margin)
+	var y: float = randf_range(_arena.position.y + 230.0, _arena.position.y + _arena.size.y * 0.42)
+	_drive_target = Vector2(x, y)
+	_set_state(State.DRIVE)
+	body.play(&"drive")
+
+
+func _tick_drive(_delta: float) -> void:
+	var to_target: Vector2 = _drive_target - global_position
+	if to_target.length() < 30.0 or _state_time > 3.2:
+		velocity = Vector2.ZERO
+		body.play(&"idle")
+		_begin_attack()
+		return
+	velocity = to_target.normalized() * DRIVE_SPEED
+	move_and_slide()
+
+
+func _begin_attack() -> void:
+	var options: Array[int] = [Pattern.SWEEP, Pattern.SWEEP, Pattern.TRACK, Pattern.TRACK]
+	if enraged_mode:
+		options += [Pattern.CROSS, Pattern.CROSS, Pattern.CHARGE]
+	_pattern = options[randi() % options.size()] as Pattern
+	match _pattern:
+		Pattern.CHARGE:
+			_set_state(State.CHARGE_TELE)
+			AudioManager.play("wave_start", -6.0, 0.0, 0.5)
+		_:
+			_aim_setup()
+			_set_state(State.TELEGRAPH)
+
+
+func _angle_to_player(cannon_index: int) -> float:
+	var origin: Vector2 = global_position + CANNON_POS[cannon_index]
+	return (_player.global_position - origin).angle()
+
+
+## Prepara hacia dónde va a apuntar cada cañón al empezar el ataque.
+func _aim_setup() -> void:
+	var half: float = deg_to_rad(62.0)
+	var sign_: float = 1.0 if randf() < 0.5 else -1.0
+	var used: Array[int] = []
+	if _pattern == Pattern.CROSS or (enraged_mode and _pattern == Pattern.TRACK):
+		used.append(0)
+		used.append(1)
+	else:
+		used.append(randi() % 2)
+	for i in 2:
+		_jets[i].active = false
+		_jets[i].telegraph = false
+		_jets[i].show_fan = false
+	for i in used:
+		var a: float = _angle_to_player(i)
+		match _pattern:
+			Pattern.SWEEP:
+				_aim_from[i] = a - half * sign_
+				_aim_to[i] = a + half * sign_
+			Pattern.CROSS:
+				var s: float = sign_ if i == 0 else -sign_
+				_aim_from[i] = a - half * s
+				_aim_to[i] = a + half * s
+			_:
+				_aim_from[i] = a
+				_aim_to[i] = a
+		_jets[i].telegraph = true
+		_jets[i].show_fan = _pattern != Pattern.TRACK
+		_jets[i].fan_from = _aim_from[i]
+		_jets[i].fan_to = _aim_to[i]
+		_point_cannon(i, _aim_from[i])
+
+
+func _used_cannons() -> Array[int]:
+	var out: Array[int] = []
+	for i in 2:
+		if _jets[i].telegraph or _jets[i].active:
+			out.append(i)
+	return out
+
+
+func _point_cannon(i: int, angle: float) -> void:
+	cannons[i].rotation = angle
+	_jets[i].position = CANNON_POS[i] + Vector2.RIGHT.rotated(angle) * NOZZLE_DISTANCE
+	_jets[i].rotation = angle
+
+
+func _telegraph_time() -> float:
+	return 0.7 if enraged_mode else 0.95
+
+
+func _tick_telegraph(delta: float) -> void:
+	for i in _used_cannons():
+		if _pattern == Pattern.TRACK:
+			# durante el aviso el cañón se coloca rápido sobre el jugador
+			_point_cannon(i, rotate_toward(cannons[i].rotation, _angle_to_player(i), deg_to_rad(240.0) * delta))
+		else:
+			# y para los barridos gira hacia el inicio del recorrido
+			_point_cannon(i, rotate_toward(cannons[i].rotation, _aim_from[i], deg_to_rad(320.0) * delta))
+	if _state_time >= _telegraph_time():
+		for i in _used_cannons():
+			_jets[i].telegraph = false
+			_jets[i].active = true
+		AudioManager.play("swing", -2.0, 0.0, 0.5)
+		GameFeel.shake(4.0, 0.3)
+		_set_state(State.FIRE)
+
+
+func _fire_duration() -> float:
+	return 2.6 if _pattern == Pattern.TRACK else 2.2
+
+
+func _tick_fire(delta: float) -> void:
+	var dur: float = _fire_duration()
+	for i in _used_cannons():
+		if _pattern == Pattern.TRACK:
+			var rate: float = deg_to_rad(95.0 if enraged_mode else 70.0)
+			_point_cannon(i, rotate_toward(cannons[i].rotation, _angle_to_player(i), rate * delta))
+		else:
+			var k: float = clampf(_state_time / dur, 0.0, 1.0)
+			_point_cannon(i, lerp_angle(_aim_from[i], _aim_to[i], k))
+	if _state_time >= dur:
+		_set_jets_off()
+		_set_state(State.RECOVER)
+
+
+func _tick_recover() -> void:
+	velocity = Vector2.ZERO
+	var wait: float = 0.9 if enraged_mode else 1.5
+	if _state_time >= wait:
+		_go_drive()
+
+
+func _set_jets_off() -> void:
+	for j in _jets:
+		j.active = false
+		j.telegraph = false
+		j.show_fan = false
+
+
+# ---- embestida
+
+func _tick_charge_tele(delta: float) -> void:
+	velocity = Vector2.ZERO
+	# la tanqueta se sacude y se marca la trayectoria hasta que arranca
+	body.position.x = sin(_time * 70.0) * 3.0
+	_charge_dir = (_player.global_position - global_position).normalized()
+	queue_redraw()
+	if _state_time >= 0.95:
+		body.position.x = 0.0
+		_charge_hit = false
+		body.play(&"drive")
+		AudioManager.play("swing", 0.0, 0.0, 0.4)
+		_set_state(State.CHARGE)
+
+
+func _tick_charge(_delta: float) -> void:
+	velocity = _charge_dir * CHARGE_SPEED
+	move_and_slide()
+	GameFeel.shake(3.0, 0.1)
+	if not _charge_hit and _player_in_body_rect(16.0):
+		_charge_hit = true
+		_player.take_damage(2)
+		_push_player(_charge_dir * 420.0)
+	if _state_time >= 0.9 or get_slide_collision_count() > 0 and _state_time > 0.15:
+		velocity = Vector2.ZERO
+		body.play(&"idle")
+		_steam.emitting = true
+		GameFeel.shake(9.0, 0.35)
+		AudioManager.play("explosion", -8.0, 0.0, 0.6)
+		_set_state(State.STUN)
+
+
+func _tick_stun() -> void:
+	velocity = Vector2.ZERO
+	if _state_time >= 1.7:
+		_steam.emitting = false
+		_go_drive()
+
+
+func _draw() -> void:
+	if _state == State.CHARGE_TELE:
+		var pulse: float = 0.5 + 0.5 * sin(_time * 24.0)
+		var end: Vector2 = _charge_dir * 900.0
+		draw_line(Vector2.ZERO, end, Color(1.0, 0.25, 0.2, 0.25 + 0.25 * pulse), 150.0)
+		var d: float = 200.0
+		while d < 900.0:
+			draw_rect(Rect2(_charge_dir * d - Vector2(12, 12), Vector2(24, 24)), Color(1.0, 0.4, 0.3, 0.8))
+			d += 90.0
+
+
+func _process(_delta: float) -> void:
+	if _state == State.CHARGE_TELE or _state == State.CHARGE:
+		queue_redraw()
+
+
+# ---- contacto
+
+func _player_in_body_rect(grow: float) -> bool:
+	var rect := Rect2(global_position - BODY_HALF + Vector2(0, 8), BODY_HALF * 2.0).grow(grow)
+	return rect.has_point(_player.global_position)
+
+
+func _check_contact() -> void:
+	if _contact_cooldown > 0.0 or _state == State.CHARGE or _state == State.STUN or _player.health <= 0:
+		return
+	if _player_in_body_rect(34.0):
+		_contact_cooldown = 1.1
+		_player.take_damage(1)
+		var away: Vector2 = (_player.global_position - global_position).normalized()
+		_push_player(away * 300.0)
+
+
+func _push_player(impulse: Vector2) -> void:
+	# Un empujón corto repartido en varios pasos (move_and_collide respeta las paredes).
+	for i in 6:
+		_player.move_and_collide(impulse * 0.016)
+
+
+# ------------------------------------------------------------------ daño
+
+func take_damage(amount: int) -> void:
+	if _dead:
+		return
+	if not _vulnerable:
+		_ping()
+		return
+	health = maxi(0, health - amount)
+	health_changed.emit(health, max_health)
+	GameFeel.enemy_hit(body)
+	if not enraged_mode and health <= max_health / 2:
+		enraged_mode = true
+		_sirens.fast = true
+		enraged.emit()
+		AudioManager.play("wave_start", -2.0, 0.0, 0.45)
+		GameFeel.shake(10.0, 0.6)
+	if health <= 0:
+		_die()
+
+
+## Fase 1: el blindaje rechaza los ataques (chispas y "clang").
+func _ping() -> void:
+	var near: Vector2 = Vector2(
+		clampf(_player.global_position.x, global_position.x - BODY_HALF.x, global_position.x + BODY_HALF.x),
+		clampf(_player.global_position.y, global_position.y - BODY_HALF.y, global_position.y + BODY_HALF.y)) if _player != null else global_position
+	GameFeel.burst(near, Color(1.0, 0.9, 0.55), 5, 170.0, 4.0)
+	var now: int = Time.get_ticks_msec()
+	if now - _last_ping_msec > 120:
+		_last_ping_msec = now
+		AudioManager.play("hit", -10.0, 0.05, 2.2)
+
+
+func _die() -> void:
+	if _dead:
+		return
+	_dead = true
+	_state = State.DEAD
+	_vulnerable = false
+	_set_jets_off()
+	velocity = Vector2.ZERO
+	body.play(&"idle")
+	_sirens.fast = false
+	_sirens.visible = false
+	for agent in _agents:
+		if is_instance_valid(agent):
+			agent.queue_free()
+	_agents.clear()
+	for cloud in get_tree().get_nodes_in_group("gas_cloud"):
+		cloud.queue_free()
+	_death_sequence()
+
+
+func _death_sequence() -> void:
+	# serie de explosiones por todo el cuerpo y una grande al final
+	for i in 11:
+		var p: Vector2 = global_position + Vector2(randf_range(-BODY_HALF.x, BODY_HALF.x), randf_range(-BODY_HALF.y, BODY_HALF.y))
+		GameFeel.burst(p, Color(1.0, randf_range(0.4, 0.8), 0.15), 26, 360.0, 8.0)
+		GameFeel.shake(10.0, 0.25)
+		GameFeel.flash(body, Color(2.5, 1.5, 1.0), 0.12)
+		AudioManager.play("explosion", -6.0, 0.15, randf_range(0.8, 1.3))
+		await get_tree().create_timer(0.22, false).timeout
+		if not is_inside_tree():
+			return
+	GameFeel.enemy_died(global_position, true)
+	var fade := create_tween().set_parallel(true)
+	fade.tween_property(self, "modulate:a", 0.0, 0.9)
+	fade.tween_property(self, "scale", Vector2(1.0, 0.85), 0.9)
+	await get_tree().create_timer(0.9, false).timeout
+	defeated.emit()
+	queue_free()
+
+
+# ------------------------------------------------------------------ utilidades
+
+## Espera 'seconds' (se pausa con el juego). Devuelve false si el combate ya terminó o se detuvo.
+func _wait(seconds: float) -> bool:
+	await get_tree().create_timer(seconds, false).timeout
+	return is_inside_tree() and not _dead and not _halted
+
+
+func _make_steam() -> CPUParticles2D:
+	var p := CPUParticles2D.new()
+	p.emitting = false
+	p.amount = 24
+	p.lifetime = 1.1
+	p.direction = Vector2.UP
+	p.spread = 35.0
+	p.gravity = Vector2(0, -60)
+	p.initial_velocity_min = 70.0
+	p.initial_velocity_max = 160.0
+	p.scale_amount_min = 6.0
+	p.scale_amount_max = 12.0
+	p.color = Color(0.9, 0.92, 0.95, 0.6)
+	p.position = Vector2(-150.0, -60.0)
+	p.z_index = 6
+	return p
+
+
+## Luces de la sirena del techo (rojo/azul alternando; más rápido cuando está activa).
+class Sirens extends Node2D:
+	var fast: bool = false
+	var _t: float = 0.0
+
+	func _process(delta: float) -> void:
+		_t += delta
+		queue_redraw()
+
+	func _draw() -> void:
+		var rate: float = 9.0 if fast else 4.0
+		var red_on: bool = sin(_t * rate) > 0.0
+		var colors: Array[Color] = [Color(1.0, 0.15, 0.15), Color(0.2, 0.45, 1.0)]
+		for i in 2:
+			var on: bool = red_on if i == 0 else not red_on
+			var c: Color = colors[i]
+			var pos := Vector2((float(i) - 0.5) * 36.0, 0.0)
+			draw_rect(Rect2(pos - Vector2(12, 8), Vector2(24, 16)), c if on else c.darkened(0.7))
+			if on:
+				draw_circle(pos, 38.0, Color(c.r, c.g, c.b, 0.22))
+				draw_circle(pos, 22.0, Color(c.r, c.g, c.b, 0.28))

@@ -12,11 +12,13 @@ si derrotas a todos los enemigos de la última oleada ganas (**¡VICTORIA!**).
 
 1. Al abrir el juego aparece el **menú principal**.
 2. **Jugar** inicia la partida.
-3. **Controles** muestra u oculta la lista de teclas.
-4. **Salir** cierra el juego.
+3. **Ranking** muestra las mejores partidas.
+4. **Controles** abre la pantalla de teclas, donde también puedes cambiarlas.
+5. **Opciones** permite regular el sonido.
+6. **Cambiar nombre** y **Salir**.
 
-Durante la partida suena una música de fondo. Su volumen se cambia desde el menú de pausa
-(**Opciones**).
+Durante la partida suena una música de fondo. Los volúmenes se cambian desde **Opciones**
+(en el menú principal o en la pausa).
 
 ## Controles
 
@@ -32,6 +34,24 @@ Durante la partida suena una música de fondo. Su volumen se cambia desde el men
 | Pausa / volver atrás en un menú | Esc |
 
 Tu personaje mira hacia donde está el cursor, que es hacia donde dispara.
+
+### Cambiar los controles
+
+En **Controles** (menú principal) o en **Opciones > Cambiar controles** (pausa) cada acción se
+muestra con su tecla dibujada como una tecla de teclado:
+
+1. Haz clic en la tecla que quieres cambiar (se pone a parpadear).
+2. Pulsa la nueva tecla o un botón del mouse. **Esc** cancela.
+3. Si esa tecla ya la usaba otra acción, las dos **se intercambian** y se avisa en pantalla.
+
+**Restablecer** devuelve todo a los controles de fábrica. **Esc** (pausa / volver atrás) no se puede
+cambiar. Los textos del juego (por ejemplo `[Q] CAMBIAR` en el HUD) siguen tus teclas nuevas.
+Los controles y los volúmenes se guardan solos y se conservan la próxima vez que abras el juego.
+
+### Sonido
+
+En **Opciones** hay tres barras: **Volumen general**, **Música** y **Efectos**. **Restablecer sonido**
+las deja todas al 100 %.
 
 ## Pantalla de juego (HUD)
 
@@ -125,7 +145,7 @@ Empiezas la partida con la **Pistola**.
 | Arma | Daño | Cadencia | Característica |
 |---|---|---|---|
 | Pistola | 2 | 2 disparos por segundo | Disparo único, bala rápida y de largo alcance. |
-| Escopeta | 2 por perdigón | 1 disparo cada 2 segundos | 5 perdigones por disparo con dispersión; alcance corto. Se encuentra en el suelo. |
+| Escopeta | 2 por perdigón | 1 disparo cada 2 segundos | 5 perdigones por disparo con dispersión; alcance corto. Tiene sonido propio (estampido grave). Se encuentra en el suelo. |
 
 Cambia entre tus armas con **Q**. Mantén presionado el clic izquierdo para disparar de forma
 continua; el arma dispara sola según su cadencia.
@@ -168,8 +188,12 @@ Las mejoras duran lo que dura la partida: al empezar otra, vuelves a tener 0 XP 
 
 Con **Esc** se abre la pausa y el juego se detiene:
 
+El panel muestra tus **puntos** y tu **XP**, y tiene estos botones:
+
 - **Continuar:** vuelve a la partida.
-- **Opciones:** abre un menú encima de la pausa con un control de **volumen**; **Volver** regresa a la pausa.
+- **Mejoras:** abre la pantalla de mejoras (igual que la tecla U).
+- **Opciones:** volumen general, música y efectos, y acceso a los controles; **Volver** regresa a la pausa.
+- **Menú principal:** abandona la partida y vuelve al menú.
 - **Salir del juego:** cierra el juego.
 
 Esc siempre te lleva un paso atrás: desde opciones vuelves a la pausa y desde la pausa a la partida.

@@ -14,3 +14,5 @@ bullet_lifetime = 2.6
 icon = ExtResource("3_icon")
 rocket_scene = ExtResource("2_rocket")
 blast_radius = 200.0
+shoot_sound = "bazooka"
+shoot_volume_db = -3.0

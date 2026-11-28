@@ -1,0 +1,72 @@
+class_name EsmadSprites
+extends RefCounted
+## Ayudante estático: arma los SpriteFrames del jefe a partir de las hojas de sprites
+## de res://animations/Esmad/. Así las animaciones se editan aquí (índice de cuadro y velocidad)
+## sin tener que armarlas a mano en el editor.
+
+const AGENT_SHIELD: Texture2D = preload("res://animations/Esmad/agente_shield.png")
+const AGENT_GAS: Texture2D = preload("res://animations/Esmad/agente_gas.png")
+const TANK: Texture2D = preload("res://animations/Esmad/tanqueta.png")
+const HATCH: Texture2D = preload("res://animations/Esmad/tanqueta_puerta.png")
+const CANNON: Texture2D = preload("res://animations/Esmad/canon_agua.png")
+const GRENADE: Texture2D = preload("res://animations/Esmad/granada_gas.png")
+
+## Tamaño de un cuadro (px) de cada hoja.
+const AGENT_CELL := Vector2i(52, 52)   # 44x44 + 4 px de margen por lado
+const TANK_CELL := Vector2i(128, 80)
+const HATCH_CELL := Vector2i(20, 32)
+
+
+## anims: {"nombre": {"frames": [indices], "fps": 8.0, "loop": true}}
+static func make(tex: Texture2D, cell: Vector2i, anims: Dictionary) -> SpriteFrames:
+	var frames := SpriteFrames.new()
+	if frames.has_animation(&"default"):
+		frames.remove_animation(&"default")
+	var cols: int = maxi(1, tex.get_width() / cell.x)
+	for anim_name in anims:
+		var info: Dictionary = anims[anim_name]
+		frames.add_animation(anim_name)
+		frames.set_animation_speed(anim_name, info.get("fps", 8.0))
+		frames.set_animation_loop(anim_name, info.get("loop", true))
+		for index in info["frames"]:
+			var atlas := AtlasTexture.new()
+			atlas.atlas = tex
+			atlas.region = Rect2((index % cols) * cell.x, (index / cols) * cell.y, cell.x, cell.y)
+			frames.add_frame(anim_name, atlas)
+	return frames
+
+
+## Agente con escudo: caminar, guardia (escudo arriba) y golpe de bastón.
+static func agent_shield() -> SpriteFrames:
+	return make(AGENT_SHIELD, AGENT_CELL, {
+		&"idle": {"frames": [0], "fps": 1.0, "loop": true},
+		&"walk": {"frames": [0, 1, 2, 3], "fps": 8.0, "loop": true},
+		&"guard": {"frames": [4, 5, 6, 5], "fps": 4.0, "loop": true},
+		&"attack": {"frames": [7, 8, 9], "fps": 8.0, "loop": false},
+	})
+
+
+## Agente lanzagás: caminar, guardia y disparo del lanzagás.
+static func agent_gas() -> SpriteFrames:
+	return make(AGENT_GAS, AGENT_CELL, {
+		&"idle": {"frames": [0], "fps": 1.0, "loop": true},
+		&"walk": {"frames": [0, 1, 2, 3], "fps": 8.0, "loop": true},
+		&"guard": {"frames": [4, 5, 6, 5], "fps": 4.0, "loop": true},
+		&"fire": {"frames": [7, 8, 9], "fps": 7.0, "loop": false},
+	})
+
+
+static func tank() -> SpriteFrames:
+	return make(TANK, TANK_CELL, {
+		&"idle": {"frames": [0], "fps": 1.0, "loop": true},
+		&"drive": {"frames": [0, 1, 2, 3], "fps": 12.0, "loop": true},
+	})
+
+
+## Puerta trasera: cerrada, abriéndose y cerrándose.
+static func hatch() -> SpriteFrames:
+	return make(HATCH, HATCH_CELL, {
+		&"closed": {"frames": [0], "fps": 1.0, "loop": true},
+		&"open": {"frames": [1, 2, 3], "fps": 9.0, "loop": false},
+		&"close": {"frames": [3, 2, 1, 0], "fps": 9.0, "loop": false},
+	})

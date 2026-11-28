@@ -10,6 +10,9 @@ extends Node
 ##   AudioManager.stop_music()
 ##
 ## Los archivos están en assets/sfx y assets/musica. Si falta alguno solo se avisa en consola.
+##
+## Los efectos suenan por el bus "Efectos" y la música por el bus "Musica" (ver AudioBuses.gd),
+## así el menú de opciones puede regular el volumen general, el de la música y el de los efectos.
 
 ## Efectos: nombre -> archivo.
 const SFX := {
@@ -27,6 +30,10 @@ const SFX := {
 	"combo": "res://assets/sfx/combo.wav",
 	"victory": "res://assets/sfx/victory.wav",
 	"defeat": "res://assets/sfx/defeat.wav",
+	"shotgun": "res://assets/sfx/shotgun.wav",
+	"bazooka": "res://assets/sfx/bazooka.wav",
+	"dash": "res://assets/sfx/dash.wav",
+	"smoke": "res://assets/sfx/smoke.wav",
 }
 ## Música: nombre -> archivo.
 const MUSIC := {
@@ -50,11 +57,14 @@ var _music_tween: Tween
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS  # sigue sonando con el juego en pausa
+	AudioBuses.ensure()
 	for i in POOL_SIZE:
 		var player := AudioStreamPlayer.new()
+		player.bus = AudioBuses.SFX
 		add_child(player)
 		_pool.append(player)
 	_music = AudioStreamPlayer.new()
+	_music.bus = AudioBuses.MUSIC
 	add_child(_music)
 	# La música es un bucle: al terminar vuelve a empezar (sirve para .wav y .mp3).
 	_music.finished.connect(func() -> void:

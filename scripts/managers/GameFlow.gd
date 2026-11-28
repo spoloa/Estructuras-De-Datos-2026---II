@@ -12,6 +12,8 @@ extends Node
 ## Nodo WaveManager (lee las señales de oleadas y enemigos).
 @export var wave_manager: WaveManager
 ## Segundos de espera antes de mostrar la pantalla final (para ver la muerte/el último enemigo).
+## Jefe final (opcional). Si se asigna, la victoria llega al destruirlo y no al acabar las oleadas.
+@export var boss_encounter: BossEncounter
 @export var end_delay: float = 1.2
 
 const COLOR_COMBO: Color = Color(1.0, 0.55, 0.15)
@@ -35,7 +37,11 @@ func _ready() -> void:
 	ScoreManager.combo_changed.connect(_on_combo_changed)
 	player.damaged.connect(func(_amount: int) -> void: ScoreManager.on_player_hit())
 	player.died.connect(_on_player_died)
-	wave_manager.all_waves_completed.connect(_on_victory)
+	if boss_encounter != null:
+		boss_encounter.enemy_killed.connect(ScoreManager.add_kill)
+		boss_encounter.boss_defeated.connect(_on_victory)
+	else:
+		wave_manager.all_waves_completed.connect(_on_victory)
 
 
 ## Al empezar la oleada el puntaje arranca su cronómetro de bonos.
