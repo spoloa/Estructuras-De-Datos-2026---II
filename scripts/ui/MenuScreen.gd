@@ -21,6 +21,8 @@ const COLOR_BUTTON: Color = Color(0.18, 0.20, 0.28)
 const COLOR_BUTTON_HOVER: Color = Color(0.27, 0.32, 0.46)
 const COLOR_BUTTON_PRESSED: Color = Color(0.12, 0.14, 0.20)
 const COLOR_ACCENT: Color = Color(0.95, 0.75, 0.30)
+const COLOR_LIKE: Color = Color(0.0, 0.271, 0.89, 1.0)
+const COLOR_BORDER: Color = Color(0.596, 0.043, 0.067, 1.0)
 
 
 ## Crea el diseño base y devuelve la columna donde se agregan los elementos.

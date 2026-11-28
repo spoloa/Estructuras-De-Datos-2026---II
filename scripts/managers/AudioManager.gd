@@ -31,10 +31,10 @@ const SFX := {
 ## Música: nombre -> archivo.
 const MUSIC := {
 	"menu": "res://assets/musica/menu.wav",
-	"game": "res://assets/musica/bienvenidoalapatriamilagro.mp3",
+	"game": "res://assets/musica/accion_terror.wav",
 }
 ## Volumen de cada música en dB (ajusta aquí si alguna suena muy fuerte).
-const MUSIC_VOLUME := {"menu": -6.0, "game": 0.0}
+const MUSIC_VOLUME := {"menu": -6.0, "game": -3.0}
 ## Cuántos efectos pueden sonar a la vez.
 const POOL_SIZE: int = 14
 ## Segundos mínimos entre dos veces el mismo efecto (evita que 10 disparos suenen como ruido).
@@ -121,9 +121,30 @@ func _get_stream(sound: String, table: Dictionary) -> AudioStream:
 	var path: String = table[sound]
 	if not _streams.has(path):
 		_streams[path] = load(path) if ResourceLoader.exists(path) else null
+		_make_loop(_streams[path])
 		if _streams[path] == null:
 			push_warning("AudioManager: falta el archivo %s" % path)
 	return _streams[path]
+
+
+## Refuerzo del bucle de un .wav sin comprimir (PCM). Lo normal es que el bucle ya venga del
+## archivo .import (edit/loop_mode = Forward, compress/mode = Disabled). Si el .wav se importó
+## comprimido no se toca: en ese caso el bucle lo hace la señal "finished" (con un hueco mínimo).
+func _make_loop(stream: AudioStream) -> void:
+	if stream is AudioStreamWAV and table_is_music(stream):
+		var wav: AudioStreamWAV = stream
+		if wav.format == AudioStreamWAV.FORMAT_16_BITS:
+			wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+			wav.loop_begin = 0
+			wav.loop_end = wav.data.size() / (4 if wav.stereo else 2)
+
+
+## true si el stream pertenece a la tabla de música (los efectos no hacen bucle).
+func table_is_music(stream: AudioStream) -> bool:
+	for path in MUSIC.values():
+		if stream.resource_path == path:
+			return true
+	return false
 
 
 ## Un reproductor libre del grupo; si todos están ocupados, reutiliza el más antiguo.

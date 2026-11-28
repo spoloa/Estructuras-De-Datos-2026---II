@@ -32,7 +32,7 @@ func _ready() -> void:
 
 	_player_label = Label.new()
 	_player_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_player_label.add_theme_color_override("font_color", COLOR_ACCENT)
+	_player_label.add_theme_color_override("font_color", COLOR_LIKE)
 	box.add_child(_player_label)
 	_refresh_player_label()
 	PlayerProfile.nickname_changed.connect(func(_name: String) -> void: _refresh_player_label())
@@ -56,7 +56,7 @@ func _ready() -> void:
 
 ## Muestra "Jugador: nombre" arriba de los botones.
 func _refresh_player_label() -> void:
-	_player_label.text = "Jugador: %s" % PlayerProfile.nickname if PlayerProfile.has_nickname() else ""
+	_player_label.text = "%s" % PlayerProfile.nickname if PlayerProfile.has_nickname() else ""
 
 
 func _ask_nickname(first_time: bool) -> void:

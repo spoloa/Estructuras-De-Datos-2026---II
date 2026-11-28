@@ -39,7 +39,7 @@ func _ready() -> void:
 	box.add_child(_hint)
 
 	var info := Label.new()
-	info.text = "Aparecerá en el ranking.\n%d a %d caracteres: letras, números, espacio, - y _" % [PlayerProfile.MIN_LENGTH, PlayerProfile.MAX_LENGTH]
+	info.text = "Aparecerá en el ranking.\n%d a %d caracteres: letras, números, espacio, -, _" % [PlayerProfile.MIN_LENGTH, PlayerProfile.MAX_LENGTH]
 	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	info.add_theme_font_size_override("font_size", 15)
 	info.add_theme_color_override("font_color", COLOR_PANEL_BORDER)

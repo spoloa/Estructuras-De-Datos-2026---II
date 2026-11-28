@@ -11,6 +11,7 @@ signal all_waves_completed
 
 @export var shooter_scene: PackedScene
 @export var chaser_scene: PackedScene
+@export var tiger_scene: PackedScene
 ## Puntos fijos opcionales (se siguen usando como respaldo y como un punto más de variedad).
 @export var spawn_points: Array[Marker2D] = []
 ## Zona jugable donde pueden aparecer enemigos (coordenadas globales, borde interior de las paredes).
@@ -27,7 +28,7 @@ signal all_waves_completed
 @export var spawn_interval: float = 1.5
 
 ## Prioridad de aparición por tipo: mayor número = sale antes.
-const PRIORITY := {"chaser": 2, "shooter": 1}
+const PRIORITY := {"chaser": 2, "shooter": 1, "tiger": 0}
 
 ## Anti-atascos: cada STUCK_CHECK_INTERVAL segundos se revisa si algún enemigo lleva
 ## STUCK_SECONDS casi sin moverse estando lejos del jugador (atorado en una pared, por ejemplo).
@@ -72,11 +73,11 @@ func _ready() -> void:
 	# "interval" (opcional) = segundos entre cada aparición en esa oleada; si no está se usa spawn_interval.
 	waves.enqueue({"chaser": 4, "shooter": 2})                      # 1: 6 enemigos
 	waves.enqueue({"chaser": 6, "shooter": 4})                      # 2: 10
-	waves.enqueue({"chaser": 8, "shooter": 6})                      # 3: 14
-	waves.enqueue({"chaser": 10, "shooter": 8})                     # 4: 18
-	waves.enqueue({"chaser": 10, "shooter": 10})                     # 5: 18, 
-	waves.enqueue({"chaser": 14, "shooter": 12, "interval": 1.5})   # 6: 26, respiro antes del final
-	waves.enqueue({"chaser": 18, "shooter": 14, "interval": 1.0})   # 7: 32, la más difícil: salen casi en avalancha
+	waves.enqueue({"chaser": 8, "shooter": 6, "tiger": 2})                # 3: 14
+	waves.enqueue({"chaser": 10, "shooter": 8, "tiger": 3})                   # 4: 18
+	waves.enqueue({"chaser": 10, "shooter": 10, "tiger": 4})                   # 5: 18, 
+	waves.enqueue({"chaser": 14, "shooter": 12, "tiger": 5, "interval": 1.5})   # 6: 26, respiro antes del final
+	waves.enqueue({"chaser": 18, "shooter": 14, "tiger": 7, "interval": 1.0})   # 7: 32, la más difícil: salen casi en avalancha
 	_start_next_wave()
 
 
@@ -133,7 +134,11 @@ func _start_next_wave() -> void:
 
 
 func _spawn_enemy(type: String) -> void:
-	var scene: PackedScene = chaser_scene if type == "chaser" else shooter_scene
+	var scene: PackedScene = shooter_scene
+	if type == "chaser":
+		scene = chaser_scene
+	elif type == "tiger":
+		scene = tiger_scene
 	if scene == null:
 		push_warning("WaveManager: falta una escena de enemigo")
 		return
