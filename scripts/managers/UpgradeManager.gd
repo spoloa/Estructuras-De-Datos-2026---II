@@ -28,6 +28,14 @@ func _ready() -> void:
 		var data: UpgradeData = node.value
 		if data.level == 1:
 			_base_nodes[data.item_key] = node
+	# Un Player nuevo en la escena = partida nueva (al jugar o al "Reintentar"): se descarta la XP
+	# y las mejoras de la anterior sin depender de GameFlow, EndScreen o PauseMenu.
+	get_tree().node_added.connect(_on_node_added)
+
+
+func _on_node_added(node: Node) -> void:
+	if node is Player:
+		reset()
 
 
 func _unhandled_input(event: InputEvent) -> void:

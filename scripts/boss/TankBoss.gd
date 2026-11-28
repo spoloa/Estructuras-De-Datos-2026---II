@@ -24,14 +24,15 @@ signal defeated
 
 ## Escuadrones de la fase 1: cuántos agentes de cada tipo salen en cada uno. Edita a gusto.
 const SQUADS: Array[Dictionary] = [
-	{"shield": 2, "gas": 1},
 	{"shield": 3, "gas": 2},
-	{"shield": 3, "gas": 3},
+	{"shield": 4, "gas": 3},
+	{"shield": 5, "gas": 3},
+	{"shield": 5, "gas": 4},
 ]
 ## Segundos entre un agente y el siguiente al salir de la puerta.
-const AGENT_INTERVAL: float = 0.9
+const AGENT_INTERVAL: float = 0.7
 ## Descanso (s) entre escuadrones.
-const SQUAD_BREAK: float = 2.4
+const SQUAD_BREAK: float = 2.0
 
 ## Tamaño de un "píxel" del dibujo en pantalla (el sprite de la tanqueta es de 128x80 px).
 const PIXEL: float = 4.0

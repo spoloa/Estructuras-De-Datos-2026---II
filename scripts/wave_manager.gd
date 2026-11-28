@@ -73,11 +73,11 @@ func _ready() -> void:
 	# "interval" (opcional) = segundos entre cada aparición en esa oleada; si no está se usa spawn_interval.
 	waves.enqueue({"chaser": 4, "shooter": 2})                      # 1: 6 enemigos
 	waves.enqueue({"chaser": 6, "shooter": 4})                      # 2: 10
-	waves.enqueue({"chaser": 8, "shooter": 6, "tiger": 2})                # 3: 14
-	waves.enqueue({"chaser": 10, "shooter": 8, "tiger": 3})                   # 4: 18
-	waves.enqueue({"chaser": 10, "shooter": 10, "tiger": 4})                   # 5: 18, 
-	waves.enqueue({"chaser": 14, "shooter": 12, "tiger": 5, "interval": 1.5})   # 6: 26, respiro antes del final
-	waves.enqueue({"chaser": 18, "shooter": 14, "tiger": 7, "interval": 1.0})   # 7: 32, la más difícil: salen casi en avalancha
+	waves.enqueue({"chaser": 5, "shooter": 5, "tiger": 2})          # 3: 14
+	waves.enqueue({"chaser": 6, "shooter": 6, "tiger": 4})          # 4: 14
+	waves.enqueue({"chaser": 7, "shooter": 7, "tiger": 6})          # 5: 14
+	waves.enqueue({"chaser": 9, "shooter": 8, "tiger": 8})          # 6: 14
+	waves.enqueue({"chaser": 10, "shooter": 10, "tiger": 10})       # 7: 14
 	_start_next_wave()
 
 
