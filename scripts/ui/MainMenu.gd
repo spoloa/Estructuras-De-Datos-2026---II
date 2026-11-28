@@ -32,7 +32,7 @@ func _ready() -> void:
 
 	_player_label = Label.new()
 	_player_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_player_label.add_theme_color_override("font_color", COLOR_LIKE)
+	_player_label.add_theme_color_override("font_color", COLOR_ACCENT)
 	box.add_child(_player_label)
 	_refresh_player_label()
 	PlayerProfile.nickname_changed.connect(func(_name: String) -> void: _refresh_player_label())
