@@ -44,7 +44,16 @@ func _physics_process(_delta: float) -> void:
 	if player == null:
 		velocity = Vector2.ZERO
 	else:
-		velocity = (player.global_position - global_position).normalized() * move_speed
+		# Calculamos la distancia al jugador
+		var dist = global_position.distance_to(player.global_position)
+		
+		# Si está lejos, lo persigue. Si está muy cerca (ej. 35 píxeles), se detiene
+		# para no empujar al jugador y causar el efecto "pegajoso".
+		if dist > 35.0:
+			velocity = (player.global_position - global_position).normalized() * move_speed
+		else:
+			velocity = Vector2.ZERO
+			
 		_update_facing()
 	move_and_slide()
 	_check_contact()

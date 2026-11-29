@@ -5,43 +5,51 @@
 [ext_resource type="Script" uid="uid://bvw8flucf2bag" path="res://scripts/weapons/WeaponData.gd" id="3_70d11"]
 [ext_resource type="Resource" uid="uid://3judgyo7ldga" path="res://resources/weapons/Escopeta.tres" id="3_mdl7e"]
 [ext_resource type="Resource" uid="uid://cdbx4u5nl87i1" path="res://resources/weapons/Pistola.tres" id="3_qu4a1"]
-[ext_resource type="Texture2D" uid="uid://m3aa3y4o15op" path="res://animations/sprites_jugador/Personaje principal prueba.png" id="6_70d11"]
+[ext_resource type="Texture2D" uid="uid://c3c0y50olmxhm" path="res://animations/sprites_jugador/player1.png" id="6_70d11"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_cw2d6"]
 atlas = ExtResource("6_70d11")
-region = Rect2(0, 0, 640, 640)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_70d11"]
-atlas = ExtResource("6_70d11")
-region = Rect2(0, 0, 640, 640)
+region = Rect2(0, 0, 1792, 1792)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_khinc"]
 atlas = ExtResource("6_70d11")
-region = Rect2(640, 0, 640, 640)
+region = Rect2(0, 0, 1792, 1792)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_bruh7"]
 atlas = ExtResource("6_70d11")
-region = Rect2(1280, 0, 640, 640)
+region = Rect2(1792, 0, 1792, 1792)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_6eyey"]
 atlas = ExtResource("6_70d11")
-region = Rect2(0, 640, 640, 640)
+region = Rect2(3584, 0, 1792, 1792)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_d3wef"]
 atlas = ExtResource("6_70d11")
-region = Rect2(640, 640, 640, 640)
+region = Rect2(0, 1792, 1792, 1792)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_o4126"]
 atlas = ExtResource("6_70d11")
-region = Rect2(1280, 640, 640, 640)
+region = Rect2(1792, 1792, 1792, 1792)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_lkdrv"]
 atlas = ExtResource("6_70d11")
-region = Rect2(0, 1280, 640, 640)
+region = Rect2(3584, 1792, 1792, 1792)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_p7iby"]
 atlas = ExtResource("6_70d11")
-region = Rect2(640, 1280, 640, 640)
+region = Rect2(0, 3584, 1792, 1792)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_0rnld"]
+atlas = ExtResource("6_70d11")
+region = Rect2(1792, 3584, 1792, 1792)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_srp4u"]
+atlas = ExtResource("6_70d11")
+region = Rect2(3584, 3584, 1792, 1792)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_70d11"]
+atlas = ExtResource("6_70d11")
+region = Rect2(0, 0, 1792, 1792)
 
 [sub_resource type="SpriteFrames" id="SpriteFrames_60oq5"]
 animations = [{
@@ -54,9 +62,6 @@ animations = [{
 "speed": 5.0
 }, {
 "frames": [{
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_70d11")
-}, {
 "duration": 1.0,
 "texture": SubResource("AtlasTexture_khinc")
 }, {
@@ -77,6 +82,15 @@ animations = [{
 }, {
 "duration": 1.0,
 "texture": SubResource("AtlasTexture_p7iby")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_0rnld")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_srp4u")
+}, {
+"duration": 0.3,
+"texture": SubResource("AtlasTexture_70d11")
 }],
 "loop": 1,
 "name": &"walk",
@@ -94,12 +108,11 @@ bullet_scene = ExtResource("2_mdl7e")
 starting_weapons = Array[ExtResource("3_70d11")]([ExtResource("3_qu4a1"), ExtResource("3_mdl7e")])
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=1968789951]
-position = Vector2(8.421051, -6.3157654)
-scale = Vector2(0.3, 0.307)
+position = Vector2(-3.6842089, 4.2105255)
+scale = Vector2(0.10749529, 0.09649354)
 sprite_frames = SubResource("SpriteFrames_60oq5")
 animation = &"walk"
-frame = 3
-frame_progress = 0.44293785
+frame_progress = 0.73910767
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1358305760]
 position = Vector2(-0.5263152, 5.789471)

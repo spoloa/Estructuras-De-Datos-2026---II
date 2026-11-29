@@ -1,14 +1,55 @@
 [gd_scene format=3 uid="uid://b4py7kqcvcmti"]
 
 [ext_resource type="Script" uid="uid://bb7uh33qaefru" path="res://scripts/enemy/DangerZone.gd" id="1"]
+[ext_resource type="Texture2D" uid="uid://c13vgtb51q2j1" path="res://animations/smokescreen.png" id="2_eiwx8"]
 
-[sub_resource type="Gradient" id="Gradient_1"]
-colors = PackedColorArray(1, 0, 0, 0.6, 1, 0, 0, 0.1)
+[sub_resource type="AtlasTexture" id="AtlasTexture_23wf6"]
+atlas = ExtResource("2_eiwx8")
+region = Rect2(3584, 0, 1792, 1792)
 
-[sub_resource type="GradientTexture2D" id="GradientTexture2D_1"]
-gradient = SubResource("Gradient_1")
-width = 240
-height = 240
+[sub_resource type="AtlasTexture" id="AtlasTexture_cxcmq"]
+atlas = ExtResource("2_eiwx8")
+region = Rect2(3584, 1792, 1792, 1792)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_7265y"]
+atlas = ExtResource("2_eiwx8")
+region = Rect2(1792, 1792, 1792, 1792)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ho31v"]
+atlas = ExtResource("2_eiwx8")
+region = Rect2(0, 1792, 1792, 1792)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_sc4bx"]
+atlas = ExtResource("2_eiwx8")
+region = Rect2(0, 3584, 1792, 1792)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_60oq5"]
+animations = [{
+"frames": [],
+"loop": 1,
+"name": &"default",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.5,
+"texture": SubResource("AtlasTexture_23wf6")
+}, {
+"duration": 1.5,
+"texture": SubResource("AtlasTexture_cxcmq")
+}, {
+"duration": 1.5,
+"texture": SubResource("AtlasTexture_7265y")
+}, {
+"duration": 1.5,
+"texture": SubResource("AtlasTexture_ho31v")
+}, {
+"duration": 1.5,
+"texture": SubResource("AtlasTexture_sc4bx")
+}],
+"loop": 1,
+"name": &"smoke",
+"speed": 5.0
+}]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_1"]
 radius = 120.0
@@ -16,8 +57,12 @@ radius = 120.0
 [node name="DangerZone" type="Node2D" unique_id=1260927198]
 script = ExtResource("1")
 
-[node name="Sprite2D" type="Sprite2D" parent="." unique_id=1237868194]
-texture = SubResource("GradientTexture2D_1")
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=141228911]
+position = Vector2(-20, -25)
+scale = Vector2(0.21958706, 0.3504464)
+sprite_frames = SubResource("SpriteFrames_60oq5")
+animation = &"smoke"
+frame_progress = 0.94052607
 
 [node name="Area2D" type="Area2D" parent="." unique_id=282796196]
 

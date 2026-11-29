@@ -23,19 +23,23 @@ func _on_wave_completed(_number: int) -> void:
 
 func _on_event_started(id: String, data: Dictionary) -> void:
 	var nombre = data.get("nombre", "¡EVENTO ESPECIAL!")
-	# Hacemos que salga el texto grande usando tu HUD
+	
 	if hud != null:
-		hud.show_event_banner(nombre)
+		# Calculamos la duración y se la pasamos al HUD
+		var duration = float(data.get("end_sec", 0.0)) - float(data.get("start_sec", 0.0))
+		hud.add_event_ui(id, nombre, duration)
+		
+		# NOTA: Quité el hud.show_event_banner(nombre) para que no salga el letrero gigante.
 	print("[Main] Inicia: ", nombre)
 
 func _on_event_ended(id: String, data: Dictionary) -> void:
+	if hud != null:
+		hud.remove_event_ui(id) # Lo borra de la pantalla
+		
 	var type = data.get("type", "")
-	
 	if type == "loot_hour" or type == "bomb_rain":
-		ItemDrop.reset_chances()
-	elif type == "frenzy":
-		UpgradeManager.xp_multiplier = 1.0 # <--- Vuelve a la normalidad
-		print("[Evento] XP normal restaurada")
+		if has_node("/root/ItemDrop"):
+			get_node("/root/ItemDrop").reset_chances()
 
 func _on_loot_multiplier_changed(mult: float) -> void:
 	ItemDrop.set_chance_multiplier(mult)

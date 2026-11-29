@@ -24,6 +24,8 @@ const ABILITY_ICON_SIZE: float = 40.0
 ## Tamaño del icono del objeto (corazón, bomba...) en píxeles.
 const ICON_SIZE: float = 45.0
 
+var _event_container: VBoxContainer
+var _active_events: Dictionary = {}
 var _health_bar: ProgressBar
 var _health_label: Label
 var _weapon_name: Label
@@ -86,6 +88,7 @@ func _ready() -> void:
 	_build_ability()
 	_build_wave(right)
 	_build_combo(right)
+	_build_event_panel()
 	_build_banner()
 	_ignore_mouse(self)  # el HUD nunca debe bloquear clics
 
@@ -294,6 +297,17 @@ func _process(_delta: float) -> void:
 		_combo_bar.value = ScoreManager.combo_fraction()
 	_update_item_cooldown()
 	_update_ability_cooldown()
+	
+	# --- ACTUALIZAR TIEMPO DE EVENTOS ---
+	for id in _active_events.keys():
+		var info = _active_events[id]
+		info["time_left"] -= _delta
+		if info["time_left"] <= 0:
+			info["frame"].queue_free()
+			_active_events.erase(id)
+		else:
+			info["time_label"].text = "%.1fs" % info["time_left"]
+			info["bar"].value = info["time_left"] / info["total_time"]
 
 
 ## Habilidad (dash): panel pequeño abajo a la izquierda. Solo se ve cuando el jugador tiene una.
@@ -659,6 +673,73 @@ func _show_banner(message: String) -> void:
 	_banner_tween.tween_interval(1.4)
 	_banner_tween.tween_property(_banner, "modulate:a", 0.0, 0.6)
 
+## Crea el contenedor para los eventos activos (abajo a la derecha).
+func _build_event_panel() -> void:
+	var box := MarginContainer.new()
+	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	for side in ["left", "top", "right", "bottom"]:
+		box.add_theme_constant_override("margin_" + side, MARGIN)
+	add_child(box)
+	
+	_event_container = VBoxContainer.new()
+	_event_container.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_event_container.size_flags_vertical = Control.SIZE_SHRINK_END
+	_event_container.add_theme_constant_override("separation", 8)
+	box.add_child(_event_container)
+
+## Agrega un panelito para un evento que acaba de empezar.
+func add_event_ui(event_id: String, event_name: String, duration: float) -> void:
+	var frame := _make_frame()
+	frame.custom_minimum_size = Vector2(190, 0)
+	
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 2)
+	frame.add_child(col)
+	
+	var header := HBoxContainer.new()
+	col.add_child(header)
+	
+	var name_label := Label.new()
+	name_label.text = event_name
+	name_label.add_theme_font_size_override("font_size", 14)
+	name_label.add_theme_color_override("font_color", GOLD)
+	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(name_label)
+	
+	var time_label := Label.new()
+	time_label.text = "%.1fs" % duration
+	time_label.add_theme_font_size_override("font_size", 14)
+	time_label.add_theme_color_override("font_color", CREAM)
+	header.add_child(time_label)
+	
+	# Barrita que se va vaciando
+	var bar := ProgressBar.new()
+	bar.show_percentage = false
+	bar.custom_minimum_size = Vector2(0, 6)
+	bar.max_value = 1.0
+	bar.value = 1.0
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = GOLD
+	var back := StyleBoxFlat.new()
+	back.bg_color = PIP_OFF
+	bar.add_theme_stylebox_override("fill", fill)
+	bar.add_theme_stylebox_override("background", back)
+	col.add_child(bar)
+	
+	_event_container.add_child(frame)
+	_active_events[event_id] = {
+		"frame": frame, 
+		"time_label": time_label, 
+		"bar": bar,
+		"time_left": duration,
+		"total_time": duration
+	}
+
+## Quita el panelito cuando el evento termina.
+func remove_event_ui(event_id: String) -> void:
+	if _active_events.has(event_id):
+		_active_events[event_id]["frame"].queue_free()
+		_active_events.erase(event_id)
 
 ## Corazón dibujado con dos círculos y un triángulo (no necesita imagen ni fuente).
 class HeartIcon extends Control:

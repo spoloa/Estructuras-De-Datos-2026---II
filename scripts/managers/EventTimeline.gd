@@ -136,9 +136,9 @@ func _apply_effect(id: String, data: Dictionary) -> void:
 			print("[Evento] ¡Gases!")
 			
 		"curfew":
-			# 1. Oscurecer casi por completo el mundo
+			# 1. Oscurecer el mundo con un tinte traslúcido (más oscuro que antes)
 			var dark = CanvasModulate.new()
-			dark.color = Color(0.02, 0.02, 0.04) # Casi negro absoluto
+			dark.color = Color(0.22, 0.22, 0.30) # <-- Tinte azul oscuro traslúcido
 			get_tree().current_scene.add_child(dark)
 			_event_nodes[id + "_dark"] = dark
 			
@@ -147,8 +147,8 @@ func _apply_effect(id: String, data: Dictionary) -> void:
 			if player != null:
 				var flashlight = Flashlight.new()
 				flashlight.texture = _create_cone_texture()
-				flashlight.texture_scale = 5.0 # Escala del cono (hazlo más grande si quieres)
-				flashlight.energy = 1.5 # Brillo
+				flashlight.texture_scale = 4.0 
+				flashlight.energy = 1.5 
 				player.add_child(flashlight)
 				_event_nodes[id + "_light"] = flashlight
 			print("[Evento] Toque de queda (Linterna)")
