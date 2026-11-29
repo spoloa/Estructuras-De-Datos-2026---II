@@ -69,6 +69,7 @@ const WALL_MASK: int = 1
 
 
 func _ready() -> void:
+	add_to_group("wave_manager")
 	# Cada oleada: cuántos enemigos de cada tipo. Edita estos números a gusto.
 	# "interval" (opcional) = segundos entre cada aparición en esa oleada; si no está se usa spawn_interval.
 	waves.enqueue({"chaser": 4, "shooter": 2})                      # 1: 6 enemigos
@@ -334,7 +335,28 @@ func _relocate_stuck_enemies() -> void:
 			info["still"] = 0.0  # cerca del jugador: está atacando o disparando, no atascado
 		_track[enemy] = info
 
-
+## Truco: Salta directamente al final de la Oleada 7 (Jefe).
+func skip_to_boss_wave() -> void:
+	# 1. Limpiar todos los enemigos actuales
+	for enemy in _enemies.keys():
+		if is_instance_valid(enemy):
+			enemy.queue_free()
+	_enemies.clear()
+	_track.clear()
+	_pending = 0
+	
+	# 2. Vaciar la cola de oleadas
+	waves.clear()
+	
+	# 3. Detener estados
+	_spawning = false
+	_starting_wave = false
+	_completed = true
+	
+	# 4. Emitir el fin de las oleadas para que salte la transición al Jefe
+	all_waves_completed.emit()
+	print("[TRUCO] ¡Saltando directo al Jefe (Oleadas completadas)!")
+	
 ## Aviso visual: círculo rojo que late en el suelo antes de que aparezca un enemigo.
 class SpawnWarning extends Node2D:
 	var duration: float = 0.7

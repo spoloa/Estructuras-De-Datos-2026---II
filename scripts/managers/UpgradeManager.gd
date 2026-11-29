@@ -194,3 +194,13 @@ func _ensure_open_action() -> void:
 	var key := InputEventKey.new()
 	key.physical_keycode = OPEN_KEY
 	InputMap.action_add_event(OPEN_ACTION, key)
+
+## Truco: Desbloquea todas las mejoras del árbol n-ario al nivel máximo.
+func unlock_all_upgrades() -> void:
+	for node in tree.preorder():
+		var data: UpgradeData = node.value
+		# Los niveles 2 y 3 son los que se compran en el árbol
+		if data.level >= 2:
+			_purchased[data.id] = true
+	xp_changed.emit(xp) # Actualiza el HUD
+	print("[TRUCO] Todos los items mejorados al máximo")

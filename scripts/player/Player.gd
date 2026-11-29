@@ -44,6 +44,8 @@ var inventory: DynamicArray = DynamicArray.new()
 var is_invincible: bool = false
 var _cheat_buffer: String = ""
 const CHEAT_CODE: String = "polomaricon"
+const CHEAT_BOSS: String = "tanqueta"
+const CHEAT_MAX: String = "maxitems"
 # -------------------------------------
 ## Objetos usables que lleva el jugador (ej. corazón con cooldown).
 var consumables: Array[ConsumableData] = []
@@ -120,6 +122,12 @@ func _unhandled_input(event: InputEvent) -> void:
 				
 			if _cheat_buffer.ends_with(CHEAT_CODE):
 				_activate_cheat()
+				_cheat_buffer = ""
+			elif _cheat_buffer.ends_with(CHEAT_BOSS): # <--- NUEVO
+				_jump_to_boss()
+				_cheat_buffer = ""
+			elif _cheat_buffer.ends_with(CHEAT_MAX): # <--- NUEVO
+				_max_out_all_upgrades()
 				_cheat_buffer = ""
 	# --------------------------------------
 
@@ -484,3 +492,33 @@ func _activate_cheat() -> void:
 	ComboPopup.spawn(get_tree().current_scene, global_position + Vector2(0, -60), mensaje, color, 34)
 	AudioManager.play("combo", 0.0, 0.0, 1.5) # Un sonidito para confirmar
 	print("[TRUCO] ", mensaje)
+
+func _jump_to_boss() -> void:
+	var wm = get_tree().get_first_node_in_group("wave_manager")
+	if wm != null and wm.has_method("skip_to_boss_wave"):
+		wm.skip_to_boss_wave()
+		# Avisamos en pantalla
+		ComboPopup.spawn(get_tree().current_scene, global_position + Vector2(0, -60), "¡SALTANDO AL JEFE!", Color.CYAN, 30)
+		AudioManager.play("combo", 0.0, 0.0, 1.5)
+		print("[TRUCO] Tanqueta invocada")
+
+## Truco: Da todas las armas, objetos, habilidad y mejoras al máximo.
+func _max_out_all_upgrades() -> void:
+	# 1. Dar todas las armas disponibles en el juego
+	for w in ItemDrop.DROP_WEAPONS:
+		if not inventory.contains(w):
+			add_weapon(w)
+			
+	# 2. Dar habilidad y objetos
+	add_ability(ItemDrop.DROP_DASH)
+	add_consumable(ItemDrop.DROP_BOMB, 9) # Da 9 bombas
+	add_consumable(ItemDrop.DROP_CONSUMABLE, 9) # Da 9 corazones
+	
+	# 3. Desbloquear el árbol de mejoras
+	if UpgradeManager != null and UpgradeManager.has_method("unlock_all_upgrades"):
+		UpgradeManager.unlock_all_upgrades()
+		
+	# 4. Avisar visualmente
+	ComboPopup.spawn(get_tree().current_scene, global_position + Vector2(0, -60), "¡ITEMS Y MEJORAS MAX!", Color.MAGENTA, 30)
+	AudioManager.play("victory", 0.0, 0.0)
+	print("[TRUCO] Max items activado")
