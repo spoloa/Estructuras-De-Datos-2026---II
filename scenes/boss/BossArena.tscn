@@ -1,12 +1,16 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://scripts/boss/BossArena.gd" id="1_arena"]
+[ext_resource type="Texture2D" path="res://Tilesets/mapas/K_boss_tanqueta.png" id="2_map"]
 
 [node name="BossArena" type="Node2D"]
 script = ExtResource("1_arena")
+arena_size = Vector2(1600, 2560)
+map_texture = ExtResource("2_map")
+wall_insets = Vector4(64, 384, 64, 192)
 
 [node name="PlayerStart" type="Marker2D" parent="."]
-position = Vector2(0, 330)
+position = Vector2(0, 780)
 
 [node name="BossStart" type="Marker2D" parent="."]
-position = Vector2(0, -290)
+position = Vector2(0, -640)

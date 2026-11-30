@@ -58,7 +58,10 @@ var _consumable_counts: Dictionary = {}
 var _selected_item: int = 0
 
 var _slot: int = 0          # posición del arma equipada dentro del inventario
-var _cooldown: float = 0.0  # segundos que faltan para poder volver a disparar
+var _cooldown: float = 0.0  # segundos que faltan para poder volver a disparar (del arma equipada)
+## Cuándo (ms) estará lista cada arma que NO está equipada. Cada arma lleva su propio cooldown:
+## al cambiar de arma, la nueva dispara al instante (no hereda la espera del arma anterior).
+var _weapon_ready_at: Dictionary = {}
 ## Segundos que le faltan a cada objeto usable para poder usarse otra vez.
 var _item_cooldowns: Dictionary = {}
 
@@ -214,6 +217,7 @@ func use_consumable(data: ConsumableData) -> bool:
 			if health >= max_health:
 				return false  # vida llena: no gasta el cooldown
 			heal(roundi(UpgradeManager.stat(data.display_name, "heal_amount", data.heal_amount)))
+			AudioManager.play("heal", -2.0)
 		ConsumableData.Effect.BOMB:
 			if not _throw_bomb(data):
 				return false
@@ -290,8 +294,12 @@ func _update_item_cooldowns(delta: float) -> void:
 func equip_weapon(slot: int) -> void:
 	if inventory.is_empty():
 		return
+	var now: int = Time.get_ticks_msec()
+	if weapon != null:
+		_weapon_ready_at[weapon] = now + int(_cooldown * 1000.0)
 	_slot = slot
 	weapon = inventory.get_at(slot)
+	_cooldown = maxf(0.0, (int(_weapon_ready_at.get(weapon, 0)) - now) / 1000.0)
 	weapon_changed.emit(weapon, _slot, inventory.size())
 
 

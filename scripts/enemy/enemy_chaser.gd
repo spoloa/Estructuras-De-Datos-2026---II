@@ -19,6 +19,8 @@ var health: int
 var _dead := false  # true en cuanto muere (evita morir dos veces)
 var player: Player = null
 var _can_hit := true
+## Jugador con el que ya se ignoran las colisiones físicas (ver _ignore_player_collisions).
+var _ignored_player: Player = null
 
 @onready var health_bar: ProgressBar = $HealthBar
 @onready var contact_area: Area2D = $ContactArea
@@ -40,7 +42,19 @@ func _on_body_entered(body: Node2D) -> void:
 		player = body   # una vez que te ve, te persigue siempre
 
 
+## El enemigo y el jugador se atraviesan: el daño se hace con el ContactArea, no empujándose.
+## Sin esto, los dos cuerpos se empujaban entre sí y el enemigo se quedaba "pegado" al personaje,
+## moviéndose con él (igual que le pasaba al tigre).
+func _ignore_player_collisions() -> void:
+	if player == null or not is_instance_valid(player) or player == _ignored_player:
+		return
+	add_collision_exception_with(player)
+	player.add_collision_exception_with(self)
+	_ignored_player = player
+
+
 func _physics_process(_delta: float) -> void:
+	_ignore_player_collisions()
 	if player == null:
 		velocity = Vector2.ZERO
 	else:

@@ -110,7 +110,7 @@ func _fade(target_alpha: float, seconds: float) -> void:
 func _teleport_player() -> void:
 	player.global_position = arena.player_start.global_position
 	player.velocity = Vector2.ZERO
-	var rect: Rect2 = arena.get_arena_rect()
+	var rect: Rect2 = arena.get_view_rect()   # la cámara muestra todo el dibujo; solo se camina por el suelo
 	var camera: Camera2D = player.get_node_or_null("Camera2D") as Camera2D
 	if camera != null:
 		camera.limit_left = int(rect.position.x)

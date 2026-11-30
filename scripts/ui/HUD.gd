@@ -48,6 +48,8 @@ var _combo_frame: PanelContainer
 var _combo_label: Label
 var _combo_bar: ProgressBar
 var _xp_value: Label
+## true cuando ya se enseñó el aviso de [E] con todos los objetos recogidos (no se repite).
+var _all_items_hint_done := false
 var _banner: Label
 var _health_tween: Tween
 var _banner_tween: Tween
@@ -629,7 +631,17 @@ func _on_weapon_changed(weapon: WeaponData, slot: int, total: int) -> void:
 ## Al recoger un objeto usable se muestra en el panel y se avisa con el banner.
 func _on_consumable_added(data: ConsumableData) -> void:
 	_refresh_item()
-	_show_banner("¡%s!  [E] CAMBIAR · [CLIC DER.] USAR" % data.display_name.to_upper())
+	# El aviso de "[E] CAMBIAR" solo se muestra hasta que se han recogido todos los objetos
+	# distintos que existen (corazón y bomba, ver ItemDrop): se enseña una vez y no vuelve a salir.
+	var total_kinds: int = [ItemDrop.DROP_CONSUMABLE, ItemDrop.DROP_BOMB].size()
+	var has_all: bool = player != null and player.consumables.size() >= total_kinds
+	var text: String = "¡%s!" % data.display_name.to_upper()
+	if not _all_items_hint_done:
+		text += "  [E] CAMBIAR · [CLIC DER.] USAR"
+		_all_items_hint_done = has_all
+	else:
+		text += "  [CLIC DER.] USAR"
+	_show_banner(text)
 
 
 ## Al recoger o usar una unidad se actualiza el número del panel.

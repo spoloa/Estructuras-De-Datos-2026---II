@@ -39,6 +39,11 @@ const STUCK_SECONDS: float = 6.0
 const STUCK_MIN_MOVE: float = 12.0
 ## Solo se considera atascado si está más lejos que esto del jugador (los tiradores se detienen a disparar).
 const STUCK_MIN_DISTANCE: float = 300.0
+## Un enemigo que se ve en pantalla solo se reubica si lleva MUCHO más tiempo quieto: así no
+## "desaparece" delante del jugador (solo se cambia de sitio a los atascados que no se ven).
+const STUCK_SECONDS_VISIBLE: float = 20.0
+## Margen (px) alrededor de la pantalla dentro del cual se considera que el enemigo "se ve".
+const VISIBLE_MARGIN: float = 120.0
 
 var waves: Queue = Queue.new()
 ## Enemigos vivos de la oleada. Es un diccionario (no un contador) para que un enemigo
@@ -314,11 +319,20 @@ func _purge_freed() -> bool:
 	return removed
 
 
+## Rectángulo del mundo que se ve en pantalla (con un margen).
+func _visible_world_rect() -> Rect2:
+	var screen: Rect2 = get_viewport().get_visible_rect()
+	var to_world: Transform2D = get_viewport().get_canvas_transform().affine_inverse()
+	var rect: Rect2 = to_world * screen
+	return rect.grow(VISIBLE_MARGIN)
+
+
 ## Cambia de lugar a los enemigos que llevan mucho tiempo quietos lejos del jugador (atascados).
 func _relocate_stuck_enemies() -> void:
 	var player: Node2D = get_tree().get_first_node_in_group("player") as Node2D
 	if player == null:
 		return
+	var view: Rect2 = _visible_world_rect()
 	for enemy in _enemies.keys():
 		var body: Node2D = enemy as Node2D
 		var info: Dictionary = _track.get(enemy, {"pos": body.global_position, "still": 0.0})
@@ -327,7 +341,9 @@ func _relocate_stuck_enemies() -> void:
 			info["still"] = 0.0
 		elif body.global_position.distance_to(player.global_position) > STUCK_MIN_DISTANCE:
 			info["still"] += STUCK_CHECK_INTERVAL
-			if info["still"] >= STUCK_SECONDS:
+			var limit: float = STUCK_SECONDS_VISIBLE if view.has_point(body.global_position) else STUCK_SECONDS
+			if info["still"] >= limit:
+				print("[WaveManager] Enemigo atascado reubicado: ", body.name, " (lejos del jugador: ", int(body.global_position.distance_to(player.global_position)), " px)")
 				body.global_position = _find_spawn_position()
 				info["pos"] = body.global_position
 				info["still"] = 0.0

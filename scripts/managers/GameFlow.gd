@@ -30,6 +30,7 @@ func _ready() -> void:
 		push_warning("GameFlow: falta asignar Player o WaveManager en el Inspector")
 		return
 	GameFeel.reset()
+	MapBlockers.setup(get_parent(), wave_manager)   # solo se camina por el suelo del mapa (no por paredes ni edificios)
 	ScoreManager.start_run()
 	AudioManager.play_music("game")
 	wave_manager.enemy_killed.connect(ScoreManager.add_kill)
@@ -48,6 +49,7 @@ func _ready() -> void:
 ## Al empezar la oleada el puntaje arranca su cronómetro de bonos.
 ## current_fast_time lo calcula WaveManager (segundos que tardan en salir todos los enemigos).
 func _on_wave_started(number: int) -> void:
+	AudioManager.play("wave_banner", -2.0)   # suena junto al aviso "¡OLEADA n!" del HUD
 	var fast_time: Variant = wave_manager.get("current_fast_time")
 	ScoreManager.start_wave(number, float(fast_time) if fast_time != null else 0.0)
 

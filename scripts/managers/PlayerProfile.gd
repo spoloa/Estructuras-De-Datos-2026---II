@@ -57,6 +57,8 @@ func set_nickname(raw: String) -> bool:
 	var cleaned: String = clean(raw)
 	if cleaned.length() < MIN_LENGTH:
 		return false
+	if cleaned != nickname:
+		UpgradeManager.reset(false)   # otro perfil: se pierde la XP acumulada
 	nickname = cleaned
 	save_profile()
 	nickname_changed.emit(nickname)

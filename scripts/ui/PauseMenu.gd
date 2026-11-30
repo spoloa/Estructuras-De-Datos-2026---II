@@ -7,6 +7,8 @@ const MENU_SCENE: String = "res://scenes/MainMenu.tscn"
 
 var _retry_button: Button
 var _retry_armed := false
+## Etiqueta de XP del resumen: se actualiza sola al comprar mejoras (la pantalla de mejoras se abre encima de esta).
+var _xp_value: Label
 
 
 func _ready() -> void:
@@ -27,10 +29,16 @@ func _add_summary(box: VBoxContainer) -> void:
 	row.add_theme_constant_override("separation", 40)
 	box.add_child(row)
 	_add_stat(row, "PUNTOS", str(ScoreManager.score))
-	_add_stat(row, "XP", str(UpgradeManager.xp))
+	_xp_value = _add_stat(row, "XP", str(UpgradeManager.xp))
+	UpgradeManager.xp_changed.connect(_on_xp_changed)
 
 
-func _add_stat(row: HBoxContainer, caption_text: String, value_text: String) -> void:
+func _on_xp_changed(new_xp: int) -> void:
+	if _xp_value != null:
+		_xp_value.text = str(new_xp)
+
+
+func _add_stat(row: HBoxContainer, caption_text: String, value_text: String) -> Label:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 0)
 	row.add_child(col)
@@ -42,6 +50,7 @@ func _add_stat(row: HBoxContainer, caption_text: String, value_text: String) -> 
 	value.add_theme_font_size_override("font_size", 28)
 	value.add_theme_color_override("font_color", COLOR_ACCENT)
 	col.add_child(value)
+	return value
 
 
 ## Abandona la partida y vuelve al menú principal.

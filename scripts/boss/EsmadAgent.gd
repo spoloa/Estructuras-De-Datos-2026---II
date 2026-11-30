@@ -53,6 +53,7 @@ var _strafe_dir: float = 1.0
 
 
 func _ready() -> void:
+	GasCloud.prepare(cloud_radius)   # hornea la textura del gas ahora (no en medio del combate)
 	add_to_group("enemy")
 	health = max_health
 	sprite.sprite_frames = EsmadSprites.agent_shield() if role == Role.SHIELD else EsmadSprites.agent_gas()

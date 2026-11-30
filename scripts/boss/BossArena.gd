@@ -21,6 +21,14 @@ extends Node2D
 	set(value):
 		map_texture = value
 		queue_redraw()
+## Borde decorativo que NO se camina, dentro de la imagen del mapa (px): izquierda, arriba, derecha, abajo.
+## Sirve para que los edificios, muros y bordes dibujados en el mapa no se puedan pisar: las paredes
+## invisibles y la zona de la pelea se calculan con el suelo que queda dentro de estos bordes.
+## La cámara sí muestra todo el dibujo (ver get_view_rect).
+@export var wall_insets: Vector4 = Vector4.ZERO:
+	set(value):
+		wall_insets = value
+		queue_redraw()
 ## Crea paredes invisibles alrededor de la arena.
 @export var build_walls: bool = true
 @export var wall_thickness: float = 200.0
@@ -35,8 +43,14 @@ func _ready() -> void:
 		_build_walls()
 
 
-## Rectángulo jugable en coordenadas globales.
+## Rectángulo jugable (el suelo, sin los bordes decorativos) en coordenadas globales.
 func get_arena_rect() -> Rect2:
+	var full := get_view_rect()
+	return Rect2(full.position + Vector2(wall_insets.x, wall_insets.y), full.size - Vector2(wall_insets.x + wall_insets.z, wall_insets.y + wall_insets.w))
+
+
+## Rectángulo de todo el dibujo del mapa (lo que puede enseñar la cámara).
+func get_view_rect() -> Rect2:
 	return Rect2(global_position - arena_size * 0.5, arena_size)
 
 
@@ -44,14 +58,17 @@ func _build_walls() -> void:
 	var walls := StaticBody2D.new()
 	walls.name = "Paredes"
 	add_child(walls)
-	var half: Vector2 = arena_size * 0.5
+	var play: Rect2 = get_arena_rect()
+	play.position -= global_position   # a coordenadas locales
+	var half: Vector2 = play.size * 0.5
+	var c: Vector2 = play.get_center()
 	var t: float = wall_thickness
 	# arriba, abajo, izquierda, derecha (por fuera del rectángulo jugable)
 	var specs: Array[Array] = [
-		[Vector2(0, -half.y - t * 0.5), Vector2(arena_size.x + t * 2.0, t)],
-		[Vector2(0, half.y + t * 0.5), Vector2(arena_size.x + t * 2.0, t)],
-		[Vector2(-half.x - t * 0.5, 0), Vector2(t, arena_size.y)],
-		[Vector2(half.x + t * 0.5, 0), Vector2(t, arena_size.y)],
+		[c + Vector2(0, -half.y - t * 0.5), Vector2(play.size.x + t * 2.0, t)],
+		[c + Vector2(0, half.y + t * 0.5), Vector2(play.size.x + t * 2.0, t)],
+		[c + Vector2(-half.x - t * 0.5, 0), Vector2(t, play.size.y)],
+		[c + Vector2(half.x + t * 0.5, 0), Vector2(t, play.size.y)],
 	]
 	for spec in specs:
 		var shape := CollisionShape2D.new()
@@ -66,6 +83,7 @@ func _draw() -> void:
 	var half: Vector2 = arena_size * 0.5
 	var area := Rect2(-half, arena_size)
 	if map_texture != null:
+		draw_rect(area.grow(2500.0), Color(0.04, 0.04, 0.06))   # lo que se ve fuera del mapa (arena más angosta que la pantalla)
 		draw_texture_rect(map_texture, area, false)
 		return
 	# Piso de prueba: calle de asfalto con baldosas, líneas de carril y bordillo.

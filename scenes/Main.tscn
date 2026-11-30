@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" uid="uid://t0im44mo7rr3" path="res://scripts/managers/Main.gd" id="1_bjd11"]
 [ext_resource type="PackedScene" uid="uid://dbbpoeqhdi12b" path="res://scenes/Player.tscn" id="1_elqb8"]
-[ext_resource type="Texture2D" uid="uid://c7glof864oi4v" path="res://Tilesets/Freud (1).png" id="1_nxtc6"]
+[ext_resource type="Texture2D" uid="uid://b7ke8ibox0dxq" path="res://Tilesets/mapas/D_jardines_atardecer.png" id="2_3p2gp"]
 [ext_resource type="PackedScene" uid="uid://d044kcbmq1tgw" path="res://scenes/enemy.tscn" id="2_rarhs"]
 [ext_resource type="Script" uid="uid://b52oeh61yeael" path="res://scripts/ui/HUD.gd" id="2_rvslj"]
 [ext_resource type="Script" uid="uid://b0yx358d7f6s4" path="res://scripts/wave_manager.gd" id="3_0bbpv"]
@@ -38,7 +38,7 @@ offset_left = -1785.0
 offset_top = -773.0
 offset_right = 2070.0
 offset_bottom = 1390.0
-texture = ExtResource("1_nxtc6")
+texture = ExtResource("2_3p2gp")
 
 [node name="Paredes" type="StaticBody2D" parent="." unique_id=523021359]
 
@@ -89,13 +89,12 @@ position = Vector2(1928, -690)
 [node name="spawn2" type="Marker2D" parent="." unique_id=162030113]
 position = Vector2(-1641, -683)
 
-[node name="GameFlow" type="Node" parent="." unique_id=1953034399 node_paths=PackedStringArray("player", "wave_manager", "boss_encounter", "timeline")]
+[node name="GameFlow" type="Node" parent="." unique_id=1953034399 node_paths=PackedStringArray("player", "wave_manager", "boss_encounter")]
 script = ExtResource("7_nxtc6")
 player = NodePath("../Player")
 wave_manager = NodePath("../WaveManager")
 boss_encounter = NodePath("../BossEncounter")
 end_delay = 1.5
-timeline = NodePath("../EventTimeline")
 
 [node name="EventTimeline" type="Node" parent="." unique_id=1729460774]
 script = ExtResource("11_wp0k4")
