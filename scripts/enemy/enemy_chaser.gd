@@ -28,6 +28,7 @@ var _ignored_player: Player = null
 
 
 func _ready() -> void:
+	EnemyBody.setup(self)
 	add_to_group("enemy")
 	health = max_health
 	EnemyHealthBar.style(health_bar)
@@ -69,6 +70,7 @@ func _physics_process(_delta: float) -> void:
 			velocity = Vector2.ZERO
 			
 		_update_facing()
+	velocity = EnemyBody.with_spacing(self, velocity)
 	move_and_slide()
 	_check_contact()
 

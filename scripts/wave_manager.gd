@@ -55,6 +55,8 @@ var current_fast_time: float = 0.0
 var _reported_wave: int = 0  # última oleada anunciada con wave_completed
 var _spawning: bool = false
 var _starting_wave: bool = false
+## Sube cada vez que se salta al jefe (truco): las esperas que ya estaban en marcha se cancelan.
+var _skip_id: int = 0
 var _completed: bool = false
 ## Para detectar enemigos atascados: {enemigo: {"pos": última posición, "still": segundos quieto}}.
 var _track: Dictionary = {}
@@ -105,9 +107,12 @@ func _start_next_wave() -> void:
 		all_waves_completed.emit()
 		return
 	_starting_wave = true
+	var my_skip: int = _skip_id
 	await get_tree().create_timer(time_between_waves, false).timeout
+	if not is_inside_tree() or my_skip != _skip_id:
+		return   # se saltó al jefe mientras esperaba: ya no hay oleada que empezar
 	_starting_wave = false
-	if not is_inside_tree():
+	if waves.is_empty():
 		return
 
 	var wave: Dictionary = waves.dequeue()   # Queue: sale la primera oleada encolada
@@ -133,7 +138,7 @@ func _start_next_wave() -> void:
 		_spawn_enemy(orders.dequeue())   # primero el de mayor prioridad
 		# El timer se pausa con el juego (process_always = false): no salen enemigos con la pantalla de mejoras abierta.
 		await get_tree().create_timer(interval, false).timeout
-		if not is_inside_tree():
+		if not is_inside_tree() or my_skip != _skip_id:
 			return
 	_spawning = false
 	_check_wave_finished()
@@ -160,10 +165,11 @@ func _spawn_with_warning(scene: PackedScene, type: String, pos: Vector2) -> void
 	marker.duration = spawn_warning_time
 	add_child(marker)
 	marker.global_position = pos
+	var my_skip: int = _skip_id
 	await get_tree().create_timer(spawn_warning_time, false).timeout
-	if not is_inside_tree():
-		return
 	marker.queue_free()
+	if not is_inside_tree() or my_skip != _skip_id:
+		return   # se saltó al jefe: este enemigo ya no debe aparecer
 	_pending -= 1
 	var player: Node2D = get_tree().get_first_node_in_group("player") as Node2D
 	if player != null and pos.distance_to(player.global_position) < min_spawn_distance * 0.8:
@@ -364,7 +370,8 @@ func skip_to_boss_wave() -> void:
 	# 2. Vaciar la cola de oleadas
 	waves.clear()
 	
-	# 3. Detener estados
+	# 3. Detener estados (y cancelar las esperas en curso)
+	_skip_id += 1
 	_spawning = false
 	_starting_wave = false
 	_completed = true

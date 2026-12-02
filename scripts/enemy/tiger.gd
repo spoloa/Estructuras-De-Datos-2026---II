@@ -61,6 +61,7 @@ var _shadow: Polygon2D = null
 
 
 func _ready() -> void:
+	EnemyBody.setup(self)
 	add_to_group("enemy")
 	health = max_health
 	EnemyHealthBar.style(health_bar)
@@ -110,6 +111,7 @@ func _physics_process(delta: float) -> void:
 			if _state_time >= recover_time:
 				_set_state(State.CHASE)
 	if _state != State.LEAP:
+		velocity = EnemyBody.with_spacing(self, velocity, 80.0)
 		move_and_slide()
 		_check_contact()
 

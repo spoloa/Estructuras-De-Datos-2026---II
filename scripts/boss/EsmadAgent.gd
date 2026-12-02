@@ -20,7 +20,7 @@ enum Role { SHIELD, GAS }
 @export var xp_min: int = 3
 @export var xp_max: int = 5
 
-@export_group("Bastón (SHIELD)")
+@export_group("Bastón (bolillo)")
 @export var melee_range: float = 120.0
 @export var melee_damage: int = 1
 @export var melee_windup: float = 0.35
@@ -34,6 +34,8 @@ enum Role { SHIELD, GAS }
 @export var cloud_time: float = 5.0
 ## Segundos de espera entre una granada y la siguiente.
 @export var grenade_cooldown: float = 3.4
+## Probabilidad (0-1) de que el lanzagás tire una aturdidora (destello) en vez de una granada de gas.
+@export var stun_chance: float = 0.35
 
 const HURT_FLASH := Color(3.0, 3.0, 3.0)
 const BLOCK_SPARK := Color(0.85, 0.96, 1.0)
@@ -47,12 +49,14 @@ var _shield_timer: float = 0.0
 var _attack_cooldown: float = 0.6
 var _last_block_msec: int = 0
 var _strafe_dir: float = 1.0
+var _baton_cd: float = 0.0       # espera entre bolillazos del lanzagás
 
 @onready var sprite: AnimatedSprite2D = $AnimatedSprite2D
 @onready var health_bar: ProgressBar = $HealthBar
 
 
 func _ready() -> void:
+	EnemyBody.setup(self)
 	GasCloud.prepare(cloud_radius)   # hornea la textura del gas ahora (no en medio del combate)
 	add_to_group("enemy")
 	health = max_health
@@ -80,6 +84,7 @@ func _physics_process(delta: float) -> void:
 		return
 	_update_shield(delta)
 	_attack_cooldown -= delta
+	_baton_cd -= delta
 	if _busy:
 		velocity = Vector2.ZERO
 		move_and_slide()
@@ -88,6 +93,7 @@ func _physics_process(delta: float) -> void:
 		_think_shield()
 	else:
 		_think_gas()
+	velocity = EnemyBody.with_spacing(self, velocity)
 	move_and_slide()
 
 
@@ -138,8 +144,17 @@ func _think_shield() -> void:
 func _swing_baton() -> void:
 	_busy = true
 	_attack_cooldown = melee_cooldown
-	sprite.play(&"attack")
+	_baton_cd = melee_cooldown
+	sprite.play(&"attack" if sprite.sprite_frames.has_animation(&"attack") else &"fire")
 	sprite.frame = 0
+	var face: float = signf(player.global_position.x - global_position.x) if is_instance_valid(player) else 1.0
+	sprite.flip_h = face < 0.0
+	var swing := BatonSwing.new()
+	swing.facing = face if face != 0.0 else 1.0
+	swing.windup = melee_windup
+	swing.draw_stick = (role == Role.GAS)   # el del escudo conserva su bolillo original (el del sprite)
+	swing.reach = melee_range
+	add_child(swing)
 	await get_tree().create_timer(melee_windup, false).timeout
 	if _dead or not is_inside_tree():
 		return
@@ -156,6 +171,15 @@ func _swing_baton() -> void:
 func _think_gas() -> void:
 	var to_player: Vector2 = player.global_position - global_position
 	var dist: float = to_player.length()
+	# Si el jugador se acerca, el lanzagás lo recibe a bolillazos (cuerpo a cuerpo).
+	if not shield_up and _baton_cd <= 0.0 and dist <= melee_range * 1.6:
+		if dist <= melee_range:
+			velocity = Vector2.ZERO
+			_swing_baton()
+		else:
+			velocity = to_player.normalized() * move_speed * 1.2
+		sprite.flip_h = to_player.x < 0.0
+		return
 	if dist > preferred_distance + 80.0:
 		velocity = to_player.normalized() * move_speed
 	elif dist < preferred_distance - 120.0:
@@ -182,7 +206,7 @@ func _fire_grenade() -> void:
 	var target: Vector2 = player.global_position if is_instance_valid(player) else global_position
 	if is_instance_valid(player):
 		target += player.velocity * 0.45
-	var grenade := GasGrenade.new()
+	var grenade: GasGrenade = StunGrenade.new() if randf() < stun_chance else GasGrenade.new()
 	get_tree().current_scene.add_child(grenade)
 	var muzzle: Vector2 = global_position + Vector2((60.0 if not sprite.flip_h else -60.0), -20.0)
 	grenade.launch(muzzle, target, grenade_speed, cloud_radius, cloud_time)
@@ -231,3 +255,46 @@ func _die() -> void:
 	UpgradeManager.drop_xp(self, xp_min, xp_max)
 	ItemDrop.try_drop(self)
 	queue_free()
+
+
+## Golpe de bolillo: el arco de barrido ocupa todo el alcance del ataque (melee_range).
+## draw_stick = true dibuja además el palo negro (lanzagás); con false solo se ve la estela del golpe
+## y queda el bolillo original del sprite.
+class BatonSwing extends Node2D:
+	var facing: float = 1.0
+	var windup: float = 0.35
+	var draw_stick: bool = true
+	var reach: float = 120.0
+	var _t: float = 0.0
+
+	func _ready() -> void:
+		z_index = 5
+
+	func _process(delta: float) -> void:
+		_t += delta
+		if _t >= windup + 0.3:
+			queue_free()
+		queue_redraw()
+
+	func _draw() -> void:
+		# primero se levanta (aviso), luego baja de golpe en un arco amplio
+		var k: float = clampf(_t / windup, 0.0, 1.0)
+		var hit: float = clampf((_t - windup) / 0.18, 0.0, 1.0)
+		var a: float = lerpf(deg_to_rad(-120.0), deg_to_rad(-80.0), k)
+		if _t > windup:
+			a = lerpf(deg_to_rad(-80.0), deg_to_rad(70.0), hit)
+		var dir := Vector2(cos(a) * facing, sin(a))
+		var base := Vector2(34.0 * facing, -18.0)
+		var length: float = maxf(92.0, reach - 20.0)
+		if draw_stick:
+			var tip := base + dir * length
+			draw_line(base, tip, Color(0.05, 0.05, 0.07), 9.0)
+			draw_line(base, base + dir * 18.0, Color(0.25, 0.25, 0.3), 11.0)   # empuñadura
+		# aviso: zona del golpe tenue; golpe: estela blanca del barrido
+		if _t <= windup:
+			draw_arc(base, length, deg_to_rad(-120.0) if facing > 0.0 else PI - deg_to_rad(70.0), deg_to_rad(70.0) if facing > 0.0 else PI + deg_to_rad(120.0), 20, Color(1, 0.3, 0.2, 0.25 + 0.2 * k), 3.0)
+		elif hit < 1.0:
+			var start: float = deg_to_rad(-80.0)
+			var from_a: float = start if facing > 0.0 else PI - a
+			var to_a: float = a if facing > 0.0 else PI - start
+			draw_arc(base, length, minf(from_a, to_a), maxf(from_a, to_a), 20, Color(1, 1, 1, 0.75 * (1.0 - hit)), 6.0)

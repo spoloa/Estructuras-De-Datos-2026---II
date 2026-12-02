@@ -16,6 +16,9 @@ signal boss_defeated
 ## Arena de la pelea (escena BossArena).
 @export var arena: BossArena
 @export var boss_scene: PackedScene
+## Si es false NO se muestra ningún cartel del jefe (ni el mensaje inicial ni "¡JEFE: TANQUETA!",
+## "¡LA TANQUETA SE ACTIVA!" ni "¡TANQUETA DESTRUIDA!"). Ponlo en true para volver a verlos.
+@export var show_messages: bool = false
 ## MENSAJE QUE SE MUESTRA AL TERMINAR LAS OLEADAS. Escríbelo aquí (admite varias líneas).
 @export_multiline var intro_message: String = "¡OLEADAS SUPERADAS!\nPero el ESMAD acaba de llegar...\n\n[ AQUÍ VA TU MENSAJE ]"
 ## Segundos que el mensaje se queda en pantalla.
@@ -48,9 +51,10 @@ func _begin() -> void:
 		return
 	_running = true
 	_build_overlay()
-	await _show_message()
-	if not is_inside_tree():
-		return
+	if show_messages:
+		await _show_message()
+		if not is_inside_tree():
+			return
 	await _fade(1.0, 0.6)
 	_teleport_player()
 	await _fade(0.0, 0.7)
@@ -158,7 +162,7 @@ func _on_player_died() -> void:
 
 ## Aviso corto a mitad de pantalla (se desvanece solo).
 func _announce(text: String, color: Color) -> void:
-	if _banner == null:
+	if not show_messages or _banner == null:
 		return
 	if _banner_tween != null:
 		_banner_tween.kill()

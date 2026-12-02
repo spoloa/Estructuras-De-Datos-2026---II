@@ -13,7 +13,7 @@ extends Node2D
 ## Segundos entre un golpe de agua y el siguiente (el empuje es continuo).
 @export var hit_interval: float = 0.6
 ## Velocidad (px/s) con la que empuja al jugador en la dirección del chorro.
-@export var push_speed: float = 480.0
+@export var push_speed: float = 1000.0
 
 const SEG: float = 26.0
 const COLORS: Array[Color] = [

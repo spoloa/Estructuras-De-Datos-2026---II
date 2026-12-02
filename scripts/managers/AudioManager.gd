@@ -36,6 +36,7 @@ const SFX := {
 	"smoke": "res://assets/sfx/smoke.wav",
 	"heal": "res://assets/sfx/heal.wav",
 	"wave_banner": "res://assets/sfx/wave_banner.wav",
+	"stun_bang": "res://assets/sfx/stun_bang.wav",
 }
 ## Música: nombre -> archivo.
 const MUSIC := {

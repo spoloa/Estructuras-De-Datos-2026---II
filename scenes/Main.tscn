@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" uid="uid://t0im44mo7rr3" path="res://scripts/managers/Main.gd" id="1_bjd11"]
 [ext_resource type="PackedScene" uid="uid://dbbpoeqhdi12b" path="res://scenes/Player.tscn" id="1_elqb8"]
-[ext_resource type="Texture2D" uid="uid://b7ke8ibox0dxq" path="res://Tilesets/mapas/D_jardines_atardecer.png" id="2_3p2gp"]
+[ext_resource type="Texture2D" uid="uid://c7futp87ayk6i" path="res://Tilesets/mapas/B_biblioteca_noche_opaco.png" id="2_3p2gp"]
 [ext_resource type="PackedScene" uid="uid://d044kcbmq1tgw" path="res://scenes/enemy.tscn" id="2_rarhs"]
 [ext_resource type="Script" uid="uid://b52oeh61yeael" path="res://scripts/ui/HUD.gd" id="2_rvslj"]
 [ext_resource type="Script" uid="uid://b0yx358d7f6s4" path="res://scripts/wave_manager.gd" id="3_0bbpv"]

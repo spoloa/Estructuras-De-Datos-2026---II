@@ -28,6 +28,7 @@ var _aiming := false
 
 
 func _ready() -> void:
+	EnemyBody.setup(self)
 	add_to_group("enemy")
 	health = max_health
 	EnemyHealthBar.style(health_bar)
@@ -63,6 +64,7 @@ func _physics_process(_delta: float) -> void:
 			velocity = to_player.normalized() * move_speed
 		else:
 			velocity = Vector2.ZERO
+	velocity = EnemyBody.with_spacing(self, velocity)
 	move_and_slide()
 
 	if can_shoot and not _aiming and _can_see_player():

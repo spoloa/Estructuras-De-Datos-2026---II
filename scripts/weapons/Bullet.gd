@@ -11,6 +11,8 @@ var pierce_left: int = 0
 
 ## Zona de juego (borde interior de las paredes). Fuera de ella la bala se destruye.
 const ARENA := Rect2(-1789, -778, 3862, 2172)
+## La arena del jefe está en otro lugar del mundo (x ~ 7000): sin esto las balas se borraban al nacer.
+const BOSS_ARENA := Rect2(6000, -1000, 2000, 3300)
 ## Una pared solo destruye la bala si ya se alejó esta distancia (px) del punto de disparo.
 ## Si dispara pegado a la pared, la bala nace tocándola y antes se destruía al instante.
 const WALL_GRACE_DISTANCE: float = 60.0
@@ -37,7 +39,7 @@ func setup(dir: Vector2, spd: float, dmg: int, lifetime: float, from: Node = nul
 func _physics_process(delta: float) -> void:
 	position += direction * speed * delta
 	# Respaldo: si salió de la arena (por ejemplo atravesó una pared al disparar pegado a ella) se borra.
-	if not ARENA.has_point(global_position):
+	if not ARENA.has_point(global_position) and not BOSS_ARENA.has_point(global_position):
 		queue_free()
 
 

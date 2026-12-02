@@ -79,6 +79,7 @@ var _steam: CPUParticles2D
 
 
 func _ready() -> void:
+	EnemyBody.link_player(self)   # el jugador no puede empujar a la tanqueta
 	add_to_group("boss")
 	body.sprite_frames = EsmadSprites.tank()
 	body.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -275,10 +276,23 @@ func _tick_drive(_delta: float) -> void:
 	move_and_slide()
 
 
+## Al enfurecerse, la tanqueta deja lo que estaba haciendo y embiste de inmediato hacia el jugador.
+func _charge_on_enrage() -> void:
+	if _dead or health <= 0:
+		return
+	if _state == State.CHARGE_TELE or _state == State.CHARGE or _state == State.STUN:
+		return   # ya está embistiendo o aturdida: no se interrumpe
+	_set_jets_off()
+	_pattern = Pattern.CHARGE
+	_set_state(State.CHARGE_TELE)
+	AudioManager.play("wave_start", -6.0, 0.0, 0.5)
+
+
 func _begin_attack() -> void:
-	var options: Array[int] = [Pattern.SWEEP, Pattern.SWEEP, Pattern.TRACK, Pattern.TRACK]
+	# CROSS = chorro doble (dos cañones). Ahora también sale antes de enfurecerse y es de los más frecuentes.
+	var options: Array[int] = [Pattern.SWEEP, Pattern.SWEEP, Pattern.TRACK, Pattern.TRACK, Pattern.CROSS, Pattern.CROSS]
 	if enraged_mode:
-		options += [Pattern.CROSS, Pattern.CROSS, Pattern.CHARGE]
+		options += [Pattern.CROSS, Pattern.CHARGE, Pattern.CHARGE]
 	_pattern = options[randi() % options.size()] as Pattern
 	match _pattern:
 		Pattern.CHARGE:
@@ -342,15 +356,25 @@ func _point_cannon(i: int, angle: float) -> void:
 	_jets[i].rotation = angle
 
 
+## Segundos antes de disparar en que el chorro teledirigido deja de seguir al jugador (delay para esquivar).
+const TRACK_LOCK_TIME: float = 0.45
+## Velocidad (grados/s) con la que el chorro teledirigido sigue al jugador mientras dispara (antes 70 / 95).
+const TRACK_RATE_NORMAL: float = 38.0
+const TRACK_RATE_ENRAGED: float = 52.0
+
+
 func _telegraph_time() -> float:
-	return 0.7 if enraged_mode else 0.95
+	var t: float = 0.7 if enraged_mode else 0.95
+	return t + (0.35 if _pattern == Pattern.TRACK else 0.0)
 
 
 func _tick_telegraph(delta: float) -> void:
 	for i in _used_cannons():
 		if _pattern == Pattern.TRACK:
-			# durante el aviso el cañón se coloca rápido sobre el jugador
-			_point_cannon(i, rotate_toward(cannons[i].rotation, _angle_to_player(i), deg_to_rad(240.0) * delta))
+			# durante el aviso el cañón se coloca sobre el jugador, pero se BLOQUEA los últimos
+			# TRACK_LOCK_TIME segundos: así hay tiempo de moverse y el chorro falla.
+			if _state_time < _telegraph_time() - TRACK_LOCK_TIME:
+				_point_cannon(i, rotate_toward(cannons[i].rotation, _angle_to_player(i), deg_to_rad(240.0) * delta))
 		else:
 			# y para los barridos gira hacia el inicio del recorrido
 			_point_cannon(i, rotate_toward(cannons[i].rotation, _aim_from[i], deg_to_rad(320.0) * delta))
@@ -371,7 +395,7 @@ func _tick_fire(delta: float) -> void:
 	var dur: float = _fire_duration()
 	for i in _used_cannons():
 		if _pattern == Pattern.TRACK:
-			var rate: float = deg_to_rad(95.0 if enraged_mode else 70.0)
+			var rate: float = deg_to_rad(TRACK_RATE_ENRAGED if enraged_mode else TRACK_RATE_NORMAL)
 			_point_cannon(i, rotate_toward(cannons[i].rotation, _angle_to_player(i), rate * delta))
 		else:
 			var k: float = clampf(_state_time / dur, 0.0, 1.0)
@@ -491,6 +515,7 @@ func take_damage(amount: int) -> void:
 		enraged.emit()
 		AudioManager.play("wave_start", -2.0, 0.0, 0.45)
 		GameFeel.shake(10.0, 0.6)
+		_charge_on_enrage()
 	if health <= 0:
 		_die()
 
