@@ -25,6 +25,8 @@ signal died
 
 ## Velocidad de movimiento en píxeles por segundo.
 @export var speed: float = 300.0
+## Multiplicador temporal de velocidad (1 = normal). Lo baja la granada aturdidora.
+var speed_factor: float = 1.0
 ## Vida máxima del jugador.
 @export var max_health: int = 5
 ## Escena del proyectil (Bullet.tscn).
@@ -331,7 +333,7 @@ func take_damage(amount: int) -> void:
 
 func _move() -> void:
 	var direction := Input.get_vector("move_left", "move_right", "move_up", "move_down")
-	velocity = direction * speed
+	velocity = direction * speed * speed_factor
 	move_and_slide()
 	_update_animation(direction)
 
@@ -344,13 +346,13 @@ func _update_animation(direction: Vector2) -> void:
 	# Mira hacia donde apunta el mouse, que es donde dispara
 	sprite.flip_h = get_global_mouse_position().x < global_position.x
 
-## Lanza la bomba hacia el mouse (limitada por max_range). Devuelve true si se lanzó.
+## Lanza la bomba hacia el mouse (llega hasta donde esté el mouse, en toda la pantalla). Devuelve true si se lanzó.
 func _throw_bomb(data: ConsumableData) -> bool:
 	if data.bomb_scene == null:
 		push_warning("Player: el objeto '%s' es bomba pero no tiene bomb_scene" % data.display_name)
 		return false
 	var to_mouse: Vector2 = get_global_mouse_position() - global_position
-	var target: Vector2 = global_position + to_mouse.limit_length(data.max_range)
+	var target: Vector2 = global_position + to_mouse
 	var bomb: Bomb = data.bomb_scene.instantiate()
 	get_tree().current_scene.add_child(bomb)
 	bomb.global_position = global_position

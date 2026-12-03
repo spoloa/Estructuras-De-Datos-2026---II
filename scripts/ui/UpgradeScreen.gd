@@ -106,6 +106,9 @@ func _build_tree_window() -> void:
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(0, TREE_HEIGHT)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	# Barra de desplazamiento siempre visible (arrastrable con el mouse), por si no hay rueda.
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_ALWAYS
+	scroll.get_v_scroll_bar().custom_minimum_size.x = 14.0
 	col.add_child(scroll)
 	_tree_box = VBoxContainer.new()
 	_tree_box.add_theme_constant_override("separation", 6)

@@ -55,7 +55,28 @@ static var _switch_hint_done := false
 var _banner: Label
 var _health_tween: Tween
 var _banner_tween: Tween
+## Aviso de recolección (ítems, armas, instrucciones): abajo y centrado, para no pisar los avisos
+## de oleadas y eventos que salen arriba.
+var _pickup_banner: Label
+var _pickup_tween: Tween
+var _last_weapon_total: int = 0
+static var _switch_weapon_hint_done := false
 var _last_health: int = -1
+
+
+## Textos de teclas que se actualizan solos cuando el jugador cambia un control.
+var _weapon_key_caption: Label
+var _item_key_caption: Label
+var _upgrades_key_caption: Label
+
+
+func _refresh_key_hints() -> void:
+	if _weapon_key_caption != null:
+		_weapon_key_caption.text = "[%s] CAMBIAR" % SettingsManager.hint("switch_weapon")
+	if _item_key_caption != null:
+		_item_key_caption.text = "[%s] CAMBIAR" % SettingsManager.hint("switch_item")
+	if _upgrades_key_caption != null:
+		_upgrades_key_caption.text = "[%s] MEJORAS" % SettingsManager.hint("open_upgrades")
 
 
 func _ready() -> void:
@@ -63,6 +84,8 @@ func _ready() -> void:
 	text = ""
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	theme = _make_theme()
+	SettingsManager.bindings_changed.connect(_refresh_key_hints)
+	call_deferred("_refresh_key_hints")
 
 	# Estructura: margen > fila [ columna izquierda | espacio | columna derecha ]
 	var margin := MarginContainer.new()
@@ -94,6 +117,7 @@ func _ready() -> void:
 	_build_combo(right)
 	_build_event_panel()
 	_build_banner()
+	_build_pickup_banner()
 	_ignore_mouse(self)  # el HUD nunca debe bloquear clics
 
 	_connect_signals()
@@ -175,7 +199,8 @@ func _build_weapon(parent: Control) -> void:
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bottom.add_child(spacer)
 
-	bottom.add_child(_make_caption("[Q] CAMBIAR"))
+	_weapon_key_caption = _make_caption("")
+	bottom.add_child(_weapon_key_caption)
 
 
 ## Objeto usable (corazón): icono, nombre, barra de recarga y tecla para usarlo.
@@ -193,7 +218,8 @@ func _build_item(parent: Control) -> void:
 	var header_spacer := Control.new()
 	header_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(header_spacer)
-	header.add_child(_make_caption("[E] CAMBIAR"))
+	_item_key_caption = _make_caption("")
+	header.add_child(_item_key_caption)
 
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
@@ -445,7 +471,8 @@ func _build_wave(parent: Control) -> void:
 	_xp_value.add_theme_color_override("font_color", CREAM)
 	col.add_child(_xp_value)
 
-	var upgrades_hint := _make_caption("[U] MEJORAS")
+	var upgrades_hint := _make_caption("")
+	_upgrades_key_caption = upgrades_hint
 	upgrades_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(upgrades_hint)
 
@@ -500,6 +527,23 @@ func _build_banner() -> void:
 	_banner.add_theme_constant_override("outline_size", 8)
 	_banner.modulate.a = 0.0
 	box.add_child(_banner)
+
+
+func _build_pickup_banner() -> void:
+	var box := MarginContainer.new()
+	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	box.add_theme_constant_override("margin_bottom", 72)
+	add_child(box)
+
+	_pickup_banner = Label.new()
+	_pickup_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_pickup_banner.size_flags_vertical = Control.SIZE_SHRINK_END
+	_pickup_banner.add_theme_font_size_override("font_size", 30)
+	_pickup_banner.add_theme_color_override("font_color", GOLD)
+	_pickup_banner.add_theme_color_override("font_outline_color", Color.BLACK)
+	_pickup_banner.add_theme_constant_override("outline_size", 7)
+	_pickup_banner.modulate.a = 0.0
+	box.add_child(_pickup_banner)
 
 
 ## Marco retro: fondo oscuro, borde dorado, esquinas rectas y sombra desplazada.
@@ -619,6 +663,16 @@ func _on_health_changed(current: int, maximum: int) -> void:
 func _on_weapon_changed(weapon: WeaponData, slot: int, total: int) -> void:
 	_weapon_name.text = "SIN ARMA" if weapon == null else weapon.weapon_name.to_upper()
 
+	# Si el número de armas subió, se recogió una nueva: aviso abajo (con la instrucción solo la 1.ª vez).
+	if total > _last_weapon_total and _last_weapon_total > 0 and player != null:
+		var picked: WeaponData = player.inventory.get_at(total - 1)
+		var msg: String = "¡%s!" % (picked.weapon_name.to_upper() if picked != null else "ARMA")
+		if not _switch_weapon_hint_done and total >= 2:
+			_switch_weapon_hint_done = true
+			msg += "  [%s] CAMBIAR DE ARMA" % SettingsManager.hint("switch_weapon")
+		_show_pickup(msg)
+	_last_weapon_total = total
+
 	for pip in _weapon_pips.get_children():
 		_weapon_pips.remove_child(pip)
 		pip.queue_free()
@@ -638,11 +692,11 @@ func _on_consumable_added(data: ConsumableData) -> void:
 	# la primera vez que se tienen dos objetos distintos. Después solo sale el nombre del objeto.
 	if not _use_hint_done:
 		_use_hint_done = true
-		text += "  [CLIC DER.] USAR"
+		text += "  [%s] USAR" % SettingsManager.hint("use_item")
 	elif not _switch_hint_done and player != null and player.consumables.size() >= 2:
 		_switch_hint_done = true
-		text += "  [E] CAMBIAR DE OBJETO"
-	_show_banner(text)
+		text += "  [%s] CAMBIAR DE OBJETO" % SettingsManager.hint("switch_item")
+	_show_pickup(text)
 
 
 ## Al recoger o usar una unidad se actualiza el número del panel.
@@ -661,7 +715,7 @@ func _on_ability_changed(data: AbilityData) -> void:
 	_ability = data
 	_refresh_ability()
 	if data != null:
-		_show_banner("¡%s!  [SHIFT] PARA USAR" % data.display_name.to_upper())
+		_show_pickup("¡%s!  [SHIFT] PARA USAR" % data.display_name.to_upper())
 
 
 ## Cuando empieza una oleada, el WaveManager ya sacó esa oleada de su cola (Queue),
@@ -674,6 +728,17 @@ func _on_wave_started(number: int) -> void:
 
 func _on_all_waves_completed() -> void:
 	_wave_value.text = "¡JEFE!"
+
+
+## Aviso de recolección (abajo, centrado). Se desvanece solo.
+func _show_pickup(message: String) -> void:
+	_pickup_banner.text = message
+	_pickup_banner.modulate.a = 1.0
+	if _pickup_tween != null:
+		_pickup_tween.kill()
+	_pickup_tween = create_tween()
+	_pickup_tween.tween_interval(1.8)
+	_pickup_tween.tween_property(_pickup_banner, "modulate:a", 0.0, 0.6)
 
 
 ## Muestra un aviso grande que se desvanece solo.

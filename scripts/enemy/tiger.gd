@@ -226,7 +226,7 @@ func _land() -> void:
 		if player.global_position.distance_to(_leap_to) <= land_radius:
 			player.take_damage(land_damage)
 	AudioManager.play("explosion", -4.0, 0.08, 0.8)
-	GameFeel.shake(10.0, 0.3)
+	GameFeel.shake(16.0, 0.6)   # el gran temblor ahora ocurre al caer al suelo
 	GameFeel.burst(_leap_to, Color(0.75, 0.65, 0.5), 22, 300.0, 6.0)
 	var ring := Shockwave.new()
 	ring.radius = land_radius
@@ -265,7 +265,7 @@ func take_damage(amount: int) -> void:
 		_dead = true
 		if _marker != null:
 			_marker.queue_free()
-		GameFeel.enemy_died(global_position, true)
+		GameFeel.enemy_died(global_position)   # muerte normal: el temblor fuerte es al aterrizar
 		died.emit()
 		UpgradeManager.drop_xp(self, xp_min, xp_max)
 		ItemDrop.try_drop(self)

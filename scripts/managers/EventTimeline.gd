@@ -17,8 +17,16 @@ var _elapsed: float = 0.0
 var _next_tick: float = 0.0
 var _running: bool = false
 
+## Textura del cono de la linterna: se crea UNA sola vez al cargar el juego (antes se dibujaba
+## píxel a píxel justo al empezar el evento y eso congelaba la pantalla un momento).
+const CONE_SIZE: int = 128
+const CONE_SCALE: float = 8.0   # 128 px x 8 = lo mismo que 256 px x 4 de antes
+var _cone_texture: ImageTexture = null
+
+
 func _ready() -> void:
 	set_process(false)
+	_cone_texture = _create_cone_texture()
 
 func start_wave(events: Array) -> void:
 	stop()
@@ -127,12 +135,14 @@ func _apply_effect(id: String, data: Dictionary) -> void:
 			var mult: float = params.get("chance_mult", params.get("bomb_mult", 2.0))
 			loot_multiplier_changed.emit(mult)
 			print("[Evento] Botín aumentado (x%.2f)" % mult)
+			if effect == "bomb_rain":
+				# Caen bombas del cielo (se ven y se recogen). Ver BombRainEvent.
+				BombRainEvent.start(self, id, params, func(key: String, node: Node) -> void: _event_nodes[key] = node)
 		"danger_zone":
 			_spawn_danger_zone(id, params, false)
 		"tear_gas":
-			_spawn_danger_zone(id + "_1", params, true)
-			_spawn_danger_zone(id + "_2", params, true)
-			_spawn_danger_zone(id + "_3", params, true)
+			# Botes de gas que caen en parábola en varios puntos del mapa (ver TearGasEvent).
+			TearGasEvent.start(self, id, params, func(key: String, node: Node) -> void: _event_nodes[key] = node)
 			print("[Evento] ¡Gases!")
 			
 		"curfew":
@@ -146,8 +156,8 @@ func _apply_effect(id: String, data: Dictionary) -> void:
 			var player = get_tree().get_first_node_in_group("player")
 			if player != null:
 				var flashlight = Flashlight.new()
-				flashlight.texture = _create_cone_texture()
-				flashlight.texture_scale = 4.0 
+				flashlight.texture = _cone_texture if _cone_texture != null else _create_cone_texture()
+				flashlight.texture_scale = CONE_SCALE 
 				flashlight.energy = 1.5 
 				player.add_child(flashlight)
 				_event_nodes[id + "_light"] = flashlight
@@ -157,7 +167,7 @@ func _apply_effect(id: String, data: Dictionary) -> void:
 
 ## Genera una textura de luz en forma de cono de manera procedural.
 func _create_cone_texture() -> ImageTexture:
-	var size = 256
+	var size: int = CONE_SIZE
 	var img = Image.create(size, size, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0, 0, 0, 0)) # Transparente por defecto
 	var center = Vector2(size / 2.0, size / 2.0)

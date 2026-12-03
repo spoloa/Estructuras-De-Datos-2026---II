@@ -51,9 +51,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 
-## Empieza una partida nueva: sin mejoras compradas. Por defecto la XP acumulada se CONSERVA
-## (Reintentar, volver al menú y jugar de nuevo). Solo se pierde al cerrar el juego (vive en
-## memoria, no se guarda en disco) o al cambiar de perfil (ver PlayerProfile.set_nickname).
+## Empieza una partida nueva: sin mejoras compradas y, por defecto, la XP vuelve a 0
+## (cada partida empieza de cero; Reintentar, volver al menú y cambiar de perfil también reinician).
 func reset(keep_xp: bool = true) -> void:
 	if not keep_xp:
 		xp = 0

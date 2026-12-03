@@ -290,9 +290,11 @@ func _charge_on_enrage() -> void:
 
 func _begin_attack() -> void:
 	# CROSS = chorro doble (dos cañones). Ahora también sale antes de enfurecerse y es de los más frecuentes.
-	var options: Array[int] = [Pattern.SWEEP, Pattern.SWEEP, Pattern.TRACK, Pattern.TRACK, Pattern.CROSS, Pattern.CROSS]
+	var options: Array[int] = [Pattern.SWEEP, Pattern.SWEEP, Pattern.TRACK, Pattern.TRACK, Pattern.CROSS, Pattern.CROSS,
+			Pattern.CHARGE, Pattern.CHARGE]   # la embestida también sale antes de enfurecerse
 	if enraged_mode:
-		options += [Pattern.CROSS, Pattern.CHARGE, Pattern.CHARGE]
+		# cada Pattern.CHARGE de esta lista es una "ficha" más: más fichas = embiste más seguido
+		options += [Pattern.CHARGE, Pattern.CHARGE, Pattern.CHARGE, Pattern.CHARGE, Pattern.CHARGE]
 	_pattern = options[randi() % options.size()] as Pattern
 	match _pattern:
 		Pattern.CHARGE:

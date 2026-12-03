@@ -23,6 +23,7 @@ func _on_wave_completed(_number: int) -> void:
 
 func _on_event_started(id: String, data: Dictionary) -> void:
 	var nombre = data.get("nombre", "¡EVENTO ESPECIAL!")
+	EventBanner.show_event(get_tree(), nombre, String(data.get("type", "")))   # aviso corto y llamativo
 	
 	if hud != null:
 		# Calculamos la duración y se la pasamos al HUD
@@ -51,17 +52,27 @@ func _events_for_wave(number: int) -> Array:
 		return []
 		
 	var eventos_generados: Array = []
-	var pool = ["frenzy", "loot_hour", "tear_gas", "curfew", "bomb_rain"]
+	var pool = ["frenzy", "loot_hour", "curfew", "bomb_rain"]
 	pool.shuffle() # Mezcla el mazo de eventos
 	
 	# En oleadas tempranas salen 2 eventos, en las últimas hasta 4
 	var cantidad = randi_range(2, mini(4, number))
 	
+	# Gases lacrimógenos: salen SIEMPRE una vez por oleada (desde la 2) y, si hay 3 o más eventos,
+	# con 40 % de probabilidad una segunda vez. Los demás eventos no se repiten en la oleada.
+	var tipos: Array = []
+	for i in range(cantidad - 1):
+		tipos.append(pool.pop_back())
+	tipos.append("tear_gas")
+	if cantidad >= 3 and randf() < 0.4:
+		tipos[0] = "tear_gas"
+	tipos.shuffle()
+	
 	# El primer evento puede salir entre el segundo 2 y el 6
 	var tiempo = randf_range(2.0, 6.0)
 	
 	for i in range(cantidad):
-		var tipo = pool.pop_back() # Saca un evento al azar del mazo
+		var tipo = tipos[i]
 		var duracion = 10.0 if tipo == "curfew" else randf_range(5.0, 8.0)
 		
 		var nombres = {
@@ -86,9 +97,9 @@ func _events_for_wave(number: int) -> Array:
 		elif tipo == "loot_hour":
 			evento["params"] = {"chance_mult": randf_range(2.0, 3.0)}
 		elif tipo == "tear_gas":
-			evento["params"] = {"radius": randf_range(90.0, 130.0), "dps": 1.0}
+			evento["params"] = {"radius": randf_range(90.0, 130.0), "dps": 1.0, "duration": duracion}
 		elif tipo == "bomb_rain":
-			evento["params"] = {"bomb_mult": randf_range(2.5, 4.0)}
+			evento["params"] = {"bomb_mult": randf_range(2.5, 4.0), "duration": duracion}
 		
 		eventos_generados.append(evento)
 		

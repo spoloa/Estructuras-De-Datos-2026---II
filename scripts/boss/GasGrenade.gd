@@ -8,6 +8,8 @@ const TEXTURE: Texture2D = preload("res://animations/Esirf/granada_gas.png")
 const DRAW_SCALE: float = 3.0
 ## Altura máxima del arco (px).
 const ARC_HEIGHT: float = 170.0
+## Altura del arco de ESTA granada (el evento de gas la sube para que venga "de fuera del mapa").
+var arc_height: float = ARC_HEIGHT
 
 var _from: Vector2
 var _to: Vector2
@@ -42,7 +44,7 @@ func _physics_process(delta: float) -> void:
 	var k: float = clampf(_time / _flight, 0.0, 1.0)
 	var ground: Vector2 = _from.lerp(_to, k)
 	# la granada sube y baja: se mueve el sprite, no la sombra (que queda en el suelo)
-	var lift: float = sin(k * PI) * ARC_HEIGHT
+	var lift: float = sin(k * PI) * arc_height
 	global_position = ground
 	_sprite.position = Vector2(0.0, -lift)
 	_sprite.rotation = k * TAU * 2.5

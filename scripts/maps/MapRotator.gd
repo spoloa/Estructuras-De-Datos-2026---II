@@ -74,15 +74,40 @@ func _change_map() -> void:
 		MapBlockers.setup(_main, _wave_manager)
 	for cloud in get_tree().get_nodes_in_group("gas_cloud"):
 		cloud.queue_free()
+	# Las paredes nuevas se crean "diferidas": se espera un momento antes de buscar un sitio libre.
+	await get_tree().create_timer(0.15, false).timeout
 	if is_instance_valid(_player):
-		_player.global_position = _wave_manager.arena_rect.get_center()
+		# El personaje conserva la posición con la que venía (no vuelve al centro del mapa);
+		# solo se corrige si cae fuera del suelo del mapa nuevo o dentro de una pared/obstáculo.
+		_player.global_position = _free_spot_near(_player.global_position)
 		_player.velocity = Vector2.ZERO
 		var camera := _player.get_node_or_null("Camera2D") as Camera2D
 		if camera != null:
 			camera.reset_smoothing()
-	await get_tree().create_timer(0.15, false).timeout
 	await _fade(0.0)
 	_busy = false
+
+
+## Punto libre más cercano a "wanted": dentro del suelo del mapa y sin chocar con paredes.
+func _free_spot_near(wanted: Vector2) -> Vector2:
+	var walk: Rect2 = _wave_manager.arena_rect.grow(-40.0)
+	var start := Vector2(clampf(wanted.x, walk.position.x, walk.end.x), clampf(wanted.y, walk.position.y, walk.end.y))
+	var shape := CircleShape2D.new()
+	shape.radius = 28.0
+	var query := PhysicsShapeQueryParameters2D.new()
+	query.shape = shape
+	query.collision_mask = 1
+	query.exclude = [_player.get_rid()]
+	var space := _player.get_world_2d().direct_space_state
+	for ring in 12:
+		for i in (1 if ring == 0 else 12):
+			var p: Vector2 = start + Vector2.RIGHT.rotated(TAU * i / 12.0) * (ring * 40.0)
+			if not walk.has_point(p):
+				continue
+			query.transform = Transform2D(0.0, p)
+			if space.intersect_shape(query, 1).is_empty():
+				return p
+	return walk.get_center()
 
 
 func _fade(target_alpha: float) -> void:

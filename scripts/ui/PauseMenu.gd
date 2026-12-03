@@ -1,6 +1,6 @@
 class_name PauseMenu
 extends MenuScreen
-## Menú de pausa: resumen de la partida, Continuar, Reintentar, Mejoras, Opciones, Menú principal y Salir.
+## Menú de pausa: resumen de la partida, Continuar, Reintentar, Mejoras, Opciones, Menú principal.
 
 ## Escena del menú principal.
 const MENU_SCENE: String = "res://scenes/MainMenu.tscn"
@@ -19,7 +19,6 @@ func _ready() -> void:
 	add_button(box, "Mejoras  [%s]" % SettingsManager.hint("open_upgrades"), func() -> void: ScreenManager.push_screen(UpgradeScreen.new()))
 	add_button(box, "Opciones", func() -> void: ScreenManager.push_screen(OptionsMenu.new()))
 	add_button(box, "Menú principal", _on_main_menu_pressed)
-	add_button(box, "Salir del juego", get_tree().quit)
 
 
 ## Dos datos de la partida (puntos y XP) con el mismo estilo de los paneles del HUD.

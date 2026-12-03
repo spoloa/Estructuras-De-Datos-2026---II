@@ -17,7 +17,7 @@ var _player_label: Label
 func _ready() -> void:
 	# En el menú principal Esc no debe abrir la pausa.
 	ScreenManager.pause_enabled = false
-	UpgradeManager.reset()  # se descartan las mejoras de la partida anterior; la XP se conserva (ver reset)
+	UpgradeManager.reset()  # se descartan las mejoras de la partida anterior; la XP también vuelve a 0
 	AudioManager.play_music("menu")
 
 	var game_title: String = ProjectSettings.get_setting("application/config/name", "Juego")
