@@ -1,9 +1,9 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://scripts/boss/TankBoss.gd" id="1_tank"]
-[ext_resource type="Texture2D" path="res://animations/Esmad/canon_agua.png" id="2_cannon"]
-[ext_resource type="PackedScene" path="res://scenes/boss/EsmadAgentShield.tscn" id="3_shield"]
-[ext_resource type="PackedScene" path="res://scenes/boss/EsmadAgentGas.tscn" id="4_gas"]
+[ext_resource type="Texture2D" path="res://animations/Esirf/canon_agua.png" id="2_cannon"]
+[ext_resource type="PackedScene" path="res://scenes/boss/EsirfAgentShield.tscn" id="3_shield"]
+[ext_resource type="PackedScene" path="res://scenes/boss/EsirfAgentGas.tscn" id="4_gas"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_body"]
 size = Vector2(470, 214)

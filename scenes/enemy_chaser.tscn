@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://djv0erbfixs6f"]
 
 [ext_resource type="Script" uid="uid://cwgvxhx8w1c5m" path="res://scripts/enemy/enemy_chaser.gd" id="1_x7y0m"]
-[ext_resource type="Texture2D" uid="uid://b5ttr7bq8mj8o" path="res://animations/Costeño/New Piskel (5).png" id="2_x7y0m"]
+[ext_resource type="Texture2D" uid="uid://b5ttr7bq8mj8o" path="res://animations/Brownie/New Piskel (5).png" id="2_x7y0m"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_wuvmb"]
 atlas = ExtResource("2_x7y0m")

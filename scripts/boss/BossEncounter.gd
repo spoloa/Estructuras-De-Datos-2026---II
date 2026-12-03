@@ -16,11 +16,11 @@ signal boss_defeated
 ## Arena de la pelea (escena BossArena).
 @export var arena: BossArena
 @export var boss_scene: PackedScene
-## Si es false NO se muestra ningún cartel del jefe (ni el mensaje inicial ni "¡JEFE: TANQUETA!",
+## Si es false NO se muestran los avisos sueltos del jefe (ni "¡JEFE: TANQUETA!",
 ## "¡LA TANQUETA SE ACTIVA!" ni "¡TANQUETA DESTRUIDA!"). Ponlo en true para volver a verlos.
 @export var show_messages: bool = false
 ## MENSAJE QUE SE MUESTRA AL TERMINAR LAS OLEADAS. Escríbelo aquí (admite varias líneas).
-@export_multiline var intro_message: String = "¡OLEADAS SUPERADAS!\nPero el ESMAD acaba de llegar...\n\n[ AQUÍ VA TU MENSAJE ]"
+@export_multiline var intro_message: String = "¿Creías que podías desafiar al Estado?\n\nPues bienvenido..."
 ## Segundos que el mensaje se queda en pantalla.
 @export var message_seconds: float = 4.5
 ## Puntos extra por destruir la tanqueta.
@@ -51,10 +51,10 @@ func _begin() -> void:
 		return
 	_running = true
 	_build_overlay()
-	if show_messages:
-		await _show_message()
-		if not is_inside_tree():
-			return
+	# El mensaje de transición oleadas -> jefe se muestra siempre (show_messages solo controla los avisos sueltos).
+	await _show_message()
+	if not is_inside_tree():
+		return
 	await _fade(1.0, 0.6)
 	_teleport_player()
 	await _fade(0.0, 0.7)
@@ -139,7 +139,7 @@ func _spawn_boss() -> void:
 	_layer.add_child(bar)
 	bar.bind(boss)
 	AudioManager.play("wave_start", 0.0, 0.0, 0.7)
-	_announce("¡JEFE: TANQUETA DEL ESMAD!", GOLD)
+	_announce("¡JEFE: TANQUETA DEL ESIRF!", GOLD)
 	boss.start()
 
 

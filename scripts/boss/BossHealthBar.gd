@@ -36,7 +36,7 @@ func _ready() -> void:
 	add_child(box)
 
 	_title = _make_label(28, GOLD)
-	_title.text = "TANQUETA DEL ESMAD"
+	_title.text = "TANQUETA DEL ESIRF"
 	box.add_child(_title)
 
 	_bar = ProgressBar.new()
@@ -84,7 +84,7 @@ func _on_phase_changed(phase: int) -> void:
 	if phase == 1:
 		_fill.bg_color = STEEL
 		_fill.border_color = STEEL_DARK
-		_subtitle.text = "BLINDAJE ACTIVO  -  derrota a los agentes del ESMAD"
+		_subtitle.text = "BLINDAJE ACTIVO  -  derrota a los agentes del ESIRF"
 	else:
 		_fill.bg_color = RED
 		_fill.border_color = RED_DARK

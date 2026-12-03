@@ -1,6 +1,6 @@
 class_name Tiger
 extends CharacterBody2D
-## Tigre: persigue despacio al jugador y, cuando está a distancia de salto, se agacha
+## Tigre: persigue al jugador y, cuando está a distancia de salto, se agacha
 ## (aviso), salta hacia donde estaba el jugador en ese instante y aplasta al caer.
 ##
 ## Cómo esquivarlo: el destino del salto se FIJA al despegar. Mientras el tigre está en el
@@ -13,22 +13,22 @@ signal died
 enum State { CHASE, WINDUP, LEAP, LAND, RECOVER }
 
 @export var max_health: int = 30
-## Velocidad al perseguir (lenta a propósito: el peligro es el salto).
-@export var move_speed: float = 90.0
+## Velocidad al perseguir (el jugador va a 300; el perseguidor a 225).
+@export var move_speed: float = 210.0
 @export var contact_damage: int = 1
 @export var contact_cooldown: float = 1.0
 ## Daño del aplastón (solo si el jugador está dentro del radio al aterrizar).
 @export var land_damage: int = 2
 @export var land_radius: float = 150.0
 ## Distancia al jugador a la que empieza a prepararse para saltar.
-@export var leap_trigger_distance: float = 340.0
+@export var leap_trigger_distance: float = 400.0
 ## Distancia máxima que puede recorrer en un salto.
-@export var leap_max_distance: float = 400.0
-@export var windup_time: float = 0.6
-@export var leap_time: float = 0.7
-@export var recover_time: float = 0.9
+@export var leap_max_distance: float = 480.0
+@export var windup_time: float = 0.45
+@export var leap_time: float = 0.55
+@export var recover_time: float = 0.6
 ## Espera mínima entre un salto y el siguiente.
-@export var leap_cooldown: float = 2.0
+@export var leap_cooldown: float = 1.2
 ## Altura visual del salto (píxeles).
 @export var leap_height: float = 150.0
 @export var sprite_faces_left: bool = false

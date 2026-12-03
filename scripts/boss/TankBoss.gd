@@ -1,6 +1,6 @@
 class_name TankBoss
 extends CharacterBody2D
-## Jefe final: la tanqueta del ESMAD.
+## Jefe final: la tanqueta del ESIRF.
 ##
 ## FASE 1 (blindada): la tanqueta no hace nada y no recibe daño. Por la puerta trasera salen
 ##   escuadrones de agentes (con escudo y con lanzagás). Hay que derrotarlos a todos.
@@ -81,10 +81,10 @@ var _steam: CPUParticles2D
 func _ready() -> void:
 	EnemyBody.link_player(self)   # el jugador no puede empujar a la tanqueta
 	add_to_group("boss")
-	body.sprite_frames = EsmadSprites.tank()
+	body.sprite_frames = EsirfSprites.tank()
 	body.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	body.play(&"idle")
-	hatch.sprite_frames = EsmadSprites.hatch()
+	hatch.sprite_frames = EsirfSprites.hatch()
 	hatch.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	hatch.play(&"closed")
 	for i in cannons.size():
@@ -136,9 +136,9 @@ func _run_phase_one() -> void:
 	for i in SQUADS.size():
 		var roles: Array[int] = []
 		for r in int(SQUADS[i].get("shield", 0)):
-			roles.append(EsmadAgent.Role.SHIELD)
+			roles.append(EsirfAgent.Role.SHIELD)
 		for r in int(SQUADS[i].get("gas", 0)):
-			roles.append(EsmadAgent.Role.GAS)
+			roles.append(EsirfAgent.Role.GAS)
 		roles.shuffle()
 		hatch.play(&"open")
 		AudioManager.play("click", -4.0, 0.0, 0.6)
@@ -160,11 +160,11 @@ func _run_phase_one() -> void:
 
 
 func _spawn_agent(role: int) -> void:
-	var scene: PackedScene = agent_shield_scene if role == EsmadAgent.Role.SHIELD else agent_gas_scene
+	var scene: PackedScene = agent_shield_scene if role == EsirfAgent.Role.SHIELD else agent_gas_scene
 	if scene == null:
 		push_warning("TankBoss: falta asignar las escenas de agente")
 		return
-	var agent: EsmadAgent = scene.instantiate() as EsmadAgent
+	var agent: EsirfAgent = scene.instantiate() as EsirfAgent
 	get_parent().add_child(agent)
 	# sale desde dentro de la puerta y camina hasta la salida
 	var door: Vector2 = global_position + Vector2((116.0 - 64.0) * PIXEL, (35.0 - 40.0) * PIXEL)

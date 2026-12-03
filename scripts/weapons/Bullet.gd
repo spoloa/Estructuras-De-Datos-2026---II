@@ -11,8 +11,10 @@ var pierce_left: int = 0
 
 ## Zona de juego (borde interior de las paredes). Fuera de ella la bala se destruye.
 const ARENA := Rect2(-1789, -778, 3862, 2172)
-## La arena del jefe está en otro lugar del mundo (x ~ 7000): sin esto las balas se borraban al nacer.
-const BOSS_ARENA := Rect2(6000, -1000, 2000, 3300)
+## La arena del jefe está en otro lugar del mundo (centro x = 7000) y mide 1600 x 2560 (BossArena.tscn):
+## ocupa x 6200..7800, y -1280..1280. Este rectángulo la cubre entera con margen para que las balas
+## no se borren dentro de la pelea (antes cortaba la parte de arriba, y=-1000, donde aparece el jefe).
+const BOSS_ARENA := Rect2(5800, -1800, 2400, 3600)
 ## Una pared solo destruye la bala si ya se alejó esta distancia (px) del punto de disparo.
 ## Si dispara pegado a la pared, la bala nace tocándola y antes se destruía al instante.
 const WALL_GRACE_DISTANCE: float = 60.0

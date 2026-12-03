@@ -3,7 +3,7 @@ extends Node2D
 ## Granada de gas lanzada por un agente: vuela en arco hasta el punto objetivo y al caer
 ## deja una nube de gas (GasCloud). El punto de caída se marca en el suelo para poder esquivarla.
 
-const TEXTURE: Texture2D = preload("res://animations/Esmad/granada_gas.png")
+const TEXTURE: Texture2D = preload("res://animations/Esirf/granada_gas.png")
 ## Tamaño del dibujo en pantalla (el sprite es de 12x18 px).
 const DRAW_SCALE: float = 3.0
 ## Altura máxima del arco (px).

@@ -81,7 +81,7 @@ Cada enemigo tiene una **barra de salud** roja sobre su cabeza que se vacía al 
 
 | Enemigo | Vida | Comportamiento |
 |---|---|---|
-| Perseguidor (Costeño) | 20 | Corre hacia ti (rápido) y te quita 1 de vida al tocarte, como máximo una vez por segundo. |
+| Perseguidor (Brownie) | 20 | Corre hacia ti (rápido) y te quita 1 de vida al tocarte, como máximo una vez por segundo. |
 | Tirador (Freud Boy) | 15 | Se acerca, se detiene a unos 200 píxeles y te dispara con una escopeta: 5 perdigones dispersos, cada uno quita 1 de vida. Necesita verte para disparar (no dispara a través de las paredes). |
 
 Los enemigos empiezan a perseguirte cuando entras en su rango de detección y ya no te
