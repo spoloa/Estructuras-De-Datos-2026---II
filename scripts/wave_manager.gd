@@ -45,6 +45,12 @@ const STUCK_SECONDS_VISIBLE: float = 20.0
 ## Margen (px) alrededor de la pantalla dentro del cual se considera que el enemigo "se ve".
 const VISIBLE_MARGIN: float = 120.0
 
+## Modo salas (mapa de la UNAL): CampusRun pide una sala a la vez con start_room_wave() y la cola de
+## 7 oleadas fijas no se usa. Lo activa CampusRun con enter_room_mode().
+var room_mode: bool = false
+## Bufeos (EnemyScaler) que se aplican a los enemigos de la sala actual.
+var _buffs: Dictionary = {}
+
 var waves: Queue = Queue.new()
 ## Enemigos vivos de la oleada. Es un diccionario (no un contador) para que un enemigo
 ## cuente una sola vez aunque su señal 'died' se emita dos veces. Guarda el tipo de cada enemigo.
@@ -116,6 +122,29 @@ func _start_next_wave() -> void:
 		return
 
 	var wave: Dictionary = waves.dequeue()   # Queue: sale la primera oleada encolada
+	_run_wave(wave, my_skip)
+
+
+## Modo salas: deja de usar la cola de oleadas (cancela la espera que ya estaba en marcha).
+func enter_room_mode() -> void:
+	room_mode = true
+	_skip_id += 1
+	_starting_wave = false
+	_spawning = false
+	_completed = true   # así nunca se emite all_waves_completed: el jefe lo inicia la puerta
+	waves.clear()
+
+
+## Modo salas: lanza los enemigos de una sala. wave tiene el formato de las oleadas
+## ({"chaser": 4, "shooter": 2, "interval": 1.0}) y buffs viene de EnemyScaler.buffs_for().
+## Cuando mueren todos se emite wave_completed (una vez).
+func start_room_wave(wave: Dictionary, buffs: Dictionary = {}) -> void:
+	_buffs = buffs
+	_run_wave(wave, _skip_id)
+
+
+## Lanza una oleada: PriorityQueue con el orden de aparición y un enemigo cada 'interval' segundos.
+func _run_wave(wave: Dictionary, my_skip: int) -> void:
 	_wave_number += 1
 	var enemy_count: int = 0
 	for key in wave:
@@ -175,6 +204,7 @@ func _spawn_with_warning(scene: PackedScene, type: String, pos: Vector2) -> void
 	if player != null and pos.distance_to(player.global_position) < min_spawn_distance * 0.8:
 		pos = _find_spawn_position()
 	var enemy: Node = scene.instantiate()
+	EnemyScaler.apply(enemy, type, _buffs)   # antes de add_child: los enemigos leen max_health en _ready
 	add_child(enemy)
 	enemy.global_position = pos
 	_enemies[enemy] = type

@@ -59,6 +59,7 @@ var _banner_tween: Tween
 ## Aviso de recolección (ítems, armas, instrucciones): abajo y centrado, para no pisar los avisos
 ## de oleadas y eventos que salen arriba.
 var _pickup_banner: Label
+var _wave_caption: Label
 var _pickup_tween: Tween
 var _last_weapon_total: int = 0
 static var _switch_weapon_hint_done := false
@@ -456,6 +457,7 @@ func _build_wave(parent: Control) -> void:
 	frame.add_child(col)
 
 	var caption := _make_caption("OLEADA")
+	_wave_caption = caption
 	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(caption)
 
@@ -758,9 +760,18 @@ func _on_ability_changed(data: AbilityData) -> void:
 ## Cuando empieza una oleada, el WaveManager ya sacó esa oleada de su cola (Queue),
 ## así que las que quedan en la cola + la actual = total de oleadas.
 func _on_wave_started(number: int) -> void:
+	if wave_manager.room_mode:
+		return   # en el mapa de la UNAL el panel lo maneja CampusRun (set_wave_panel)
 	var total: int = number + wave_manager.waves.size()
 	_wave_value.text = "%d / %d" % [number, total]
 	_show_banner("¡OLEADA %d!" % number)
+
+
+## Cambia el título y el valor del panel de oleada (CampusRun lo usa para mostrar "SALAS 3 / 25" o "JEFE").
+func set_wave_panel(caption_text: String, value_text: String) -> void:
+	if _wave_caption != null:
+		_wave_caption.text = caption_text
+	_wave_value.text = value_text
 
 
 func _on_all_waves_completed() -> void:

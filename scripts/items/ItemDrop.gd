@@ -3,9 +3,11 @@ extends Node
 ## OJO: Al ser Autoload, NO lleva "class_name ItemDrop" para no chocar con el nombre global.
 
 # --- Probabilidades base (no cambian) ---
-const _BASE_WEAPON: float = 0.15
+# Armas y dash ya NO caen de los enemigos: las armas son la recompensa de cada sala y el dash
+# se entrega en las primeras salas (ver CampusRun). Por eso sus probabilidades son 0.
+const _BASE_WEAPON: float = 0.0
 const _BASE_BOMB: float = 0.20
-const _BASE_DASH: float = 0.15
+const _BASE_DASH: float = 0.0
 const _BASE_HEART: float = 0.25
 
 # --- Probabilidades actuales (pueden cambiar por eventos) ---
@@ -85,6 +87,18 @@ func try_drop(source: Node2D) -> void:
 	ItemPickup.register(item)
 	source.get_tree().current_scene.add_child.call_deferred(item)
 	item.set_deferred("global_position", position)
+
+
+## Arma de recompensa por limpiar una sala: una que el jugador todavía no tenga o, si ya las tiene
+## todas (regla temporal hasta que haya más armas), cualquiera: así se repiten sin errores.
+func pick_reward_weapon(player: Player) -> WeaponData:
+	var missing: Array[WeaponData] = []
+	for w in DROP_WEAPONS:
+		if player == null or not player.inventory.contains(w):
+			missing.append(w)
+	if not missing.is_empty():
+		return missing.pick_random()
+	return DROP_WEAPONS.pick_random()
 
 
 ## Elige al azar un arma de DROP_WEAPONS que el jugador todavía no tenga.

@@ -29,6 +29,8 @@ extends Node2D
 	set(value):
 		wall_insets = value
 		queue_redraw()
+## Si no está vacío, el mapa se dibuja por código con CampusLayouts (RoomMap) en vez de usar una imagen.
+@export var layout_key: String = ""
 ## Crea paredes invisibles alrededor de la arena.
 @export var build_walls: bool = true
 @export var wall_thickness: float = 200.0
@@ -39,6 +41,12 @@ extends Node2D
 
 func _ready() -> void:
 	z_index = -10
+	if layout_key != "":
+		var map := RoomMap.new()
+		map.name = "RoomMap"
+		add_child(map)
+		map.position = -arena_size * 0.5
+		map.setup(layout_key, arena_size, Vector2.ZERO, false)
 	if build_walls:
 		_build_walls()
 
@@ -82,6 +90,9 @@ func _build_walls() -> void:
 func _draw() -> void:
 	var half: Vector2 = arena_size * 0.5
 	var area := Rect2(-half, arena_size)
+	if layout_key != "":
+		draw_rect(area.grow(2500.0), Color(0.04, 0.04, 0.06))
+		return
 	if map_texture != null:
 		draw_rect(area.grow(2500.0), Color(0.04, 0.04, 0.06))   # lo que se ve fuera del mapa (arena más angosta que la pantalla)
 		draw_texture_rect(map_texture, area, false)

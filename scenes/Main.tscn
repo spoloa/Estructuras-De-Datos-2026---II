@@ -16,18 +16,6 @@
 [ext_resource type="PackedScene" path="res://scenes/boss/TankBoss.tscn" id="22_tank"]
 [ext_resource type="PackedScene" path="res://scenes/tiger.tscn" id="99_tiger"]
 
-[sub_resource type="RectangleShape2D" id="RectangleShape2D_rkej8"]
-size = Vector2(4168, 60)
-
-[sub_resource type="RectangleShape2D" id="RectangleShape2D_3kpar"]
-size = Vector2(824.9999, 20)
-
-[sub_resource type="RectangleShape2D" id="RectangleShape2D_p4qie"]
-size = Vector2(20, 491.79996)
-
-[sub_resource type="RectangleShape2D" id="RectangleShape2D_kuu7v"]
-size = Vector2(29.800003, 514.6)
-
 [node name="Main" type="Node2D" unique_id=1813334530 node_paths=PackedStringArray("hud")]
 position = Vector2(-2, 0)
 script = ExtResource("1_bjd11")
@@ -39,27 +27,6 @@ offset_top = -773.0
 offset_right = 2070.0
 offset_bottom = 1390.0
 texture = ExtResource("2_3p2gp")
-
-[node name="Paredes" type="StaticBody2D" parent="." unique_id=523021359]
-
-[node name="Arriba" type="CollisionShape2D" parent="Paredes" unique_id=816674834]
-position = Vector2(156, -808)
-shape = SubResource("RectangleShape2D_rkej8")
-
-[node name="Abajo" type="CollisionShape2D" parent="Paredes" unique_id=32326430]
-position = Vector2(186.5, 1444)
-scale = Vector2(5, 5)
-shape = SubResource("RectangleShape2D_3kpar")
-
-[node name="Izquierda" type="CollisionShape2D" parent="Paredes" unique_id=693610329]
-position = Vector2(-1839.0001, 257.50006)
-scale = Vector2(5, 5)
-shape = SubResource("RectangleShape2D_p4qie")
-
-[node name="Derecha" type="CollisionShape2D" parent="Paredes" unique_id=910259104]
-position = Vector2(2148, 280.00003)
-scale = Vector2(5, 5)
-shape = SubResource("RectangleShape2D_kuu7v")
 
 [node name="WaveManager" type="Node" parent="." unique_id=1287235243 node_paths=PackedStringArray("spawn_points")]
 script = ExtResource("3_0bbpv")

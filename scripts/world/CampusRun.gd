@@ -1,0 +1,434 @@
+class_name CampusRun
+extends Node
+## Dirige la partida sobre el grafo del campus de la UNAL (reemplaza a las oleadas y a MapRotator).
+##
+## Flujo:
+##   - Genera el grafo (CampusMapGenerator) y empieza en la Plaza Central.
+##   - Cada sala usa la escena Main: cambia el fondo (mapa), las paredes (MapBlockers) y pone una
+##     puerta (Door) por cada arista del grafo.
+##   - Entrar a una sala sin limpiar: se cierran las puertas y WaveManager lanza los enemigos de la
+##     sala con el escalado de EnemyScaler. Al limpiarla: se abren las puertas y aparece el arma de
+##     recompensa (y el pedazo de llave si la sala lo tiene).
+##   - Con 5 pedazos de llave la puerta de la Portería de la Calle 26 se abre y empieza el combate
+##     contra la tanqueta (BossEncounter), sin reescribir la lógica del jefe.
+##
+## Depuración: F9 (solo en ejecuciones desde el editor) da los 5 pedazos de llave.
+
+signal room_entered(room: RoomData)
+signal room_cleared(room: RoomData)
+signal key_collected(total: int)
+
+## Cuántas de las primeras salas limpiadas ofrecen el dash (si no se ha recogido).
+const DASH_ROOMS: int = 3
+var _rooms_cleared: int = 0
+const KEYS_REQUIRED: int = 5
+const FADE_SECONDS: float = 0.3
+## Segundos entre entrar a una sala con enemigos y que empiecen a salir.
+const ENCOUNTER_DELAY: float = 0.9
+## Distancia (px) desde la pared a la que aparece el jugador al cruzar una puerta.
+const DOOR_INSET: float = 170.0
+
+var graph: Graph
+var current: RoomData
+var keys: int = 0
+
+var _main: Node
+var _wave_manager: WaveManager
+var _player: Player
+var _boss: BossEncounter
+var _background: TextureRect
+var _room_map: RoomMap
+var _doors: Array[Door] = []
+var _hud: CampusHUD
+var _black: ColorRect
+var _transitioning: bool = false
+var _encounter_active: bool = false
+var _boss_started: bool = false
+var _last_hint_msec: int = 0
+
+
+## Llamado por GameFlow. node_count = salas del mapa (28 a 32); seed_value 0 = aleatorio.
+func setup(main: Node, wave_manager: WaveManager, player: Player, boss: BossEncounter, node_count: int = 30, seed_value: int = 0) -> void:
+	_main = main
+	_wave_manager = wave_manager
+	_player = player
+	_boss = boss
+	_background = main.get_node_or_null("TextureRect") as TextureRect
+	# Los mapas ya no son imágenes: cada sala se dibuja con código (RoomMap). Se oculta el fondo antiguo
+	# y se quitan las paredes del mapa de la escena (RoomMap crea las suyas por sala).
+	if _background != null:
+		_background.visible = false
+	MapBlockers.clear(_main)
+	_wave_manager.arena_rect = RoomMap.campus_walk_rect()
+	_limit_camera()
+	_wave_manager.enter_room_mode()
+	_wave_manager.wave_completed.connect(_on_room_wave_completed)
+
+	graph = CampusMapGenerator.generate(seed_value, node_count)
+	print("[CampusRun] Mapa generado: %d salas, %d puertas, semilla %s" % [graph.node_count(), graph.edge_count(), str(graph.metadata.get("seed", "?"))])
+
+	var layer := CanvasLayer.new()
+	layer.layer = 70
+	add_child(layer)
+	_black = ColorRect.new()
+	_black.color = Color.BLACK
+	_black.modulate.a = 0.0
+	_black.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_black.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(_black)
+
+	_hud = CampusHUD.new()
+	add_child(_hud)
+	_hud.bind(graph)
+	_hud.set_keys(0, KEYS_REQUIRED)
+	# diferido: GameFlow ya pidió las paredes del mapa inicial y se agregan "diferidas"
+	call_deferred("_start_run")
+
+
+func _start_run() -> void:
+	if not is_inside_tree():
+		return
+	# por si quedó algo del mapa de imagen: se oculta el fondo y se quitan sus paredes
+	if _background != null:
+		_background.visible = false
+	MapBlockers.clear(_main)
+	await _enter_room(CampusData.START_ID, Vector2i.ZERO)
+	_hud.show_message("¡BIENVENIDO A LA UNAL!", Color(0.95, 0.9, 0.75))
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	# Depuración: F9 da los 5 pedazos de llave (solo desde el editor).
+	if OS.is_debug_build() and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F9:
+		keys = KEYS_REQUIRED
+		_hud.set_keys(keys, KEYS_REQUIRED)
+		_refresh_door_states()
+		_hud.show_message("[DEBUG] 5 pedazos de llave")
+
+
+# ------------------------------------------------------------------ entrar a una sala
+
+## Cambia a la sala id. came_through = dirección de la puerta que se cruzó en la sala anterior
+## (Vector2i.ZERO al empezar la partida).
+func _enter_room(id: int, came_through: Vector2i) -> void:
+	var room: RoomData = graph.get_payload(id)
+	current = room
+	room.visitada = true
+	_encounter_active = false
+	_clear_transient()
+	_free_doors()
+	_apply_skin(room)
+	# las paredes nuevas se crean "diferidas": se espera un momento antes de usarlas
+	await get_tree().create_timer(0.12, false).timeout
+	if not is_inside_tree():
+		return
+	_build_doors(room)
+	_place_player(came_through)
+	_hud.set_room(room)
+	room_entered.emit(room)
+
+	if _needs_fight(room):
+		_encounter_active = true
+		_refresh_door_states()
+		_begin_encounter(room)
+	else:
+		_refresh_door_states()
+		_spawn_pending_items(room)
+	_update_progress()
+	_hud.refresh()
+
+
+func _needs_fight(room: RoomData) -> bool:
+	return not room.limpiada and (room.tipo_sala == RoomData.Tipo.COMBATE or room.tipo_sala == RoomData.Tipo.LLAVE)
+
+
+## Espera un instante y lanza los enemigos de la sala (con escalado según el grafo).
+func _begin_encounter(room: RoomData) -> void:
+	await get_tree().create_timer(ENCOUNTER_DELAY, false).timeout
+	if not is_inside_tree() or current != room or not _encounter_active or _boss_started:
+		return
+	var wave: Dictionary = EnemyScaler.composition(room.dificultad, room.tiene_pedazo_llave)
+	var buffs: Dictionary = EnemyScaler.buffs_for(EnemyScaler.tier_for(room.dificultad, keys))
+	_wave_manager.start_room_wave(wave, buffs)
+
+
+func _on_room_wave_completed(_number: int) -> void:
+	if not _encounter_active or current == null:
+		return
+	_encounter_active = false
+	current.limpiada = true
+	current.recompensa_pendiente = true
+	room_cleared.emit(current)
+	_refresh_door_states()
+	# diferido: esta señal llega desde un callback de física (muere el último enemigo) y
+	# no se pueden consultar colisiones ni agregar áreas en ese momento
+	_spawn_pending_items.call_deferred(current)
+	AudioManager.play("wave_clear")
+	_hud.show_message("¡SALA DESPEJADA!", Color(0.5, 1.0, 0.6))
+	_hud.refresh()
+	_update_progress()
+
+
+# ------------------------------------------------------------------ fondo y paredes
+
+func _apply_skin(room: RoomData) -> void:
+	if is_instance_valid(_room_map):
+		_room_map.queue_free()
+	_room_map = RoomMap.new()
+	_room_map.name = "RoomMap"
+	_main.add_child(_room_map)
+	_main.move_child(_room_map, 0)   # al fondo, debajo de todo
+	_room_map.position = (_main as Node2D).to_local(RoomMap.campus_rect().position)
+	_room_map.setup(room.layout_key)
+	for cloud in get_tree().get_nodes_in_group("gas_cloud"):
+		cloud.queue_free()
+
+
+## La cámara no sale del dibujo de la sala (no se ve vacío al caminar junto a las paredes).
+func _limit_camera() -> void:
+	var camera := _player.get_node_or_null("Camera2D") as Camera2D
+	if camera == null:
+		return
+	var r: Rect2 = RoomMap.campus_rect()
+	camera.limit_left = int(r.position.x)
+	camera.limit_top = int(r.position.y)
+	camera.limit_right = int(r.end.x)
+	camera.limit_bottom = int(r.end.y)
+
+
+## Borra lo que se queda tirado de la sala anterior (ítems, llaves, balas enemigas, botes de gas).
+## Las nubes de gas (grupo gas_cloud) se borran en _apply_skin: desde la v. nueva duran 15 s y no se limpian solas.
+func _clear_transient() -> void:
+	for child in _main.get_children():
+		if child is ItemPickup or child is KeyPiece or child is EnemyBullet or child is TearGasCanister:
+			child.queue_free()
+
+
+# ------------------------------------------------------------------ puertas
+
+func _build_doors(room: RoomData) -> void:
+	for edge in graph.edges_of(room.id):
+		var target_id: int = edge.other(room.id)
+		var target: RoomData = graph.get_payload(target_id)
+		var door := Door.new()
+		door.setup(edge.direction_from(room.id), _wave_manager.arena_rect, target_id, target.nombre_unal, target_id == CampusData.BOSS_ID)
+		door.player_touched.connect(_on_door_touched)
+		_main.add_child(door)
+		# la puerta se dibuja por debajo del jugador y de los enemigos
+		_main.move_child(door, _player.get_index())
+		door.global_position = door.edge_global
+		_doors.append(door)
+
+
+func _free_doors() -> void:
+	for door in _doors:
+		if is_instance_valid(door):
+			door.queue_free()
+	_doors.clear()
+
+
+## Pone cada puerta en su estado: cerradas durante el combate; la del jefe bloqueada sin las 5 llaves.
+func _refresh_door_states() -> void:
+	for door in _doors:
+		if not is_instance_valid(door):
+			continue
+		if door.is_boss_door:
+			door.extra_text = "%d/%d" % [keys, KEYS_REQUIRED]
+			if _encounter_active:
+				door.set_state(Door.State.CLOSED)
+			elif keys >= KEYS_REQUIRED:
+				door.set_state(Door.State.OPEN)
+			else:
+				door.set_state(Door.State.LOCKED)
+		else:
+			door.set_state(Door.State.CLOSED if _encounter_active else Door.State.OPEN)
+
+
+func _on_door_touched(door: Door) -> void:
+	if _transitioning or _boss_started or _encounter_active:
+		return
+	if door.is_boss_door:
+		if keys >= KEYS_REQUIRED:
+			_begin_boss()
+		else:
+			var missing: int = KEYS_REQUIRED - keys
+			_hud.show_message("Puerta bloqueada: faltan %d pedazo%s de llave (%d/%d)" % [missing, "" if missing == 1 else "s", keys, KEYS_REQUIRED], Color(1.0, 0.45, 0.3))
+		return
+	if door.state == Door.State.OPEN:
+		_travel(door)
+
+
+## Cruza una puerta: fundido a negro, cambio de sala y fundido de vuelta.
+func _travel(door: Door) -> void:
+	_transitioning = true
+	var target_id: int = door.target_id
+	var direction: Vector2i = door.direction
+	_player.set_physics_process(false)
+	_player.velocity = Vector2.ZERO
+	await _fade(1.0)
+	if not is_inside_tree():
+		return
+	await _enter_room(target_id, direction)
+	await _fade(0.0)
+	if is_instance_valid(_player) and _player.health > 0:
+		_player.set_physics_process(true)
+	_transitioning = false
+
+
+func _fade(alpha: float) -> void:
+	var tween := create_tween()
+	tween.tween_property(_black, "modulate:a", alpha, FADE_SECONDS)
+	await tween.finished
+
+
+## Con las 5 llaves: se cruza la puerta de la Portería de la Calle 26 y empieza el jefe.
+func _begin_boss() -> void:
+	_boss_started = true
+	_free_doors()
+	_hud.enter_boss_mode()
+	var hud: Node = get_tree().get_first_node_in_group("hud")
+	if hud != null and hud.has_method("set_wave_panel"):
+		hud.set_wave_panel("JEFE", "¡TANQUETA!")
+	if _boss != null:
+		_boss.start_boss_fight()
+	else:
+		push_warning("CampusRun: no hay BossEncounter asignado en GameFlow")
+
+
+# ------------------------------------------------------------------ jugador
+
+func _place_player(came_through: Vector2i) -> void:
+	var area: Rect2 = _wave_manager.arena_rect
+	var pos: Vector2 = area.get_center()
+	if came_through != Vector2i.ZERO:
+		# se entra por la pared contraria a la puerta que se cruzó
+		pos = area.get_center() - Vector2(came_through) * (area.size * 0.5 - Vector2(DOOR_INSET, DOOR_INSET))
+	_player.global_position = _free_spot_near(pos)
+	_player.velocity = Vector2.ZERO
+	var camera := _player.get_node_or_null("Camera2D") as Camera2D
+	if camera != null:
+		camera.reset_smoothing()
+
+
+## Punto libre (sin paredes) lo más cerca posible de wanted, dentro del suelo de la sala.
+func _free_spot_near(wanted: Vector2) -> Vector2:
+	var walk: Rect2 = _wave_manager.arena_rect.grow(-40.0)
+	var start := Vector2(clampf(wanted.x, walk.position.x, walk.end.x), clampf(wanted.y, walk.position.y, walk.end.y))
+	var shape := CircleShape2D.new()
+	shape.radius = 28.0
+	var query := PhysicsShapeQueryParameters2D.new()
+	query.shape = shape
+	query.collision_mask = 1
+	query.exclude = [_player.get_rid()]
+	var space := _player.get_world_2d().direct_space_state
+	for ring in 12:
+		for i in (1 if ring == 0 else 12):
+			var p: Vector2 = start + Vector2.RIGHT.rotated(TAU * i / 12.0) * (ring * 40.0)
+			if not walk.has_point(p):
+				continue
+			query.transform = Transform2D(0.0, p)
+			if space.intersect_shape(query, 1).is_empty():
+				return p
+	return walk.get_center()
+
+
+# ------------------------------------------------------------------ recompensas y llaves
+
+## Pone en el suelo lo que falte por recoger en la sala (arma de recompensa y pedazo de llave).
+func _spawn_pending_items(room: RoomData) -> void:
+	var center: Vector2 = _wave_manager.arena_rect.get_center()
+	var has_key: bool = room.tiene_pedazo_llave and not room.pedazo_recogido
+	if room.recompensa_pendiente:
+		_spawn_dash_if_needed(center)
+		var offset := Vector2(-120.0, 0.0) if has_key else Vector2.ZERO
+		_spawn_weapon_reward(room, _free_spot_near(center + offset))
+	if has_key:
+		var offset := Vector2(120.0, 0.0) if room.recompensa_pendiente else Vector2.ZERO
+		_spawn_key_piece(room, _free_spot_near(center + offset))
+
+
+## El dash ya no cae de los enemigos: se ofrece en las primeras salas limpiadas hasta que se recoja.
+func _spawn_dash_if_needed(center: Vector2) -> void:
+	_rooms_cleared += 1
+	if _rooms_cleared > DASH_ROOMS or _player.ability == ItemDrop.DROP_DASH:
+		return
+	var item := ItemPickup.new()
+	item.kind = ItemPickup.Kind.ABILITY
+	item.ability = ItemDrop.DROP_DASH
+	item.add_child(RewardGlow.new())
+	ItemPickup.register(item)
+	item.position = (_main as Node2D).to_local(_free_spot_near(center + Vector2(0.0, 150.0)))
+	_main.add_child.call_deferred(item)
+
+
+func _spawn_weapon_reward(room: RoomData, pos: Vector2) -> void:
+	var weapon: WeaponData = ItemDrop.pick_reward_weapon(_player)
+	if weapon == null:
+		room.recompensa_pendiente = false
+		return
+	var item := ItemPickup.new()
+	item.kind = ItemPickup.Kind.WEAPON
+	item.weapon = weapon
+	# Regla temporal: si el jugador ya tiene todas las armas, la recompensa se puede repetir.
+	item.allow_duplicate = true
+	item.picked_up.connect(_on_reward_picked.bind(room))
+	item.add_child(RewardGlow.new())
+	ItemPickup.register(item)
+	item.position = (_main as Node2D).to_local(pos)
+	_main.add_child.call_deferred(item)
+
+
+func _on_reward_picked(item: ItemPickup, room: RoomData) -> void:
+	room.recompensa_pendiente = false
+	if item.weapon != null:
+		_hud.show_message("¡ARMA: %s!" % item.weapon.weapon_name.to_upper(), Color(0.9, 0.9, 0.5))
+
+
+func _spawn_key_piece(room: RoomData, pos: Vector2) -> void:
+	var piece := KeyPiece.new()
+	piece.collected.connect(_on_key_collected.bind(room))
+	piece.position = (_main as Node2D).to_local(pos)
+	_main.add_child.call_deferred(piece)
+
+
+func _on_key_collected(_piece: KeyPiece, room: RoomData) -> void:
+	if room.pedazo_recogido:
+		return
+	room.pedazo_recogido = true
+	keys += 1
+	_hud.set_keys(keys, KEYS_REQUIRED)
+	_refresh_door_states()
+	key_collected.emit(keys)
+	if keys >= KEYS_REQUIRED:
+		_hud.show_message("¡LLAVE COMPLETA! Ve a la Portería de la Calle 26", Color(1.0, 0.85, 0.3))
+	else:
+		_hud.show_message("¡PEDAZO DE LLAVE %d/%d!" % [keys, KEYS_REQUIRED], Color(1.0, 0.85, 0.3))
+	_hud.refresh()
+
+
+## Salas limpiadas / total de salas de combate, para el panel del HUD.
+func _update_progress() -> void:
+	var total: int = 0
+	var cleared: int = 0
+	for id in graph.node_ids():
+		var room: RoomData = graph.get_payload(id)
+		if room.tipo_sala == RoomData.Tipo.COMBATE or room.tipo_sala == RoomData.Tipo.LLAVE:
+			total += 1
+			if room.limpiada:
+				cleared += 1
+	var hud: Node = get_tree().get_first_node_in_group("hud")
+	if hud != null and hud.has_method("set_wave_panel"):
+		hud.set_wave_panel("SALAS", "%d / %d" % [cleared, total])
+
+
+## Aro dorado que late bajo el arma de recompensa.
+class RewardGlow extends Node2D:
+	var _time: float = 0.0
+
+	func _process(delta: float) -> void:
+		_time += delta
+		queue_redraw()
+
+	func _draw() -> void:
+		var pulse: float = 0.5 + 0.5 * sin(_time * 4.0)
+		draw_circle(Vector2.ZERO, 70.0 + 8.0 * pulse, Color(1.0, 0.85, 0.3, 0.12 + 0.1 * pulse))
+		draw_arc(Vector2.ZERO, 70.0 + 8.0 * pulse, 0.0, TAU, 40, Color(1.0, 0.85, 0.3, 0.8), 3.0)

@@ -45,6 +45,11 @@ func _ready() -> void:
 	player.died.connect(_on_player_died)
 
 
+## Lo llama CampusRun al cruzar la puerta de la Portería de la Calle 26 con los 5 pedazos de llave.
+func start_boss_fight() -> void:
+	_begin()
+
+
 ## Arranca la secuencia (se llama sola al terminar las oleadas; también sirve para probar el jefe).
 func _begin() -> void:
 	if _running:

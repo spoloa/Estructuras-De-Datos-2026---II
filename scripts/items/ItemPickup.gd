@@ -8,6 +8,9 @@ extends Area2D
 
 enum Kind { CONSUMABLE, WEAPON, ABILITY }
 
+## Se emite cuando el jugador recoge el ítem (justo antes de desaparecer).
+signal picked_up(item: ItemPickup)
+
 ## Tipo de ítem.
 @export var kind: Kind = Kind.CONSUMABLE
 ## Objeto que entrega (solo para CONSUMABLE).
@@ -16,6 +19,9 @@ enum Kind { CONSUMABLE, WEAPON, ABILITY }
 @export var weapon: WeaponData
 ## Habilidad que entrega (solo para ABILITY).
 @export var ability: AbilityData
+## Si es true, el arma se puede recoger aunque el jugador ya la tenga (recompensas de sala:
+## cuando ya tiene todas las armas disponibles, se repiten sin bloquearse).
+@export var allow_duplicate: bool = false
 
 ## Ítems que hay en el suelo (o a punto de ponerse). Sirve para que no haya dos armas ni dos
 ## dash iguales regados: ItemDrop no suelta uno si ya hay otro, y al recoger uno se borran los demás.
@@ -157,8 +163,8 @@ func _on_body_entered(body: Node2D) -> void:
 			if consumable == null or not player.add_consumable(consumable):
 				return
 		Kind.WEAPON:
-			if weapon == null or player.inventory.contains(weapon):
-				return  # no repetir armas (usa DynamicArray.contains)
+			if weapon == null or (player.inventory.contains(weapon) and not allow_duplicate):
+				return  # no repetir armas (usa DynamicArray.contains), salvo las recompensas de sala
 			player.add_weapon(weapon)
 			_remove_duplicates()
 		Kind.ABILITY:
@@ -167,6 +173,7 @@ func _on_body_entered(body: Node2D) -> void:
 			player.add_ability(ability)
 			_remove_duplicates()
 	AudioManager.play("pickup")
+	picked_up.emit(self)
 	queue_free()
 
 

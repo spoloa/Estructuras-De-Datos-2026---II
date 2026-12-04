@@ -16,6 +16,13 @@ extends Node
 @export var boss_encounter: BossEncounter
 @export var end_delay: float = 1.2
 @export var timeline: EventTimeline
+## true = la partida se juega por habitaciones sobre el grafo del campus de la UNAL (CampusRun).
+## false = flujo antiguo de 7 oleadas con rotación de mapas.
+@export var use_campus_map: bool = true
+## Cantidad de salas del mapa de la UNAL (se limita a 28-32).
+@export_range(28, 32) var campus_nodes: int = 30
+## Semilla del mapa (0 = distinto en cada partida). Sirve para repetir un mapa al probar.
+@export var campus_seed: int = 0
 
 const COLOR_COMBO: Color = Color(1.0, 0.55, 0.15)
 ## Segundos que dura la animación de muerte antes de mostrar "GAME OVER" (en la victoria se usa end_delay).
@@ -30,8 +37,12 @@ func _ready() -> void:
 		push_warning("GameFlow: falta asignar Player o WaveManager en el Inspector")
 		return
 	GameFeel.reset()
-	MapBlockers.setup(get_parent(), wave_manager)   # solo se camina por el suelo del mapa (no por paredes ni edificios)
-	_add_map_rotator()
+	if not use_campus_map:
+		MapBlockers.setup(get_parent(), wave_manager)   # (en el mapa del campus lo hace RoomMap) solo se camina por el suelo del mapa (no por paredes ni edificios)
+	if use_campus_map:
+		_add_campus_run()
+	else:
+		_add_map_rotator()
 	ScoreManager.start_run()
 	AudioManager.play_music("game")
 	wave_manager.enemy_killed.connect(ScoreManager.add_kill)
@@ -55,6 +66,14 @@ func _add_map_rotator() -> void:
 	rotator.name = "MapRotator"
 	add_child(rotator)
 	rotator.setup(get_parent(), wave_manager, player)
+
+
+## Mapa de la UNAL por habitaciones (grafo): reemplaza a las oleadas y a MapRotator.
+func _add_campus_run() -> void:
+	var run := CampusRun.new()
+	run.name = "CampusRun"
+	add_child(run)
+	run.setup(get_parent(), wave_manager, player, boss_encounter, campus_nodes, campus_seed)
 
 
 func _on_wave_started(number: int) -> void:

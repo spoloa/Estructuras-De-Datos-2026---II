@@ -137,7 +137,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	# --------------------------------------
 
 	if event.is_action_pressed("switch_weapon"):
-		equip_weapon((_slot + 1) % maxi(1, inventory.size()))
+		equip_weapon(_next_distinct_slot())
 	elif event.is_action_pressed("switch_item"):
 		select_next_consumable()
 	elif event.is_action_pressed("use_item"):
@@ -290,6 +290,16 @@ func _ensure_ability_action() -> void:
 func _update_item_cooldowns(delta: float) -> void:
 	for data in _item_cooldowns.keys():
 		_item_cooldowns[data] = maxf(0.0, _item_cooldowns[data] - delta)
+
+
+## Siguiente posición con un arma distinta a la equipada (las recompensas repetidas no se recorren dos veces).
+func _next_distinct_slot() -> int:
+	var total: int = maxi(1, inventory.size())
+	for step in range(1, total + 1):
+		var s: int = (_slot + step) % total
+		if inventory.get_at(s) != weapon:
+			return s
+	return _slot
 
 
 ## Equipa el arma que está en la posición slot del inventario.

@@ -1,0 +1,36 @@
+class_name RoomData
+extends RefCounted
+## Datos de una habitación (el payload de cada nodo del Graph). No tiene nada visual.
+
+enum Tipo { INICIO, COMBATE, LLAVE, JEFE }
+
+var id: int = 0
+var nombre_unal: String = ""
+var zona: String = ""
+var descripcion: String = ""
+var tipo_sala: Tipo = Tipo.COMBATE
+## Celda en la cuadrícula del campus (x: oeste -> este, y: norte -> sur). Sirve para el minimapa y las puertas.
+var grid_pos: Vector2i = Vector2i.ZERO
+## Clave del mapa de la sala en CampusLayouts (cada sala tiene su propio mapa dibujado por código).
+var layout_key: String = ""
+## Aristas (en salas) desde la Plaza Central.
+var distancia_inicio: int = 0
+var visitada: bool = false
+var limpiada: bool = false
+## 1 (cerca del inicio) a 10 (lejos del inicio).
+var dificultad: int = 1
+var tiene_pedazo_llave: bool = false
+var pedazo_recogido: bool = false
+## true si ya se limpió la sala y el arma de recompensa todavía está sin recoger.
+var recompensa_pendiente: bool = false
+
+
+func tipo_texto() -> String:
+	match tipo_sala:
+		Tipo.INICIO:
+			return "Inicio"
+		Tipo.LLAVE:
+			return "Pedazo de llave"
+		Tipo.JEFE:
+			return "Jefe"
+	return "Combate"
