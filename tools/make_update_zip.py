@@ -17,38 +17,44 @@ import zipfile
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ZIP_NAME = "mapas_unal_update.zip"
 
-# Solo los archivos que esta tarea realmente cambio: 3 scripts + 3 docs de spec.
+# Solo los archivos que esta iteracion realmente cambio: 3 scripts + 3 docs de spec.
 FILES = [
+    "scripts/world/RoomMap.gd",
     "scripts/world/CampusLayouts.gd",
-    "scripts/world/CampusHUD.gd",
-    "scripts/weapons/Bullet.gd",
+    "scripts/world/CampusRun.gd",
     ".kiro/steering/campus-spec.md",
     ".kiro/steering/campus-nodos.md",
     ".kiro/steering/campus-referencias.md",
 ]
 
 LEEME = """\
-Actualizacion de mapas de la UNAL
-=================================
+Actualizacion de mapas de la UNAL (graficos mejorados)
+======================================================
 
 Como instalar: descomprime este zip dentro de la carpeta del proyecto (donde
-esta project.godot) y acepta reemplazar; abre en Godot 4.7 y pulsa F5.
+esta project.godot) y acepta reemplazar los archivos; vuelve a abrir el proyecto
+en Godot 4.7 y pulsa F5.
 
 Que trae este zip
 -----------------
+- scripts/world/RoomMap.gd
+    Motor de dibujo mas rico: edificios con VOLUMEN (sombra, cornisa/parapeto y
+    filas de ventanas iluminadas), techos realistas de teja (clay), a dos aguas
+    (gable), en serrucho (sawtooth), verdes plantados (green) y metalicos con
+    rejilla de tragaluces (metal), aparejo de ladrillo real, arcadas de arcos de
+    medio punto, arborizado mas vivo, jardineras y graderias. Todo retro-compatible:
+    los elementos antiguos se siguen dibujando igual.
 - scripts/world/CampusLayouts.gd
-    Mapas de las 32 salas reescritos para que coincidan con el campus real.
-- scripts/weapons/Bullet.gd
-    Bug de disparo corregido: el limite de borrado de la bala se deriva de la
-    sala (RoomMap.campus_rect().grow(300)) en vez de un tamano fijo; la arena
-    del jefe se conserva.
-- scripts/world/CampusHUD.gd
-    Minimapa mejorado (mas contraste, glifos de tipo/estado, leyenda, aro de la
-    sala actual y ruta al jefe en cache).
+    Las 32 salas reescritas con el repertorio nuevo para que cada sala sea
+    reconocible y fiel al campus real de la UNAL.
+- scripts/world/CampusRun.gd
+    Recompensa corregida: una sola cosa por drop. El primer drop (tras ganar la
+    primera sala) ahora da el dash O un arma, nunca las dos a la vez.
 - .kiro/steering/campus-spec.md
 - .kiro/steering/campus-nodos.md
 - .kiro/steering/campus-referencias.md
-    Especificacion del campus (referencias y nodos) en .kiro/steering/.
+    Especificacion del campus (gramatica del DSL con los elementos nuevos, nodos
+    y referencias por nodo) en .kiro/steering/.
 
 Nota: cada archivo se guarda con su ruta relativa al proyecto, asi que al
 descomprimir sobre la carpeta del proyecto cada archivo cae en su lugar.

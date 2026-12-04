@@ -5,11 +5,14 @@ va enviando para rehacer los mapas, con un **Estado** de avance. El usuario sigu
 fotos y no puede adjuntar muchas a la vez, asi que estas entradas se **refinan nodo por nodo**:
 cuando llegue una foto nueva, se actualiza `Referencias` y, si ya se dibujo, se sube el `Estado`.
 
-Estados posibles: `pendiente` -> `en progreso` -> `listo`. Las 32 salas ya se
-reescribieron en `scripts/world/CampusLayouts.gd`: los nodos con una foto/referencia
-especifica del usuario quedan en `listo`, y los que se hicieron con conocimiento
-general del campus (sin foto especifica aun) quedan en `en progreso` y se refinaran
-cuando el usuario mande mas fotos. El id y la key coinciden con `campus-nodos.md` /
+Estados posibles: `pendiente` -> `en progreso` -> `listo`. En esta iteracion las 32 salas
+se volvieron a reescribir en `scripts/world/CampusLayouts.gd` con el repertorio enriquecido
+del motor (edificios con volumen `building2`, techos reales de teja/dos aguas/serrucho/verdes/
+metalicos, aparejo de ladrillo, arcadas, graderias y jardineras). Los nodos reworkeados con
+un hito reconocible quedan en `listo`; los que se hicieron con conocimiento general del campus
+(sin foto especifica aun: `agrarias`, `labs_ing`, `hemeroteca`, `ciencias`, `humanas`, `bosque`,
+`zona_deportiva`, `jardines26`, `porteria_45`, `porteria_cra45`) quedan en `en progreso` y se
+refinaran cuando el usuario mande mas fotos. El id y la key coinciden con `campus-nodos.md` /
 `CampusData.gd`.
 
 ---
@@ -17,28 +20,28 @@ cuando el usuario mande mas fotos. El id y la key coinciden con `campus-nodos.md
 ## 0 plaza_che (Plaza Central / Plaza Che)
 - Estado: listo
 - Referencias: sin foto especifica aun; usar la disposicion actual como base (plaza empedrada, fuente, estatua, bibliotecas y torre alrededor).
-- Notas de implementacion: mantener corredor central libre de solidos; edificios perimetrales como `roof`/`poly` decorativos.
+- Notas de implementacion: esplanada de ladrillo; Auditorio Leon de Greiff como `poly` blanco bajo con `mural` del Che; Torre de Enfermeria como `building2` de 10 pisos; Registro/Matricula como `roof` oscuro; jardineras (`planter`) y fuente al centro; corredor central libre de solidos.
 
 ## 1 porteria_26 (Porteria de la Calle 26 / jefe)
 - Estado: listo
 - Referencias: acceso sur sobre Av. El Dorado; porteria baja, Filosofia y Lenguas Extranjeras al fondo.
-- Notas de implementacion: es la puerta del jefe (tanqueta); dejar espacio amplio para el combate, nada solido en el centro.
+- Notas de implementacion: portico del CUB como dosel `metalroof` en voladizo; plaza de ladrillo con mural de piso; glorieta con fuente; Filosofia (`building2` techo `clay` roja) y Lenguas Extranjeras (`building2`). Es la puerta del jefe (tanqueta): centro muy amplio y libre de solidos.
 
 ## 2 estadio (Estadio Alfonso Lopez)
 - Estado: listo
 - Referencias: vista aerea del ovalo con pista de atletismo roja y cancha de pasto (pitch) al centro; graderias laterales.
-- Notas de implementacion: usar `ell` concentricas (pista/infield) + `fill pitch`; graderias como `poly` no solidos.
+- Notas de implementacion: `ell` concentricas (pista rojo-ladrillo / infield / cancha `pitch`) + graderias (`bleachers` verticales).
 
 ## 3 zona_deportiva (Zona Deportiva y Diamante de Beisbol)
 - Estado: en progreso
 - Referencias: canchas de futbol, antiguo diamante de beisbol y potreros del norte.
-- Notas de implementacion: `fill pitch` multiples + `diamond`; bordes con `trees`.
+- Notas de implementacion: canchas `fill pitch` + `diamond` de beisbol + gradería (`bleachers` horizontal); potreros arbolados con `trees`.
 - Nota: hecho con referencia general del campus (sin foto especifica aun); se refina cuando llegue una foto.
 
 ## 4 cyt (Edificio de Ciencia y Tecnologia)
 - Estado: listo
 - Referencias: techos circulares verdes / cupulas del CyT y un bloque en L con escaleras.
-- Notas de implementacion: representar cupulas/techos circulares verdes con `ell`; el bloque en L con `poly` y su escalera con `stairs`.
+- Notas de implementacion: dos bloques en L (`building2`) + 3 cubiertas verdes CIRCULARES (`greenroof` variant `dome`) + escalera (`stairs`) + parqueo.
 
 ## 5 observatorio (Observatorio Astronomico Nacional)
 - Estado: listo
@@ -75,7 +78,7 @@ cuando el usuario mande mas fotos. El id y la key coinciden con `campus-nodos.md
 ## 11 ingenieria (Edificio 401 Julio Garavito)
 - Estado: listo
 - Referencias: bloque largo con celosias blancas, ventanal central, plaza en ladrillo con un arbol y cicloparqueaderos.
-- Notas de implementacion: bloque largo (`roof`/`poly`) con celosias blancas; plaza `fill brick` con `tree` central y `props bike`.
+- Notas de implementacion: barra 401 blanca con cubierta en SERRUCHO (`sawtooth`) + ventanal/celosia (`poly`); plaza `fill brick` con `tree` central y `props bike`.
 
 ## 12 labs_ing (Laboratorios y patios tecnicos de Ingenieria)
 - Estado: en progreso
@@ -102,17 +105,17 @@ cuando el usuario mande mas fotos. El id y la key coinciden con `campus-nodos.md
 ## 16 enfermeria (Torre de Enfermeria)
 - Estado: listo
 - Referencias: torre blanca que delimita el occidente de la plaza.
-- Notas de implementacion: usar `bldg tower` blanca alta.
+- Notas de implementacion: torre blanca alta (`building2` 10 pisos) + facultad + centro de simulacion + jardin de flores.
 
 ## 17 uriel (Edificio Uriel Gutierrez)
 - Estado: listo
 - Referencias: edificio administrativo al oriente de la plaza.
-- Notas de implementacion: volumen blanco grande; acceso con `stairs`.
+- Notas de implementacion: gran volumen (`building2`) con patio interior de ladrillo escalonado; acceso con `stairs`; alas decorativas.
 
 ## 18 economicas (Facultad de Ciencias Economicas)
 - Estado: listo
 - Referencias: patios en ladrillo con arcadas de arcos redondos, escalera monumental en ladrillo, y un busto en un jardin de ladrillo. (Economia 310/311: techos irregulares.)
-- Notas de implementacion: arcadas y patios en `fill brick`; escalera con `stairs`; busto con `statue`; para 310/311 usar `poly` de contorno irregular.
+- Notas de implementacion: dos alas de ladrillo (`building2` techo `clay`) con ARCADAS blancas de arco de medio punto (`arcade`); escalera monumental (`stairs`); patio-jardin con busto (`statue`) y jardineras (`planter`).
 
 ## 19 porteria_45 (Porteria Carrera 30 / Calle 45)
 - Estado: en progreso
@@ -123,22 +126,22 @@ cuando el usuario mande mas fotos. El id y la key coinciden con `campus-nodos.md
 ## 20 bienestar (Bienestar / Comedor Central)
 - Estado: listo
 - Referencias: techo a dos aguas verde musgo, columnata al frente y graderias de ladrillo.
-- Notas de implementacion: techo verde musgo con `roof` (base verde); columnata con `poly`/props; graderias `bldg stand` o `fill brick` escalonado.
+- Notas de implementacion: Comedor Central con cubierta verde musgo a DOS AGUAS (`greenroof` variant `gable`); columnata al frente (`arcade`); GRADERIAS de ladrillo (`bleachers`).
 
 ## 21 ancizar (Edificio Manuel Ancizar)
 - Estado: listo
 - Referencias: edificio emblematico de volumen blanco.
-- Notas de implementacion: gran volumen blanco (`bldg` default / `tower`).
+- Notas de implementacion: gran volumen blanco emblematico (`building2` 7x12) + fuente central + alas decorativas.
 
 ## 22 biblioteca (Biblioteca Central Gabriel Garcia Marquez)
 - Estado: listo
 - Referencias: Edificio 102 con cubierta de vidrio sobre el vestibulo, frente a la plaza.
-- Notas de implementacion: usar `bldg library` (incluye lucernario de vidrio).
+- Notas de implementacion: Ed.102 gran volumen (`building2`) con cubierta de VIDRIO sobre el vestibulo (`metalroof` decorativo) + escalera; borde con la Av. El Dorado.
 
 ## 23 humanas (Facultad de Ciencias Humanas)
 - Estado: en progreso
 - Referencias: edificios de humanidades al sur de la plaza.
-- Notas de implementacion: conjunto de bloques medianos; senderos `path`.
+- Notas de implementacion: bloques de ladrillo (`building2` techo `clay`) + volumen curvo (`ell`) + pozo de agua estilo Salmona (`ell` concentricas azul); senderos `path`.
 - Nota: hecho con referencia general del campus (sin foto especifica aun); se refina cuando llegue una foto.
 
 ## 24 derecho (Facultad de Derecho)
@@ -160,7 +163,7 @@ cuando el usuario mande mas fotos. El id y la key coinciden con `campus-nodos.md
 ## 27 coliseo (Coliseo y Polideportivo)
 - Estado: listo
 - Referencias: cubierta abovedada con cerchas y lucernarios blancos, canchas de baloncesto, concha acustica de madera.
-- Notas de implementacion: cubierta con `roof`/`poly`; lucernarios como franjas claras; `fill court`; concha de madera con `poly` marron.
+- Notas de implementacion: cubierta METALICA con rejilla de lucernarios (`metalroof`); concha acustica de madera (`poly` marron); `fill court`; polideportivo.
 
 ## 28 espejo (Espejo de Agua)
 - Estado: listo
@@ -170,7 +173,7 @@ cuando el usuario mande mas fotos. El id y la key coinciden con `campus-nodos.md
 ## 29 capilla (Capilla Cristo Maestro y Jardines)
 - Estado: listo
 - Referencias: nave con gran mural figurativo en el frontis (gable) y campanario de ladrillo perforado sobre un sendero de jardin.
-- Notas de implementacion: nave con `bldg chapel` + `mural` en el frontis; campanario en `fill brick`; `path` por el jardin.
+- Notas de implementacion: nave con frontis a dos aguas (`building2` techo `gable`) + `mural` figurativo; campanario de ladrillo (`building2` alto, decorativo); jardin con sendero recto (`path`); borde Calle 26.
 
 ## 30 porteria_cra45 (Porteria Carrera 45)
 - Estado: en progreso

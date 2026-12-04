@@ -33,7 +33,9 @@ Hay dos sistemas segun el elemento:
 
 - **Normalizadas 0..1** (se multiplican por `map_size` dentro de `_rect`/`_pt`/`_draw_path`):
   `fill`, `props`, `street`, `path` (incluido el array interno de coordenadas del `path`),
-  `trees`, `pond`, `fountain`, `statue`, `diamond`, `mural`, `stairs`, `label`, `fence`.
+  `trees`, `pond`, `fountain`, `statue`, `diamond`, `mural`, `stairs`, `label`, `fence`,
+  y todos los elementos NUEVOS: `building2`, `arcade`, `greenroof`, `sawtooth`,
+  `metalroof`, `planter`, `bleachers`.
   Un `0.5` es la mitad del lienzo; `x,y` es la esquina superior izquierda y `w,h` el tamano.
 - **Pixeles absolutos dentro de 5600x3200**: `poly`, `ell`, `roof`.
   Aqui los numeros son pixeles directos (p. ej. `x` de 0 a 5600, `y` de 0 a 3200).
@@ -64,6 +66,77 @@ Mantener las normalizadas dentro de `0..1` y las de pixeles dentro de `FULL_SIZE
 ["label", x, y, "texto", size, alpha]
 ```
 
+### Elementos nuevos (esta iteracion)
+
+Todos usan coordenadas **normalizadas 0..1** (los campos `x, y, w, h` estan en los
+indices 1..4). Aridad fija y tomada de `RoomMap.gd`:
+
+```
+["building2", x, y, w, h, "#cuerpo", pisos, ventanas_por_fila, techo, "rotulo", solid]  (11)
+["arcade", x, y, w, h, n_arcos]                                                          (6)
+["greenroof", x, y, w, h, variant, solid]                                               (7)
+["sawtooth", x, y, w, h, n_dientes, solid]                                              (7)
+["metalroof", x, y, w, h, cols, rows, solid]                                            (8)
+["planter", x, y, w, h]                                                                  (5)
+["bleachers", x, y, w, h, "h"|"v"]                                                       (6)
+```
+
+- **`building2`** (aridad 11, normalizado, puede ser solido en el indice 10): edificio
+  parametrico con volumen cenital: sombra proyectada, cornisa/parapeto, filas regulares
+  de ventanas iluminadas y juntas. `pisos` = numero de filas de ventanas,
+  `ventanas_por_fila` = ventanas por fila, `techo` = `"flat"|"gable"|"clay"|"green"`.
+  Ejemplo real (torre blanca de 10 pisos, solida) de `plaza_che`:
+
+  ```gdscript
+  ["building2", 0.3, 0.02, 0.12, 0.2, "#eef0f2", 10, 4, "flat", "TORRE DE ENFERMERÍA", true],
+  ```
+
+- **`arcade`** (aridad 6, normalizado, DECORATIVO / no solido): columnata de arcos
+  blancos de medio punto sobre una fachada de ladrillo (Economicas). `n_arcos` = numero
+  de arcos. Ejemplo real de `economicas`:
+
+  ```gdscript
+  ["arcade", 0.06, 0.2, 0.28, 0.06, 6],
+  ```
+
+- **`greenroof`** (aridad 7, normalizado, puede ser solido en el indice 6): cubierta
+  verde plantada. `variant` = `"flat"|"gable"|"dome"` (plana, a dos aguas, cupula).
+  Ejemplo real (cupula verde del CyT, decorativa) de `cyt`:
+
+  ```gdscript
+  ["greenroof", 0.1, 0.26, 0.1, 0.1, "dome", false],
+  ```
+
+- **`sawtooth`** (aridad 7, normalizado, puede ser solido en el indice 6): cubierta en
+  serrucho con lucernarios acristalados inclinados (Ingenieria 401). `n_dientes` = numero
+  de dientes. Ejemplo real (decorativo) de `ingenieria`:
+
+  ```gdscript
+  ["sawtooth", 0.16, 0.12, 0.68, 0.08, 9, false],
+  ```
+
+- **`metalroof`** (aridad 8, normalizado, puede ser solido en el indice 7): cubierta
+  metalica con rejilla de tragaluces (coliseo / cubierta de vidrio de la biblioteca).
+  `cols` x `rows` = rejilla de lucernarios. Ejemplo real (decorativo) de `porteria_26`:
+
+  ```gdscript
+  ["metalroof", 0.32, 0.26, 0.36, 0.08, 6, 1, false],
+  ```
+
+- **`planter`** (aridad 5, normalizado, DECORATIVO / no solido): jardinera con borde de
+  ladrillo, tierra y arbustos. Ejemplo real de `plaza_che`:
+
+  ```gdscript
+  ["planter", 0.22, 0.6, 0.1, 0.08],
+  ```
+
+- **`bleachers`** (aridad 6, normalizado, DECORATIVO / no solido): gradería escalonada,
+  horizontal (`"h"`) o vertical (`"v"`). Ejemplo real (vertical) de `estadio`:
+
+  ```gdscript
+  ["bleachers", 0.045, 0.4, 0.07, 0.2, "v"],
+  ```
+
 Notas de aridad:
 
 - `path`: el 2.o campo es el ancho en pixeles; el 4.o es un array plano de pares x,y
@@ -86,6 +159,12 @@ greenhouse stand`. Un string vacio `""` (o `"white"`) da el edificio blanco por 
 
 **props kinds**: `bench lamp stall bush flowers bike car`.
 
+**building2 techo**: `flat gable clay green`.
+
+**greenroof variant**: `flat gable dome`.
+
+**bleachers dir**: `h v`.
+
 ## Orden de dibujo (constante LAYERS de RoomMap.gd)
 
 Menor numero = se dibuja primero (abajo):
@@ -97,9 +176,9 @@ street 2
 path 3, pond 3, diamond 3, label 3
 fence 4
 ell 5
-bldg 6, poly 6, roof 6
-stairs 7, mural 7
-props 8, statue 8, fountain 8
+bldg 6, building2 6, poly 6, roof 6, greenroof 6, sawtooth 6, metalroof 6, arcade 6
+stairs 7, mural 7, bleachers 7
+planter 8, props 8, statue 8, fountain 8
 tree 9, trees 9
 ```
 
@@ -137,9 +216,14 @@ Borde de arboles (coordenadas normalizadas 0..1) en `zona_deportiva`:
   (`get_walk_rect_local()`), con grosor `t = 400`.
 - Se agrega un colisionador por cada forma con `solid = true`:
   - `bldg` con `solid` true -> `RectangleShape2D` del rectangulo del edificio.
+  - `building2` con `solid` true (indice 10) -> `RectangleShape2D` del rectangulo (normalizado).
+  - `greenroof` con `solid` true (indice 6) -> `RectangleShape2D` del rectangulo (normalizado).
+  - `sawtooth` con `solid` true (indice 6) -> `RectangleShape2D` del rectangulo (normalizado).
+  - `metalroof` con `solid` true (indice 7) -> `RectangleShape2D` del rectangulo (normalizado).
   - `roof` con `solid` true -> `RectangleShape2D` del rectangulo del techo (pixeles).
   - `poly` con `solid` true -> `CollisionPolygon2D` con los puntos del poligono.
   - `ell` con `solid` true -> `CollisionPolygon2D` aproximando la elipse.
+  - `arcade`, `planter` y `bleachers` son siempre DECORATIVOS (no generan colision).
 - Para arenas que ya traen sus propias paredes (p. ej. el jefe), se llama
   `setup(..., with_collisions = false)` y no se crean ni paredes ni sombreado.
 
@@ -149,15 +233,23 @@ los solidos van en los bordes/perimetro. Los edificios decorativos se dejan con 
 
 ## Paleta unificada y estilo
 
-Mantener una paleta coherente, estilo UNAL Bogota, vista cenital:
+Mantener una paleta coherente, estilo UNAL Bogota, vista cenital. Los hex de referencia
+que usa el motor enriquecido (en los `_draw_*` de RoomMap.gd y en `poly/ell/roof/building2`):
 
-- **Rojo ladrillo / terracota** para edificios de ladrillo y techos de teja.
-- **Blanco pañete** para los volumenes blancos tipicos del campus.
-- **Gris concreto** para bloques modernos y andenes.
-- **Verdes de Bogota** (`lawn`, `garden`, arboles) para prados y arborizado denso.
-- **Asfalto gris oscuro** para calles y parqueaderos.
-- **Andenes/aceras claros** (tonos `stone`/`concrete` claros) para senderos y plazas.
+- **Ladrillo** `#a8443c` (cara) / `#8e3b34` (junta/sombra), para fachadas de ladrillo y aparejo.
+- **Pañete blanco** `#eceae6`, para los volumenes blancos tipicos del campus.
+- **Concreto** `#9a9a90`, para bloques modernos y andenes.
+- **Verde** `#3f7d36`, para prados, arborizado y cubiertas verdes (`greenroof`).
+- **Asfalto** `#26272b`, para calles y parqueaderos.
+- **Anden / acera** `#cfccc4`, para senderos y plazas.
+- **Teja** `#b24a36`, para cubiertas de teja (clay / `roof`).
+- **Vidrio** `#4a6a82`, para ventanales, fachadas acristaladas y lucernarios.
 
-Los colores concretos de cada `fill`/`bldg`/`roof` estan definidos en los metodos
-`_draw_*` de RoomMap.gd; al rellenar `#fill`/`#edge`/`#base`/`#stripe` en `poly/ell/roof`
+Guia de uso: ladrillo y teja para Economicas, Capilla, Veterinaria, Derecho y la esplanada
+de la Plaza Che; pañete para Enfermeria, Ancizar, Uriel y auditorios; concreto para Artes,
+CyT y laboratorios; verde para Bienestar (Comedor) y las cubiertas circulares del CyT;
+vidrio para la Biblioteca Central y los lucernarios del coliseo.
+
+Los colores concretos de cada `fill`/`bldg`/`roof`/`building2` estan definidos en los
+metodos `_draw_*` de RoomMap.gd; al rellenar `#fill`/`#edge`/`#base`/`#stripe`/`#cuerpo`
 usa hex coherentes con esta paleta.
