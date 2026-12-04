@@ -29,6 +29,7 @@ var _active_events: Dictionary = {}
 var _health_bar: ProgressBar
 var _health_label: Label
 var _weapon_name: Label
+var _weapon_icon: TextureRect
 var _weapon_pips: HBoxContainer
 var _item_icon: TextureRect
 var _item_name: Label
@@ -173,7 +174,7 @@ func _build_health(parent: Control) -> void:
 
 ## Arma equipada + una casilla por cada arma del inventario (la dorada es la equipada).
 func _build_weapon(parent: Control) -> void:
-	var frame := _make_frame()
+	var frame := _make_bare_frame()
 	parent.add_child(frame)
 
 	var col := VBoxContainer.new()
@@ -182,13 +183,31 @@ func _build_weapon(parent: Control) -> void:
 
 	col.add_child(_make_caption("ARMA"))
 
+	# Igual que el panel de objeto: miniatura a la izquierda y, a su lado, nombre + casillas.
+	var weapon_row := HBoxContainer.new()
+	weapon_row.add_theme_constant_override("separation", 8)
+	col.add_child(weapon_row)
+
+	_weapon_icon = TextureRect.new()
+	_weapon_icon.custom_minimum_size = Vector2(ICON_SIZE, ICON_SIZE)
+	_weapon_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_weapon_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_weapon_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	weapon_row.add_child(_weapon_icon)
+
+	var weapon_info := VBoxContainer.new()
+	weapon_info.add_theme_constant_override("separation", 4)
+	weapon_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	weapon_info.alignment = BoxContainer.ALIGNMENT_CENTER
+	weapon_row.add_child(weapon_info)
+
 	_weapon_name = Label.new()
 	_weapon_name.add_theme_font_size_override("font_size", 22)
 	_weapon_name.add_theme_color_override("font_color", CREAM)
-	col.add_child(_weapon_name)
+	weapon_info.add_child(_weapon_name)
 
 	var bottom := HBoxContainer.new()
-	col.add_child(bottom)
+	weapon_info.add_child(bottom)
 
 	_weapon_pips = HBoxContainer.new()
 	_weapon_pips.add_theme_constant_override("separation", 4)
@@ -205,7 +224,7 @@ func _build_weapon(parent: Control) -> void:
 
 ## Objeto usable (corazón): icono, nombre, barra de recarga y tecla para usarlo.
 func _build_item(parent: Control) -> void:
-	var frame := _make_frame()
+	var frame := _make_bare_frame()
 	parent.add_child(frame)
 
 	var col := VBoxContainer.new()
@@ -348,7 +367,7 @@ func _build_ability() -> void:
 		box.add_theme_constant_override("margin_" + side, MARGIN)
 	add_child(box)
 
-	_ability_frame = _make_frame()
+	_ability_frame = _make_bare_frame()
 	_ability_frame.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN  # pegado a la izquierda
 	_ability_frame.size_flags_vertical = Control.SIZE_SHRINK_END      # pegado abajo
 	_ability_frame.visible = false
@@ -428,7 +447,7 @@ func _update_ability_cooldown() -> void:
 
 ## Panel de la oleada actual (esquina superior derecha).
 func _build_wave(parent: Control) -> void:
-	var frame := _make_frame()
+	var frame := _make_bare_frame()
 	frame.custom_minimum_size = Vector2(150, 0)
 	parent.add_child(frame)
 
@@ -480,7 +499,7 @@ func _build_wave(parent: Control) -> void:
 ## Aviso grande que aparece arriba al centro y se desvanece solo.
 ## Marco del combo (debajo de la oleada): "COMBO 4 x1.5" y una barra que se vacía hasta romperse.
 func _build_combo(parent: Control) -> void:
-	_combo_frame = _make_frame()
+	_combo_frame = _make_bare_frame()
 	_combo_frame.custom_minimum_size = Vector2(150, 0)
 	_combo_frame.visible = false
 	parent.add_child(_combo_frame)
@@ -547,6 +566,18 @@ func _build_pickup_banner() -> void:
 
 
 ## Marco retro: fondo oscuro, borde dorado, esquinas rectas y sombra desplazada.
+## Igual que _make_frame() pero SIN cuadro (sin fondo, borde ni sombra): solo el contenido, para
+## no tapar la vista del mapa. Los textos conservan su contorno oscuro para leerse bien.
+func _make_bare_frame() -> PanelContainer:
+	var panel := PanelContainer.new()
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0, 0, 0, 0)
+	style.set_border_width_all(0)
+	style.set_content_margin_all(8)
+	panel.add_theme_stylebox_override("panel", style)
+	return panel
+
+
 func _make_frame() -> PanelContainer:
 	var panel := PanelContainer.new()
 	var style := StyleBoxFlat.new()
@@ -662,6 +693,12 @@ func _on_health_changed(current: int, maximum: int) -> void:
 ## Muestra el nombre del arma y dibuja una casilla por arma (dorada = equipada).
 func _on_weapon_changed(weapon: WeaponData, slot: int, total: int) -> void:
 	_weapon_name.text = "SIN ARMA" if weapon == null else weapon.weapon_name.to_upper()
+	if weapon == null:
+		_weapon_icon.texture = null
+	elif weapon.icon != null:
+		_weapon_icon.texture = weapon.icon
+	else:
+		_weapon_icon.texture = load("res://assets/items/escopeta.png")   # misma imagen de respaldo que el arma en el suelo
 
 	# Si el número de armas subió, se recogió una nueva: aviso abajo (con la instrucción solo la 1.ª vez).
 	if total > _last_weapon_total and _last_weapon_total > 0 and player != null:

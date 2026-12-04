@@ -256,25 +256,29 @@ func _add_node_button(row: HBoxContainer, node: NaryNode) -> void:
 	var line2: String
 	match status:
 		UpgradeManager.Status.OWNED:
-			bg = Color(0.30, 0.24, 0.10)
-			border = COLOR_ACCENT
-			font = COLOR_CREAM
+			# DESBLOQUEADA / COMPRADA: verde
+			bg = Color(0.10, 0.36, 0.16)
+			border = Color(0.35, 0.95, 0.45)
+			font = Color(0.88, 1.0, 0.90)
 			line2 = "BASE" if data.level == 1 else "COMPRADA"
 		UpgradeManager.Status.AVAILABLE:
-			bg = COLOR_BUTTON_HOVER
-			border = COLOR_ACCENT
+			# SE PUEDE COMPRAR: dorado brillante
+			bg = Color(0.48, 0.34, 0.05)
+			border = Color(1.0, 0.82, 0.25)
 			font = Color.WHITE
 			line2 = "%d XP" % data.cost
 		UpgradeManager.Status.NO_XP:
-			bg = COLOR_BUTTON
-			border = Color(0.6, 0.25, 0.25)
-			font = Color(0.9, 0.5, 0.5)
+			# desbloqueable pero sin XP suficiente: rojo
+			bg = Color(0.30, 0.09, 0.09)
+			border = Color(0.90, 0.28, 0.25)
+			font = Color(1.0, 0.62, 0.58)
 			line2 = "%d XP" % data.cost
 		_:
-			bg = Color(0.12, 0.13, 0.17)
-			border = Color(0.22, 0.24, 0.32)
-			font = COLOR_DIM
-			line2 = "SIN OBTENER" if data.level == 1 else "%d XP" % data.cost
+			# BLOQUEADA: gris oscuro apagado
+			bg = Color(0.06, 0.06, 0.08)
+			border = Color(0.28, 0.28, 0.32)
+			font = Color(0.42, 0.42, 0.48)
+			line2 = "BLOQUEADA" if data.level == 1 else "BLOQ. %d XP" % data.cost
 
 	var button := Button.new()
 	button.custom_minimum_size = Vector2(NODE_WIDTH, NODE_HEIGHT)

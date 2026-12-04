@@ -14,7 +14,8 @@ extends Node2D
 @export var tick_seconds: float = 1.0
 
 const EXPAND_TIME: float = 0.6
-const EVAPORATE_TIME: float = 2.0
+## La salida es el "reverso" de la entrada: el humo se encoge y se desvanece con la misma curva con la que se expandió.
+const EVAPORATE_TIME: float = 1.6
 
 ## Instante (ms) a partir del cual cualquier nube puede volver a hacer daño. Compartido entre
 ## todas las nubes: si el jugador está en dos a la vez no recibe el doble.
@@ -87,19 +88,26 @@ func _tick_damage() -> void:
 func _current_radius() -> float:
 	if _age < EXPAND_TIME:
 		return radius * ease(_age / EXPAND_TIME, 0.4)
-	return radius
+	var evap: float = clampf((_age - EXPAND_TIME - stay_time) / EVAPORATE_TIME, 0.0, 1.0)
+	return radius * ease(1.0 - evap, 0.4)
+
+
+## true si el punto está dentro de la nube (la usan los ítems del suelo para marcarse "detrás del gas").
+func contains_point(p: Vector2) -> bool:
+	return p.distance_to(global_position) <= _current_radius()
 
 
 func _draw() -> void:
 	var evap: float = clampf((_age - EXPAND_TIME - stay_time) / EVAPORATE_TIME, 0.0, 1.0)
 	var grow: float = 1.0 if _age >= EXPAND_TIME else ease(_age / EXPAND_TIME, 0.4)
-	var visible_alpha: float = 1.0 - evap
+	var visible_alpha: float = 1.0 - evap * evap   # se mantiene densa y se disuelve al final, como al entrar
 	# aro tenue en el suelo que marca el límite de la zona (se ve de lejos)
 	if visible_alpha > 0.05:
-		draw_arc(Vector2.ZERO, radius * grow, 0.0, TAU, 48, Color(0.95, 0.95, 0.55, 0.35 * visible_alpha), 3.0)
-	# El humo se agranda al aparecer; al evaporarse sube, se encoge un poco y se desvanece.
-	var scale_k: float = maxf(0.02, grow * (1.0 - evap * 0.3)) * radius / BASE_RADIUS
-	var rise: float = evap * evap * 80.0
+		draw_arc(Vector2.ZERO, radius * (grow if evap <= 0.0 else shrink_ring(evap)), 0.0, TAU, 48, Color(0.95, 0.95, 0.55, 0.35 * visible_alpha), 3.0)
+	# El humo se agranda al aparecer; al salir hace lo contrario (se encoge y se desvanece).
+	var shrink: float = grow if evap <= 0.0 else ease(1.0 - evap, 0.4)
+	var scale_k: float = maxf(0.02, shrink) * radius / BASE_RADIUS
+	var rise: float = 0.0
 	# Cuadro actual y el siguiente, con fundido entre ambos (se ve como humo que se mueve).
 	var pos: float = fposmod(_age / FRAME_SECONDS, float(SMOKE_FRAMES))
 	var i: int = int(pos)
@@ -107,6 +115,10 @@ func _draw() -> void:
 	var a: float = SMOKE_ALPHA * visible_alpha
 	_draw_frame(_frames[i], scale_k, rise, a * (1.0 - f * 0.55))
 	_draw_frame(_frames[(i + 1) % SMOKE_FRAMES], scale_k, rise, a * f * 0.9)
+
+
+func shrink_ring(evap: float) -> float:
+	return ease(1.0 - evap, 0.4)
 
 
 func _draw_frame(tex: Texture2D, scale_k: float, rise: float, alpha: float) -> void:

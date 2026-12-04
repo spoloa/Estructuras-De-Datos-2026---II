@@ -4,11 +4,13 @@ extends RefCounted
 ## fuera de la pantalla en parábola. Cada bote deja una nube de gas (GasCloud) que hace daño.
 ## No usa imágenes grandes: la nube es una textura pequeña horneada una sola vez, así no hay lag.
 
-const CANISTERS: int = 10
+const CANISTERS: int = 7
 const MIN_SEPARATION: float = 260.0   # entre un punto de caída y otro
 const MIN_FROM_PLAYER: float = 220.0  # no cae justo encima del jugador
 const FLIGHT_SPEED: float = 560.0
 const ARC_HEIGHT: float = 420.0
+## Cada nube dura 15 s desde que empieza a salir el gas (al caer el bote) hasta que se disuelve.
+const CLOUD_LIFETIME: float = 15.0
 const STAGGER: float = 0.3           # segundos entre un disparo y el siguiente
 
 
@@ -36,10 +38,10 @@ static func _shoot_later(host: Node, id: String, i: int, target: Vector2, radius
 	canister.arc_height = ARC_HEIGHT
 	host.get_tree().current_scene.add_child(canister)
 	var flight: float = maxf(0.45, from.distance_to(target) / FLIGHT_SPEED)
-	var stay: float = maxf(10, duration - flight - STAGGER * i - GasCloud.EXPAND_TIME - GasCloud.EVAPORATE_TIME)
+	var stay: float = CLOUD_LIFETIME - GasCloud.EXPAND_TIME - GasCloud.EVAPORATE_TIME
 	canister.launch(from, target, FLIGHT_SPEED, radius, stay)
-	canister.on_cloud = func(cloud: Node) -> void: register.call("%s_c%d" % [id, i], cloud)
-	register.call("%s_k%d" % [id, i], canister)
+	# Ni el bote ni la nube se registran para limpieza: antes, al acabar el evento (5-8 s) la nube
+	# se borraba de golpe y "se cortaba". Ahora cada nube termina sola con su animación de salida.
 	AudioManager.play("gas_shot", -2.0, 0.08, 1.0)   # "tump" de la pipeta
 
 

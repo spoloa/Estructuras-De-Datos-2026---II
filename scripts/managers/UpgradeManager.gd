@@ -53,7 +53,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## Empieza una partida nueva: sin mejoras compradas y, por defecto, la XP vuelve a 0
 ## (cada partida empieza de cero; Reintentar, volver al menú y cambiar de perfil también reinician).
-func reset(keep_xp: bool = true) -> void:
+func reset(keep_xp: bool = false) -> void:
 	if not keep_xp:
 		xp = 0
 	xp_multiplier = 1.0 # <--- Nos aseguramos de reiniciar el multiplicador

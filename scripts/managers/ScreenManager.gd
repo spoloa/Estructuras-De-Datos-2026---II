@@ -11,8 +11,15 @@ extends Node
 ## Si es false, la tecla Esc no abre el menú de pausa (útil en el menú principal o game over).
 var pause_enabled: bool = true
 
+## Al cerrar el último menú durante la partida, el juego NO arranca de golpe: empieza casi congelado
+## y se va acelerando poco a poco hasta la velocidad normal, mientras el HUD pasa de semioscuro a normal.
+const RESUME_SECONDS: float = 1.6
+const RESUME_START_SCALE: float = 0.03   # casi congelado (0 = parado del todo)
+const HUD_DARK: Color = Color(0.35, 0.35, 0.35, 1.0)
+
 var _stack: Stack = Stack.new()
 var _layer: CanvasLayer
+var _resume_tween: Tween
 
 
 func _ready() -> void:
@@ -21,6 +28,9 @@ func _ready() -> void:
 	_layer = CanvasLayer.new()
 	_layer.layer = 100  # siempre por encima del HUD
 	add_child(_layer)
+	# La intro retro se lanza desde aquí (este Autoload siempre existe al abrir el juego), así sale
+	# sea cual sea la escena inicial. Solo se muestra una vez por ejecución.
+	preload("res://scripts/ui/Intro.gd").play_once.call_deferred(self)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -36,6 +46,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## Apila una pantalla encima de la actual y pausa el juego.
 func push_screen(screen: Control) -> void:
+	_cancel_resume()
 	var current: Control = _stack.peek()
 	if current != null:
 		current.hide()  # la pantalla de abajo se oculta, no se destruye
@@ -45,8 +56,10 @@ func push_screen(screen: Control) -> void:
 	print("Pantallas en la pila: ", _stack.size())
 
 
-## Quita la pantalla de arriba. Si no queda ninguna, reanuda el juego.
-func pop_screen() -> void:
+## Quita la pantalla de arriba. Si no queda ninguna, reanuda el juego con una aceleración suave
+## (de casi congelado a velocidad normal). Con instant = true se reanuda de golpe (se usa al
+## abandonar la partida: Reintentar, Menú principal...). En los menús sin partida tampoco hay rampa.
+func pop_screen(instant: bool = false) -> void:
 	if _stack.is_empty():
 		return
 	var top: Control = _stack.pop()
@@ -54,9 +67,45 @@ func pop_screen() -> void:
 	var below: Control = _stack.peek()
 	if below != null:
 		below.show()
-	else:
+	elif instant or not (top is PauseMenu or top is UpgradeScreen) or get_tree().get_first_node_in_group("player") == null:
+		# la rampa lenta SOLO se usa al salir del menú de pausa o del de mejoras
 		get_tree().paused = false
+	else:
+		_start_resume_ramp()
 	print("Pantallas en la pila: ", _stack.size())
+
+
+func _start_resume_ramp() -> void:
+	_cancel_resume()
+	get_tree().paused = false
+	Engine.time_scale = RESUME_START_SCALE
+	var hud := get_tree().get_first_node_in_group("hud") as CanvasItem
+	if hud != null:
+		hud.modulate = HUD_DARK
+	_resume_tween = create_tween()
+	_resume_tween.set_ignore_time_scale(true)   # la rampa dura lo mismo aunque el juego vaya lento
+	_resume_tween.set_parallel(true)
+	_resume_tween.tween_method(_set_time_scale, RESUME_START_SCALE, 1.0, RESUME_SECONDS) \
+		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+	if hud != null:
+		_resume_tween.tween_property(hud, "modulate", Color.WHITE, RESUME_SECONDS) \
+			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_resume_tween.chain().tween_callback(_cancel_resume)
+
+
+func _set_time_scale(value: float) -> void:
+	Engine.time_scale = value
+
+
+## Termina o cancela la rampa: velocidad normal y HUD con su color normal.
+func _cancel_resume() -> void:
+	if _resume_tween != null and _resume_tween.is_valid():
+		_resume_tween.kill()
+	_resume_tween = null
+	Engine.time_scale = 1.0
+	var hud := get_tree().get_first_node_in_group("hud") as CanvasItem
+	if hud != null:
+		hud.modulate = Color.WHITE
 
 
 ## true si no hay ningún menú abierto.

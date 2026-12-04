@@ -78,6 +78,30 @@ func _exit_tree() -> void:
 	_on_floor.erase(self)
 
 
+## Sprite del ítem y estado "detrás del gas" (se tiñe y se dibuja sobre la nube para no perderse de vista).
+var _sprite: Sprite2D
+var _in_gas := false
+var _gas_check := 0.0
+const GAS_TINT := Color(0.55, 1.0, 0.45, 0.85)
+
+
+func _process(delta: float) -> void:
+	_gas_check -= delta
+	if _gas_check > 0.0 or _sprite == null:
+		return
+	_gas_check = 0.15
+	var inside := false
+	for cloud in get_tree().get_nodes_in_group("gas_cloud"):
+		if cloud.has_method("contains_point") and cloud.contains_point(global_position):
+			inside = true
+			break
+	if inside == _in_gas:
+		return
+	_in_gas = inside
+	_sprite.modulate = GAS_TINT if inside else Color.WHITE
+	z_index = 4 if inside else 0   # por encima del humo (z 3) pero con otro color: "está tras la nube"
+
+
 func _ready() -> void:
 	var shape := CollisionShape2D.new()
 	var circle := CircleShape2D.new()
@@ -107,6 +131,7 @@ func _ready() -> void:
 			factor *= _get_weapon_multiplier(weapon)
 		sprite.scale = Vector2(factor, factor)
 	add_child(sprite)
+	_sprite = sprite
 
 	body_entered.connect(_on_body_entered)
 

@@ -41,6 +41,14 @@ const NOZZLE_DISTANCE: float = 100.0
 const HATCH_EXIT := Vector2(262.0, 96.0)
 const DRIVE_SPEED: float = 175.0
 const CHARGE_SPEED: float = 640.0
+## Velocidad lenta con la que la tanqueta recorre el mapa mientras ataca con los chorros.
+const ROAM_SPEED: float = 70.0
+## Mitad del tamaño del sprite completo (128x80 px a escala 4): toda esta área daña al embestir.
+const SPRITE_HALF := Vector2(256.0, 160.0)
+## Probabilidad de encadenar ataques: chorros -> embestida y embestida -> chorros.
+const COMBO_JETS_TO_CHARGE: float = 0.45
+const COMBO_JETS_TO_CHARGE_ENRAGED: float = 0.7
+const COMBO_CHARGE_TO_JETS: float = 0.6
 const BODY_HALF := Vector2(235.0, 107.0)   # mitad del tamaño del cuerpo (para ariete y chispas)
 
 enum State { IDLE, DRIVE, TELEGRAPH, FIRE, RECOVER, CHARGE_TELE, CHARGE, STUN, DEAD }
@@ -67,6 +75,9 @@ var _aim_to: Array[float] = [0.0, 0.0]
 var _drive_target: Vector2 = Vector2.ZERO
 var _charge_dir: Vector2 = Vector2.RIGHT
 var _charge_hit: bool = false
+var _charge_hit_time: float = 0.0
+var _roam_target: Vector2 = Vector2.ZERO
+var _quick_charge: bool = false   # embestida encadenada: aviso más corto
 var _contact_cooldown: float = 0.0
 var _last_ping_msec: int = 0
 var _time: float = 0.0
@@ -259,7 +270,7 @@ func _set_state(s: State) -> void:
 func _go_drive() -> void:
 	var margin: float = 430.0
 	var x: float = randf_range(_arena.position.x + margin, _arena.end.x - margin)
-	var y: float = randf_range(_arena.position.y + 230.0, _arena.position.y + _arena.size.y * 0.42)
+	var y: float = randf_range(_arena.position.y + 230.0, _arena.end.y - 230.0)   # todo el mapa
 	_drive_target = Vector2(x, y)
 	_set_state(State.DRIVE)
 	body.play(&"drive")
@@ -371,6 +382,7 @@ func _telegraph_time() -> float:
 
 
 func _tick_telegraph(delta: float) -> void:
+	_roam()
 	for i in _used_cannons():
 		if _pattern == Pattern.TRACK:
 			# durante el aviso el cañón se coloca sobre el jugador, pero se BLOQUEA los últimos
@@ -394,6 +406,7 @@ func _fire_duration() -> float:
 
 
 func _tick_fire(delta: float) -> void:
+	_roam()
 	var dur: float = _fire_duration()
 	for i in _used_cannons():
 		if _pattern == Pattern.TRACK:
@@ -404,14 +417,32 @@ func _tick_fire(delta: float) -> void:
 			_point_cannon(i, lerp_angle(_aim_from[i], _aim_to[i], k))
 	if _state_time >= dur:
 		_set_jets_off()
-		_set_state(State.RECOVER)
+		# COMBO: tras los chorros, a veces embiste de inmediato (aviso corto)
+		var chance: float = COMBO_JETS_TO_CHARGE_ENRAGED if enraged_mode else COMBO_JETS_TO_CHARGE
+		if randf() < chance:
+			_pattern = Pattern.CHARGE
+			_quick_charge = true
+			AudioManager.play("wave_start", -6.0, 0.0, 0.5)
+			_set_state(State.CHARGE_TELE)
+		else:
+			_set_state(State.RECOVER)
 
 
 func _tick_recover() -> void:
-	velocity = Vector2.ZERO
+	_roam()
 	var wait: float = 0.9 if enraged_mode else 1.5
 	if _state_time >= wait:
 		_go_drive()
+
+
+## Recorrido lento por todo el mapa mientras ataca: elige un punto al azar y avanza hacia él.
+func _roam() -> void:
+	if _roam_target == Vector2.ZERO or global_position.distance_to(_roam_target) < 40.0:
+		_roam_target = Vector2(
+			randf_range(_arena.position.x + 430.0, _arena.end.x - 430.0),
+			randf_range(_arena.position.y + 230.0, _arena.end.y - 230.0))
+	velocity = (_roam_target - global_position).normalized() * ROAM_SPEED
+	move_and_slide()
 
 
 func _set_jets_off() -> void:
@@ -429,9 +460,11 @@ func _tick_charge_tele(delta: float) -> void:
 	body.position.x = sin(_time * 70.0) * 3.0
 	_charge_dir = (_player.global_position - global_position).normalized()
 	queue_redraw()
-	if _state_time >= 0.95:
+	if _state_time >= (0.6 if _quick_charge else 0.95):
+		_quick_charge = false
 		body.position.x = 0.0
 		_charge_hit = false
+		_charge_hit_time = 0.0
 		body.play(&"drive")
 		AudioManager.play("swing", 0.0, 0.0, 0.4)
 		_set_state(State.CHARGE)
@@ -441,8 +474,10 @@ func _tick_charge(_delta: float) -> void:
 	velocity = _charge_dir * CHARGE_SPEED
 	move_and_slide()
 	GameFeel.shake(3.0, 0.1)
-	if not _charge_hit and _player_in_body_rect(16.0):
-		_charge_hit = true
+	_charge_hit_time -= _delta
+	# daña con TODA el área del sprite; si sigue encima, vuelve a pegar cada 0.7 s
+	if _charge_hit_time <= 0.0 and _player_in_sprite_rect(0.0):
+		_charge_hit_time = 0.7
 		_player.take_damage(2)
 		_push_player(_charge_dir * 420.0)
 	if _state_time >= 0.9 or get_slide_collision_count() > 0 and _state_time > 0.15:
@@ -458,7 +493,13 @@ func _tick_stun() -> void:
 	velocity = Vector2.ZERO
 	if _state_time >= 1.7:
 		_steam.emitting = false
-		_go_drive()
+		# COMBO: tras embestir, a veces dispara chorros de inmediato
+		if randf() < COMBO_CHARGE_TO_JETS:
+			_pattern = [Pattern.SWEEP, Pattern.TRACK, Pattern.CROSS][randi() % 3] as Pattern
+			_aim_setup()
+			_set_state(State.TELEGRAPH)
+		else:
+			_go_drive()
 
 
 func _draw() -> void:
@@ -481,6 +522,11 @@ func _process(_delta: float) -> void:
 
 func _player_in_body_rect(grow: float) -> bool:
 	var rect := Rect2(global_position - BODY_HALF + Vector2(0, 8), BODY_HALF * 2.0).grow(grow)
+	return rect.has_point(_player.global_position)
+
+
+func _player_in_sprite_rect(grow: float) -> bool:
+	var rect := Rect2(global_position - SPRITE_HALF, SPRITE_HALF * 2.0).grow(grow)
 	return rect.has_point(_player.global_position)
 
 

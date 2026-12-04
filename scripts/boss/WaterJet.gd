@@ -65,6 +65,7 @@ func _hit_player(delta: float) -> void:
 	var closest: Vector2 = Geometry2D.get_closest_point_to_segment(player.global_position, a, b)
 	var dist_along: float = a.distance_to(closest)
 	if player.global_position.distance_to(closest) > _half_width(dist_along) * 0.85 + 22.0:
+		_next_hit = 0.0   # fuera del chorro: el próximo contacto daña de inmediato
 		return
 	# empuje continuo en la dirección del chorro (por eso conviene esquivar de lado)
 	player.move_and_collide(dir * push_speed * delta)

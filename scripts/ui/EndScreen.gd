@@ -91,4 +91,4 @@ func _on_main_menu_pressed() -> void:
 ## Es necesario porque ScreenManager es un Autoload: la pila sobrevive al cambio de escena.
 func _close_all_screens() -> void:
 	while not ScreenManager.is_empty():
-		ScreenManager.pop_screen()
+		ScreenManager.pop_screen(true)   # sin cuenta atrás: se va a cambiar de escena
