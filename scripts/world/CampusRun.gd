@@ -333,30 +333,52 @@ func _free_spot_near(wanted: Vector2) -> Vector2:
 
 # ------------------------------------------------------------------ recompensas y llaves
 
-## Pone en el suelo lo que falte por recoger en la sala (arma de recompensa y pedazo de llave).
+## Pone en el suelo lo que falte por recoger en la sala.
+## Cada sala da UNA sola recompensa: dash O arma (nunca las dos a la vez). El pedazo de llave es
+## independiente (es un objetivo, no botín) y puede aparecer junto a la recompensa.
 func _spawn_pending_items(room: RoomData) -> void:
 	var center: Vector2 = _wave_manager.arena_rect.get_center()
 	var has_key: bool = room.tiene_pedazo_llave and not room.pedazo_recogido
+	# ¿Esta llamada va a dejar una recompensa (dash o arma) en el suelo? Sirve para separar la
+	# recompensa del pedazo de llave y que no se solapen; al re-entrar a una sala ya cobrada
+	# (recompensa_pendiente=false) solo puede quedar la llave, que entonces se centra.
+	var reward_spawned: bool = room.recompensa_pendiente
 	if room.recompensa_pendiente:
-		_spawn_dash_if_needed(center)
-		var offset := Vector2(-120.0, 0.0) if has_key else Vector2.ZERO
-		_spawn_weapon_reward(room, _free_spot_near(center + offset))
+		# El contador de salas limpiadas se incrementa aquí, exactamente una vez por sala cuya
+		# recompensa se resuelve (está guardado por recompensa_pendiente), sin importar si la
+		# recompensa fue el dash o el arma: así nunca se cuenta de más ni se salta una sala.
+		_rooms_cleared += 1
+		# La recompensa de la sala y, si la hay, el pedazo de llave se separan para que no se solapen.
+		var reward_offset := Vector2(-120.0, 0.0) if has_key else Vector2.ZERO
+		if _should_offer_dash():
+			# Regla: cuando el dash es la recompensa de la sala, es lo ÚNICO que da esa sala y se
+			# marca recompensa_pendiente=false al aparecer (se considera entregada), de modo que la
+			# sala no queda pendiente ni suelta un arma después.
+			room.recompensa_pendiente = false
+			_spawn_dash_reward(_free_spot_near(center + reward_offset))
+		else:
+			_spawn_weapon_reward(room, _free_spot_near(center + reward_offset))
 	if has_key:
-		var offset := Vector2(120.0, 0.0) if room.recompensa_pendiente else Vector2.ZERO
-		_spawn_key_piece(room, _free_spot_near(center + offset))
+		var key_offset := Vector2(120.0, 0.0) if reward_spawned else Vector2.ZERO
+		_spawn_key_piece(room, _free_spot_near(center + key_offset))
 
 
-## El dash ya no cae de los enemigos: se ofrece en las primeras salas limpiadas hasta que se recoja.
-func _spawn_dash_if_needed(center: Vector2) -> void:
-	_rooms_cleared += 1
-	if _rooms_cleared > DASH_ROOMS or _player.ability == ItemDrop.DROP_DASH:
-		return
+## El dash es la recompensa de la sala cuando estamos dentro de las primeras DASH_ROOMS salas
+## limpiadas y el jugador todavía no lo tiene. Si no, la recompensa es el arma.
+## Se llama tras incrementar _rooms_cleared, así que la primera sala limpiada cuenta como 1.
+func _should_offer_dash() -> bool:
+	return _rooms_cleared <= DASH_ROOMS and _player.ability != ItemDrop.DROP_DASH
+
+
+## El dash ya no cae de los enemigos: solo aparece como recompensa única de la sala (ver
+## _should_offer_dash). Solo construye y coloca el ItemPickup del dash.
+func _spawn_dash_reward(pos: Vector2) -> void:
 	var item := ItemPickup.new()
 	item.kind = ItemPickup.Kind.ABILITY
 	item.ability = ItemDrop.DROP_DASH
 	item.add_child(RewardGlow.new())
 	ItemPickup.register(item)
-	item.position = (_main as Node2D).to_local(_free_spot_near(center + Vector2(0.0, 150.0)))
+	item.position = (_main as Node2D).to_local(pos)
 	_main.add_child.call_deferred(item)
 
 
