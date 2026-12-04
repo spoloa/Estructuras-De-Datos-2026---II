@@ -157,6 +157,13 @@ func _on_room_wave_completed(_number: int) -> void:
 	_encounter_active = false
 	current.limpiada = true
 	current.recompensa_pendiente = true
+	# El contador de salas limpiadas se incrementa aquí, en el instante en que la sala se limpia
+	# por primera vez. Esta señal llega una sola vez por sala (al morir el último enemigo, con
+	# _encounter_active aún en true), así que cada sala cuenta exactamente una vez en toda la
+	# partida: re-entrar a una sala ya limpiada no vuelve a lanzar esta función (no hay combate),
+	# de modo que _rooms_cleared no se infla ni se salta ninguna sala. _should_offer_dash() usa
+	# este contador, por eso debe contarse una sola vez por sala.
+	_rooms_cleared += 1
 	room_cleared.emit(current)
 	_refresh_door_states()
 	# diferido: esta señal llega desde un callback de física (muere el último enemigo) y
@@ -342,20 +349,20 @@ func _spawn_pending_items(room: RoomData) -> void:
 	# ¿Esta llamada va a dejar una recompensa (dash o arma) en el suelo? Sirve para separar la
 	# recompensa del pedazo de llave y que no se solapen; al re-entrar a una sala ya cobrada
 	# (recompensa_pendiente=false) solo puede quedar la llave, que entonces se centra.
+	# _clear_transient() ya borró en la entrada cualquier ItemPickup que hubiera quedado tirado,
+	# así que re-entrar a una sala con recompensa pendiente vuelve a poner UNA sola recompensa
+	# (nunca se acumulan dos); si ya se recogió, recompensa_pendiente es false y no se repone.
 	var reward_spawned: bool = room.recompensa_pendiente
 	if room.recompensa_pendiente:
-		# El contador de salas limpiadas se incrementa aquí, exactamente una vez por sala cuya
-		# recompensa se resuelve (está guardado por recompensa_pendiente), sin importar si la
-		# recompensa fue el dash o el arma: así nunca se cuenta de más ni se salta una sala.
-		_rooms_cleared += 1
 		# La recompensa de la sala y, si la hay, el pedazo de llave se separan para que no se solapen.
 		var reward_offset := Vector2(-120.0, 0.0) if has_key else Vector2.ZERO
 		if _should_offer_dash():
-			# Regla: cuando el dash es la recompensa de la sala, es lo ÚNICO que da esa sala y se
-			# marca recompensa_pendiente=false al aparecer (se considera entregada), de modo que la
-			# sala no queda pendiente ni suelta un arma después.
-			room.recompensa_pendiente = false
-			_spawn_dash_reward(_free_spot_near(center + reward_offset))
+			# Cuando el dash es la recompensa, es lo ÚNICO que da la sala. recompensa_pendiente NO
+			# se marca false al aparecer: queda pendiente hasta que el jugador lo recoja (igual que
+			# el arma, vía _on_reward_picked). Así, si sale de la sala sin recogerlo, al volver se
+			# vuelve a ofrecer la recompensa que corresponda (el dash si sigue valiendo
+			# _should_offer_dash, o el arma si para entonces ya tiene el dash) y nunca se pierde.
+			_spawn_dash_reward(room, _free_spot_near(center + reward_offset))
 		else:
 			_spawn_weapon_reward(room, _free_spot_near(center + reward_offset))
 	if has_key:
@@ -371,11 +378,14 @@ func _should_offer_dash() -> bool:
 
 
 ## El dash ya no cae de los enemigos: solo aparece como recompensa única de la sala (ver
-## _should_offer_dash). Solo construye y coloca el ItemPickup del dash.
-func _spawn_dash_reward(pos: Vector2) -> void:
+## _should_offer_dash). Construye y coloca el ItemPickup del dash y conecta picked_up a
+## _on_reward_picked para marcar la recompensa de la sala como entregada SOLO al recogerlo
+## (igual que el arma): así el dash nunca se pierde si el jugador sale sin recogerlo.
+func _spawn_dash_reward(room: RoomData, pos: Vector2) -> void:
 	var item := ItemPickup.new()
 	item.kind = ItemPickup.Kind.ABILITY
 	item.ability = ItemDrop.DROP_DASH
+	item.picked_up.connect(_on_reward_picked.bind(room))
 	item.add_child(RewardGlow.new())
 	ItemPickup.register(item)
 	item.position = (_main as Node2D).to_local(pos)
@@ -399,10 +409,15 @@ func _spawn_weapon_reward(room: RoomData, pos: Vector2) -> void:
 	_main.add_child.call_deferred(item)
 
 
+## Marca la recompensa de la sala como entregada al recogerla. Sirve tanto para el arma como para
+## el dash (ambos conectan picked_up aquí): hasta que el jugador no recoja la recompensa, la sala
+## queda pendiente y la vuelve a ofrecer al re-entrar, así que nunca se pierde.
 func _on_reward_picked(item: ItemPickup, room: RoomData) -> void:
 	room.recompensa_pendiente = false
 	if item.weapon != null:
 		_hud.show_message("¡ARMA: %s!" % item.weapon.weapon_name.to_upper(), Color(0.9, 0.9, 0.5))
+	elif item.ability == ItemDrop.DROP_DASH:
+		_hud.show_message("¡DASH! (Shift para esquivar)", Color(0.6, 0.85, 1.0))
 
 
 func _spawn_key_piece(room: RoomData, pos: Vector2) -> void:

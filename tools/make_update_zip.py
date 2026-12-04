@@ -17,13 +17,14 @@ import zipfile
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ZIP_NAME = "mapas_unal_update.zip"
 
-# Solo los archivos que esta iteracion realmente cambio: 3 scripts + 3 docs de spec.
+# Solo los archivos que esta iteracion realmente cambio: 3 scripts + 2 docs de spec.
+# campus-nodos.md NO se incluye: no cambio en esta iteracion (su ultima modificacion fue en
+# una entrega anterior), asi que el zip solo lleva lo que esta iteracion de verdad toco.
 FILES = [
     "scripts/world/RoomMap.gd",
     "scripts/world/CampusLayouts.gd",
     "scripts/world/CampusRun.gd",
     ".kiro/steering/campus-spec.md",
-    ".kiro/steering/campus-nodos.md",
     ".kiro/steering/campus-referencias.md",
 ]
 
@@ -49,12 +50,13 @@ Que trae este zip
     reconocible y fiel al campus real de la UNAL.
 - scripts/world/CampusRun.gd
     Recompensa corregida: una sola cosa por drop. El primer drop (tras ganar la
-    primera sala) ahora da el dash O un arma, nunca las dos a la vez.
+    primera sala) ahora da el dash O un arma, nunca las dos a la vez. Ademas el
+    dash ya no se pierde: si sales de la sala sin recogerlo, al volver se vuelve
+    a ofrecer la recompensa hasta que la recojas.
 - .kiro/steering/campus-spec.md
-- .kiro/steering/campus-nodos.md
 - .kiro/steering/campus-referencias.md
-    Especificacion del campus (gramatica del DSL con los elementos nuevos, nodos
-    y referencias por nodo) en .kiro/steering/.
+    Especificacion del campus (gramatica del DSL con los elementos nuevos y
+    referencias por nodo) en .kiro/steering/.
 
 Nota: cada archivo se guarda con su ruta relativa al proyecto, asi que al
 descomprimir sobre la carpeta del proyecto cada archivo cae en su lugar.
