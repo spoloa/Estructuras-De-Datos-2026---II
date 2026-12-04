@@ -9,7 +9,15 @@ extends Node2D
 ## Zona caminable = el dibujo completo menos un borde (border) en cada lado. El borde se ve oscurecido
 ## (es lo que queda "fuera" de la sala) y sirve para dibujar las fachadas de los edificios vecinos.
 ##
-## Elementos (cada uno es un Array; x, y, w, h normalizados al tamaño del dibujo):
+## ---------------------------------------------------------------------------------------------
+## SISTEMAS DE COORDENADAS (dos convenciones, no se mezclan):
+##   NORMALIZADAS 0..1 (se multiplican por map_size):  ground fill street path bldg mural stairs
+##       trees tree pond fountain statue diamond props fence label arcade building2 greenroof
+##       sawtooth metalroof planter bleachers
+##   PÍXELES ABSOLUTOS (en el lienzo 5600x3200):        poly ell roof
+## ---------------------------------------------------------------------------------------------
+##
+## ELEMENTOS ORIGINALES (nombre y aridad NO cambian; sólo se enriqueció su dibujo):
 ##   ["ground", kind]                          fondo de todo el mapa
 ##   ["fill", kind, x, y, w, h]                lawn stone brick asphalt concrete gravel dirt sand garden water track pitch court
 ##   ["street", x, y, w, h, "h"|"v", nombre]   calle con andenes y línea central
@@ -20,6 +28,25 @@ extends Node2D
 ##   ["pond", x, y, w, h]  ["fountain", x, y, radio_px]  ["statue", x, y]  ["diamond", x, y, radio_px]
 ##   ["props", kind, x, y, w, h, cantidad, semilla]  bench lamp stall bush flowers bike car
 ##   ["fence", x0, y0, x1, y1]  ["label", x, y, "texto", tamaño, alpha]
+##   ["poly", relleno#hex, borde#hex, [x0,y0,...] px, sólido, sombra]   (PÍXELES)
+##   ["ell", relleno#hex, borde#hex, cx, cy, rx, ry, sólido, sombra]    (PÍXELES)
+##   ["roof", x, y, w, h, base#hex, franja#hex, "h"|"v", sólido, "rótulo"]  (PÍXELES) teja/lámina con franjas + costillas + cumbrera
+##
+## ELEMENTOS NUEVOS (añadidos en esta iteración; aridad fija, documentada abajo):
+##   ["building2", x, y, w, h, cuerpo#hex, pisos, ventanas_por_fila, techo, "rótulo", solid]
+##        (NORM) edificio paramétrico con volumen cenital: sombra proyectada, cornisa/parapeto,
+##        filas regulares de ventanas iluminadas, juntas. techo = "flat"|"gable"|"clay"|"green".
+##        pisos = nº de filas de ventanas; ventanas_por_fila = nº por fila. solid → colisión.
+##   ["arcade", x, y, w, h, n_arcos]   (NORM) columnata de arcos blancos de medio punto sobre
+##        fachada de ladrillo (Económicas). DECORATIVO (no sólido).
+##   ["greenroof", x, y, w, h, "flat"|"gable"|"dome", solid]  (NORM) cubierta verde plantada
+##        (CyT / Comedor). solid → colisión rectangular.
+##   ["sawtooth", x, y, w, h, n_dientes, solid]  (NORM) cubierta en serrucho con lucernarios
+##        acristalados inclinados (Ingeniería 401). solid → colisión rectangular.
+##   ["metalroof", x, y, w, h, cols, rows, solid]  (NORM) cubierta metálica con rejilla de
+##        tragaluces (coliseo). solid → colisión rectangular.
+##   ["planter", x, y, w, h]   (NORM) jardinera con borde de ladrillo, tierra y arbustos. DECORATIVO.
+##   ["bleachers", x, y, w, h, "h"|"v"]  (NORM) gradería escalonada. DECORATIVO.
 
 ## Tamaño y posición del dibujo de las salas del campus (cabe dentro de los muros de la escena Main).
 const FULL_SIZE := Vector2(5600.0, 3200.0)
@@ -28,7 +55,8 @@ const CENTER := Vector2(142.0, 308.0)
 
 const LAYERS := {
 	"ground": 0, "fill": 1, "street": 2, "path": 3, "pond": 3, "diamond": 3, "label": 3, "fence": 4,
-	"bldg": 6, "poly": 6, "ell": 5, "roof": 6, "stairs": 7, "mural": 7, "props": 8, "statue": 8, "fountain": 8, "tree": 9, "trees": 9,
+	"bldg": 6, "building2": 6, "poly": 6, "ell": 5, "roof": 6, "greenroof": 6, "sawtooth": 6, "metalroof": 6, "arcade": 6,
+	"stairs": 7, "mural": 7, "bleachers": 7, "planter": 8, "props": 8, "statue": 8, "fountain": 8, "tree": 9, "trees": 9,
 }
 
 var layout_key: String = ""
@@ -91,6 +119,14 @@ func _build_collisions(elements: Array) -> void:
 		var kind: String = String(e[0])
 		if kind == "bldg" and bool(e[7]):
 			specs.append(_rect(e, 1))
+		elif kind == "building2" and bool(e[10]):
+			specs.append(_rect(e, 1))
+		elif kind == "greenroof" and bool(e[6]):
+			specs.append(_rect(e, 1))
+		elif kind == "sawtooth" and bool(e[6]):
+			specs.append(_rect(e, 1))
+		elif kind == "metalroof" and bool(e[7]):
+			specs.append(_rect(e, 1))
 		elif kind == "roof" and bool(e[8]):
 			specs.append(Rect2(float(e[1]), float(e[2]), float(e[3]), float(e[4])))
 		elif kind == "poly" and bool(e[4]):
@@ -127,11 +163,18 @@ func _draw() -> void:
 			"label": _draw_ground_label(e, font)
 			"fence": _draw_fence(_pt(e, 1), _pt(e, 3))
 			"bldg": _draw_building(e, font, salt)
+			"building2": _draw_building2(e, font, salt)
+			"arcade": _draw_arcade(_rect(e, 1), int(e[5]))
 			"poly": _draw_poly(e)
 			"ell": _draw_ell(e)
 			"roof": _draw_roof(e)
+			"greenroof": _draw_greenroof(_rect(e, 1), String(e[5]))
+			"sawtooth": _draw_sawtooth(_rect(e, 1), int(e[5]))
+			"metalroof": _draw_metalroof(_rect(e, 1), int(e[5]), int(e[6]))
 			"stairs": _draw_stairs(_rect(e, 1))
 			"mural": _draw_mural(_rect(e, 1), salt)
+			"bleachers": _draw_bleachers(_rect(e, 1), String(e[5]))
+			"planter": _draw_planter(_rect(e, 1), salt)
 			"props": _draw_props(e, salt)
 			"statue": _draw_statue(_pt(e, 1))
 			"fountain": _draw_fountain(_pt(e, 1), float(e[3]))
@@ -181,17 +224,80 @@ func _joints(r: Rect2, step: float, color: Color) -> void:
 		y += step
 
 
+## Compat: traza las juntas de un muro de ladrillo. Delega en el aparejo rico cuando el
+## rectángulo es grande (fachadas) para dar variación tonal por ladrillo.
 func _brick_joints(r: Rect2, step: float, color: Color) -> void:
+	_brick_bond(r, step, color, color.lightened(0.18), 0)
+
+
+## Aparejo a soga (running/stretcher bond): hiladas alternas, ladrillos con leve variación
+## tonal y juntas de mortero. base_mortar = color de la junta; tint_base = tono medio del ladrillo.
+func _brick_bond(r: Rect2, step: float, mortar: Color, tint_base: Color, salt: int) -> void:
+	var rng := _seeded(salt + 131)
+	var course: float = step * 0.5
 	var y: float = r.position.y
 	var row: int = 0
+	# Sombreado tonal por ladrillo (sólo si el área lo justifica, para no cargar el _draw).
+	if r.get_area() < 2_400_000.0:
+		while y < r.end.y:
+			var off: float = 0.0 if row % 2 == 0 else step * 0.5
+			var bx: float = r.position.x - off
+			while bx < r.end.x:
+				var x0: float = maxf(bx + 3.0, r.position.x)
+				var x1: float = minf(bx + step - 3.0, r.end.x)
+				var y1: float = minf(y + course - 3.0, r.end.y)
+				if x1 > x0 and y1 > y + 2.0:
+					var shade: float = rng.randf_range(-0.10, 0.10)
+					var c: Color = tint_base.lightened(shade) if shade >= 0.0 else tint_base.darkened(-shade)
+					draw_rect(Rect2(x0, y + 2.0, x1 - x0, y1 - (y + 2.0)), Color(c.r, c.g, c.b, 0.55))
+				bx += step
+			y += course
+			row += 1
+	# Líneas de mortero encima.
+	y = r.position.y
+	row = 0
 	while y < r.end.y:
-		draw_line(Vector2(r.position.x, y), Vector2(r.end.x, y), color, 2.0)
+		draw_line(Vector2(r.position.x, y), Vector2(r.end.x, y), mortar, 2.0)
 		var x: float = r.position.x + (step if row % 2 == 0 else step * 0.5)
 		while x < r.end.x:
-			draw_line(Vector2(x, y), Vector2(x, minf(y + step * 0.5, r.end.y)), color, 2.0)
+			draw_line(Vector2(x, y), Vector2(x, minf(y + course, r.end.y)), mortar, 2.0)
 			x += step
-		y += step * 0.5
+		y += course
 		row += 1
+
+
+## Manchas tonales orgánicas (parches de pasto/jardín). Da variación de color a gran escala,
+## a diferencia de _speckle que sólo salpica puntos pequeños.
+func _patches(r: Rect2, base: Color, alt: Color, area_per: float, salt: int) -> void:
+	var rng := _seeded(salt + 57)
+	var n: int = mini(int(r.get_area() / area_per), 90)
+	for i in n:
+		var c: Vector2 = Vector2(rng.randf_range(r.position.x, r.end.x), rng.randf_range(r.position.y, r.end.y))
+		var rad: float = rng.randf_range(60.0, 180.0)
+		var c2: Color = base if rng.randf() < 0.5 else alt
+		draw_circle(c, rad, Color(c2.r, c2.g, c2.b, 0.35))
+
+
+## Pavimento con despiece (adoquín/piedra) y bisel claro/oscuro para dar relieve.
+func _paved(r: Rect2, base: Color, step: float, salt: int) -> void:
+	draw_rect(r, base)
+	var rng := _seeded(salt + 211)
+	var y: float = r.position.y
+	while y < r.end.y:
+		var x: float = r.position.x
+		while x < r.end.x:
+			var w: float = minf(step, r.end.x - x)
+			var h: float = minf(step, r.end.y - y)
+			var shade: float = rng.randf_range(-0.06, 0.06)
+			var c: Color = base.lightened(shade) if shade >= 0.0 else base.darkened(-shade)
+			draw_rect(Rect2(x + 1.0, y + 1.0, w - 2.0, h - 2.0), c)
+			# bisel: borde claro arriba/izq, oscuro abajo/der
+			draw_line(Vector2(x + 1.0, y + 1.0), Vector2(x + w - 1.0, y + 1.0), base.lightened(0.22), 1.5)
+			draw_line(Vector2(x + 1.0, y + 1.0), Vector2(x + 1.0, y + h - 1.0), base.lightened(0.22), 1.5)
+			draw_line(Vector2(x + 1.0, y + h - 1.0), Vector2(x + w - 1.0, y + h - 1.0), base.darkened(0.22), 1.5)
+			draw_line(Vector2(x + w - 1.0, y + 1.0), Vector2(x + w - 1.0, y + h - 1.0), base.darkened(0.22), 1.5)
+			x += step
+		y += step
 
 
 func _draw_ground(kind: String) -> void:
@@ -202,19 +308,21 @@ func _draw_fill(kind: String, r: Rect2, salt: int) -> void:
 	match kind:
 		"lawn":
 			draw_rect(r, Color(0.37, 0.60, 0.31))
+			_patches(r, Color(0.31, 0.53, 0.26), Color(0.46, 0.68, 0.37), 90000.0, salt)
 			_speckle(r, Color(0.30, 0.52, 0.25, 0.8), Color(0.47, 0.70, 0.38, 0.7), 2200.0, salt)
 		"garden":
 			draw_rect(r, Color(0.32, 0.55, 0.28))
+			_patches(r, Color(0.28, 0.50, 0.24), Color(0.40, 0.62, 0.32), 80000.0, salt)
 			_speckle(r, Color(0.85, 0.35, 0.40, 0.9), Color(0.95, 0.80, 0.30, 0.9), 3000.0, salt)
 		"stone":
-			draw_rect(r, Color(0.80, 0.78, 0.72))
-			_joints(r, 110.0, Color(0.66, 0.64, 0.58, 0.8))
+			_paved(r, Color(0.80, 0.78, 0.72), 110.0, salt)
 		"concrete":
 			draw_rect(r, Color(0.70, 0.71, 0.72))
 			_joints(r, 170.0, Color(0.58, 0.59, 0.60, 0.8))
+			draw_rect(r, Color(0.80, 0.81, 0.82, 0.5), false, 3.0)
 		"brick":
 			draw_rect(r, Color(0.66, 0.40, 0.32))
-			_brick_joints(r, 56.0, Color(0.45, 0.25, 0.20, 0.7))
+			_brick_bond(r, 56.0, Color(0.45, 0.25, 0.20, 0.7), Color(0.66, 0.40, 0.32), salt)
 		"asphalt":
 			draw_rect(r, Color(0.24, 0.25, 0.28))
 			_speckle(r, Color(0.30, 0.31, 0.34, 0.8), Color(0.18, 0.19, 0.21, 0.8), 3000.0, salt)
@@ -330,8 +438,30 @@ func _draw_path(e: Array) -> void:
 	elif style == "dirt":
 		base = Color(0.64, 0.52, 0.36)
 		edge = Color(0.48, 0.38, 0.26)
+	# sombra proyectada leve para dar relieve al andén
+	var shadow := PackedVector2Array()
+	for p in pts:
+		shadow.append(p + Vector2(6.0, 8.0))
+	draw_polyline(shadow, Color(0, 0, 0, 0.16), width + 10.0, true)
 	draw_polyline(pts, edge, width + 8.0, true)
 	draw_polyline(pts, base, width, true)
+	# coursing: travesaños perpendiculares a lo largo del sendero (losas / ladrillo)
+	if style != "dirt":
+		var course: Color = edge if style == "brick" else Color(0.70, 0.68, 0.62, 0.7)
+		var cstep: float = 46.0 if style == "brick" else 70.0
+		for i in range(0, pts.size() - 1):
+			var a: Vector2 = pts[i]
+			var b: Vector2 = pts[i + 1]
+			var seg: float = a.distance_to(b)
+			if seg < 1.0:
+				continue
+			var dir: Vector2 = (b - a) / seg
+			var perp: Vector2 = Vector2(-dir.y, dir.x) * (width * 0.5)
+			var d: float = cstep
+			while d < seg:
+				var q: Vector2 = a + dir * d
+				draw_line(q - perp, q + perp, course, 2.0)
+				d += cstep
 
 
 func _ellipse(center: Vector2, rx: float, ry: float) -> PackedVector2Array:
@@ -344,6 +474,8 @@ func _ellipse(center: Vector2, rx: float, ry: float) -> PackedVector2Array:
 
 func _draw_pond(r: Rect2) -> void:
 	var c: Vector2 = r.get_center()
+	# anillo de ladrillo exterior + reborde claro
+	draw_colored_polygon(_ellipse(c, r.size.x * 0.5 + 26.0, r.size.y * 0.5 + 26.0), Color(0.56, 0.33, 0.26))
 	draw_colored_polygon(_ellipse(c, r.size.x * 0.5 + 14.0, r.size.y * 0.5 + 14.0), Color(0.80, 0.80, 0.74))
 	draw_colored_polygon(_ellipse(c, r.size.x * 0.5, r.size.y * 0.5), Color(0.27, 0.53, 0.72))
 	draw_colored_polygon(_ellipse(c + Vector2(-r.size.x * 0.08, -r.size.y * 0.1), r.size.x * 0.3, r.size.y * 0.25), Color(0.40, 0.66, 0.84, 0.6))
@@ -381,11 +513,19 @@ func _draw_fence(a: Vector2, b: Vector2) -> void:
 
 
 func _draw_stairs(r: Rect2) -> void:
-	draw_rect(r, Color(0.82, 0.82, 0.80))
+	draw_rect(Rect2(r.position + Vector2(6, 8), r.size), Color(0, 0, 0, 0.2))
 	var y: float = r.position.y
+	var i: int = 0
+	var step: float = 28.0
+	# huellas visibles: cada peldaño un poco más claro + sombra de contrahuella
 	while y < r.end.y:
-		draw_line(Vector2(r.position.x, y), Vector2(r.end.x, y), Color(0.55, 0.55, 0.53), 3.0)
-		y += 26.0
+		var g: float = 0.70 + 0.03 * (i % 4)
+		draw_rect(Rect2(r.position.x, y, r.size.x, step), Color(g, g, g - 0.02))
+		draw_line(Vector2(r.position.x, y + step), Vector2(r.end.x, y + step), Color(0.45, 0.45, 0.43), 2.5)
+		draw_line(Vector2(r.position.x, y + 2.0), Vector2(r.end.x, y + 2.0), Color(0.90, 0.90, 0.88, 0.7), 1.5)
+		y += step
+		i += 1
+	draw_rect(r, Color(0.50, 0.50, 0.48), false, 3.0)
 
 
 func _draw_mural(r: Rect2, salt: int) -> void:
@@ -490,7 +630,16 @@ func _draw_building(e: Array, font: Font, salt: int) -> void:
 			for i in 4:
 				var u := Vector2(rng.randf_range(r.position.x + inset * 2.0, r.end.x - inset * 3.0), rng.randf_range(r.position.y + inset * 2.0, r.end.y - inset * 3.0))
 				draw_rect(Rect2(u, Vector2(26, 20)), Color(0.72, 0.72, 0.74))
-	# franja de fachada (da relieve) con ventanas
+	# cornisa / parapeto claro en el borde superior (lectura de volumen cenital)
+	if r.size.y > 70.0 and not (style in ["dome", "glass", "greenhouse", "gym", "stand"]):
+		var corn_h: float = clampf(r.size.y * 0.06, 8.0, 22.0)
+		draw_rect(Rect2(r.position.x, r.position.y, r.size.x, corn_h), Color(1, 1, 1, 0.28))
+		draw_line(Vector2(r.position.x, r.position.y + corn_h), Vector2(r.end.x, r.position.y + corn_h), Color(0, 0, 0, 0.18), 2.0)
+	# filas regulares de ventanas iluminadas (relieve de fachada) para fachadas blancas/ladrillo
+	if style in ["white", "brick", "heritage", "hospital", "library", "pavilion", ""] and r.size.y > 150.0 and r.size.x > 150.0:
+		var win_col := Color(0.30, 0.42, 0.55) if style != "brick" else Color(0.26, 0.36, 0.48)
+		_window_grid(r.grow(-inset * 1.4), win_col)
+	# franja de fachada (da relieve) con ventanas en la base
 	if style in ["white", "brick", "heritage", "chapel", ""] or style == "white":
 		var strip := Rect2(r.position.x, r.end.y - 26.0, r.size.x, 26.0)
 		if r.size.y > 80.0:
@@ -506,11 +655,263 @@ func _draw_building(e: Array, font: Font, salt: int) -> void:
 		draw_string(font, pos, label, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, fs, Color(0.10, 0.12, 0.18))
 
 
+## Rejilla de ventanas distribuidas regularmente dentro de un rectángulo (relieve de fachada).
+func _window_grid(r: Rect2, glass: Color) -> void:
+	if r.size.x <= 20.0 or r.size.y <= 20.0:
+		return
+	var win := Vector2(clampf(r.size.x * 0.12, 16.0, 40.0), clampf(r.size.y * 0.12, 16.0, 44.0))
+	var gap := win * 0.8
+	var cols: int = maxi(1, int((r.size.x + gap.x) / (win.x + gap.x)))
+	var rows: int = maxi(1, int((r.size.y + gap.y) / (win.y + gap.y)))
+	var used := Vector2((win.x + gap.x) * cols - gap.x, (win.y + gap.y) * rows - gap.y)
+	var origin := r.position + (r.size - used) * 0.5
+	for ry in rows:
+		for cx in cols:
+			var p := origin + Vector2((win.x + gap.x) * cx, (win.y + gap.y) * ry)
+			draw_rect(Rect2(p + Vector2(2, 2), win), Color(0, 0, 0, 0.18))
+			draw_rect(Rect2(p, win), glass)
+			draw_rect(Rect2(p, Vector2(win.x, win.y * 0.4)), Color(1, 1, 1, 0.22))
+			draw_rect(Rect2(p, win), Color(0.90, 0.92, 0.95, 0.5), false, 1.5)
+
+
+## ["building2", x,y,w,h, cuerpo#hex, pisos, ventanas_por_fila, techo, rótulo, solid]
+## Edificio paramétrico cenital: sombra proyectada, cuerpo, cornisa/parapeto, filas de ventanas
+## y techo ("flat"|"gable"|"clay"|"green"). Coordenadas NORMALIZADAS.
+func _draw_building2(e: Array, font: Font, _salt: int) -> void:
+	var r: Rect2 = _rect(e, 1)
+	var body := Color.html(String(e[5]))
+	var floors: int = maxi(1, int(e[6]))
+	var per_row: int = maxi(1, int(e[7]))
+	var roof_kind: String = String(e[8])
+	var label: String = String(e[9])
+	# sombra proyectada (altura según nº de pisos)
+	var off: float = clampf(float(floors) * 12.0, 24.0, 90.0)
+	draw_rect(Rect2(r.position + Vector2(off, off), r.size), Color(0, 0, 0, 0.28))
+	# cuerpo
+	draw_rect(r, body)
+	draw_rect(r, body.darkened(0.4), false, 5.0)
+	# parapeto superior claro
+	var parH: float = clampf(r.size.y * 0.05, 8.0, 20.0)
+	draw_rect(Rect2(r.position.x, r.position.y, r.size.x, parH), body.lightened(0.25))
+	draw_line(Vector2(r.position.x, r.position.y + parH), Vector2(r.end.x, r.position.y + parH), Color(0, 0, 0, 0.2), 2.0)
+	# filas de ventanas
+	var area := Rect2(r.position + Vector2(r.size.x * 0.08, parH + r.size.y * 0.06), Vector2(r.size.x * 0.84, r.size.y * 0.84 - parH))
+	if area.size.x > 10.0 and area.size.y > 10.0:
+		var win := Vector2(area.size.x / (per_row * 1.8), area.size.y / (floors * 1.8))
+		win.x = clampf(win.x, 10.0, 60.0)
+		win.y = clampf(win.y, 10.0, 60.0)
+		var gx: float = (area.size.x - win.x * per_row) / maxf(1.0, float(per_row + 1))
+		var gy: float = (area.size.y - win.y * floors) / maxf(1.0, float(floors + 1))
+		for fr in floors:
+			for c in per_row:
+				var p := area.position + Vector2(gx + (win.x + gx) * c, gy + (win.y + gy) * fr)
+				draw_rect(Rect2(p, win), Color(0.28, 0.40, 0.53))
+				draw_rect(Rect2(p, Vector2(win.x, win.y * 0.42)), Color(0.72, 0.84, 0.95, 0.55))
+				# seam / junta de losa entre pisos
+			draw_line(area.position + Vector2(0, gy * 0.5 + (win.y + gy) * fr), area.position + Vector2(area.size.x, gy * 0.5 + (win.y + gy) * fr), Color(0, 0, 0, 0.1), 1.5)
+	# techo
+	match roof_kind:
+		"clay": _roof_clay(Rect2(r.position.x, r.position.y - r.size.y * 0.1, r.size.x, r.size.y * 0.16), Color.html("#b24a36"))
+		"gable": _roof_gable(Rect2(r.position.x, r.position.y - r.size.y * 0.16, r.size.x, r.size.y * 0.16), Color(0.55, 0.30, 0.25))
+		"green": _roof_green(Rect2(r.position.x, r.position.y, r.size.x, r.size.y * 0.3))
+		_: pass
+	if label != "":
+		var fs: int = int(clampf(minf(40.0, r.size.x / (float(maxi(1, label.length())) * 0.56)), 14.0, 40.0))
+		var pos := Vector2(r.position.x, r.get_center().y + fs * 0.35)
+		draw_string_outline(font, pos, label, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, fs, 8, Color(1, 1, 1, 0.9))
+		draw_string(font, pos, label, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, fs, Color(0.10, 0.12, 0.18))
+
+
+## ["arcade", x,y,w,h, n_arcos]  columnata de arcos de medio punto blancos sobre ladrillo. NORM. Decorativo.
+func _draw_arcade(r: Rect2, n: int) -> void:
+	n = maxi(1, n)
+	draw_rect(Rect2(r.position + Vector2(28, 34), r.size), Color(0, 0, 0, 0.24))
+	# fachada de ladrillo al fondo
+	draw_rect(r, Color(0.66, 0.40, 0.32))
+	_brick_bond(r, 46.0, Color(0.45, 0.25, 0.20, 0.6), Color(0.66, 0.40, 0.32), 0)
+	# zócalo y cornisa blancos
+	var white := Color(0.93, 0.92, 0.88)
+	draw_rect(Rect2(r.position.x, r.position.y, r.size.x, r.size.y * 0.12), white)
+	draw_rect(Rect2(r.position.x, r.end.y - r.size.y * 0.1, r.size.x, r.size.y * 0.1), white)
+	var bay: float = r.size.x / n
+	var pier: float = bay * 0.18
+	var arch_top: float = r.position.y + r.size.y * 0.14
+	var spring: float = r.position.y + r.size.y * 0.46
+	for i in n:
+		var x0: float = r.position.x + bay * i
+		# pilar
+		draw_rect(Rect2(x0, arch_top, pier, r.end.y - r.size.y * 0.1 - arch_top), white)
+		draw_rect(Rect2(x0 + bay - pier, arch_top, pier, r.end.y - r.size.y * 0.1 - arch_top), white)
+		# vano oscuro (interior sombreado)
+		var inner := Rect2(x0 + pier, spring, bay - pier * 2.0, r.end.y - r.size.y * 0.1 - spring)
+		draw_rect(inner, Color(0.20, 0.16, 0.14))
+		# arco de medio punto
+		var cen := Vector2(x0 + bay * 0.5, spring)
+		var rad: float = (bay - pier * 2.0) * 0.5
+		var pts := PackedVector2Array()
+		for k in 19:
+			var a: float = PI + PI * k / 18.0
+			pts.append(cen + Vector2(cos(a) * rad, sin(a) * rad))
+		var fill := pts.duplicate()
+		fill.append(Vector2(cen.x + rad, spring))
+		fill.append(Vector2(cen.x - rad, spring))
+		draw_colored_polygon(fill, Color(0.20, 0.16, 0.14))
+		draw_polyline(pts, white, 8.0)
+
+
+## ---------------- techos nuevos (NORM) ----------------
+
+func _roof_clay(r: Rect2, base: Color) -> void:
+	draw_rect(r, base)
+	var step: float = 24.0
+	var y: float = r.position.y
+	var i: int = 0
+	while y < r.end.y:
+		var band: Color = base if i % 2 == 0 else base.darkened(0.12)
+		draw_rect(Rect2(r.position.x, y, r.size.x, step * 0.5), band)
+		# costillas (ribs) verticales de la teja
+		var x: float = r.position.x
+		while x < r.end.x:
+			draw_line(Vector2(x, y), Vector2(x, minf(y + step * 0.5, r.end.y)), base.darkened(0.25), 1.5)
+			x += 18.0
+		y += step * 0.5
+		i += 1
+	# cumbrera (ridge)
+	draw_line(Vector2(r.position.x, r.get_center().y), Vector2(r.end.x, r.get_center().y), base.lightened(0.2), 4.0)
+
+
+func _roof_gable(r: Rect2, base: Color) -> void:
+	# dos faldones: triángulos claro/oscuro con cumbrera central horizontal
+	var midy: float = r.get_center().y
+	var light := base.lightened(0.18)
+	var dark := base.darkened(0.2)
+	draw_colored_polygon(PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), Vector2(r.end.x, midy), Vector2(r.position.x, midy)]), light)
+	draw_colored_polygon(PackedVector2Array([Vector2(r.position.x, midy), Vector2(r.end.x, midy), r.end, Vector2(r.position.x, r.end.y)]), dark)
+	draw_line(Vector2(r.position.x, midy), Vector2(r.end.x, midy), base.lightened(0.4), 4.0)
+	draw_rect(r, base.darkened(0.3), false, 4.0)
+
+
+func _roof_green(r: Rect2) -> void:
+	var g := Color(0.247, 0.49, 0.212) # #3f7d36-ish
+	draw_rect(r, g)
+	_patches(r, g.darkened(0.12), g.lightened(0.16), 60000.0, 11)
+	# círculos de vegetación / jardineras circulares
+	var rng := _seeded(71)
+	var n: int = mini(int(r.get_area() / 120000.0) + 2, 24)
+	for i in n:
+		var c := Vector2(rng.randf_range(r.position.x + 30, r.end.x - 30), rng.randf_range(r.position.y + 30, r.end.y - 30))
+		var rad: float = rng.randf_range(20.0, 48.0)
+		draw_circle(c, rad, g.darkened(0.18))
+		draw_circle(c, rad * 0.65, g.lightened(0.22))
+	draw_rect(r, Color(0.30, 0.42, 0.28), false, 4.0)
+
+
+## ["greenroof", x,y,w,h, "flat"|"gable"|"dome", solid]  NORM
+func _draw_greenroof(r: Rect2, variant: String) -> void:
+	draw_rect(Rect2(r.position + Vector2(30, 36), r.size), Color(0, 0, 0, 0.22))
+	match variant:
+		"gable":
+			_roof_gable(r, Color(0.247, 0.49, 0.212))
+			_patches(r, Color(0.20, 0.42, 0.18), Color(0.34, 0.60, 0.28), 70000.0, 13)
+		"dome":
+			draw_rect(r, Color(0.86, 0.86, 0.82))
+			var cen: Vector2 = r.get_center()
+			var rad: float = minf(r.size.x, r.size.y) * 0.46
+			draw_circle(cen, rad, Color(0.22, 0.45, 0.20))
+			draw_circle(cen, rad * 0.7, Color(0.32, 0.58, 0.28))
+			draw_arc(cen, rad, 0.0, TAU, 40, Color(0.16, 0.34, 0.15), 4.0)
+		_:
+			_roof_green(r)
+
+
+## ["sawtooth", x,y,w,h, n_dientes, solid]  cubierta en serrucho con lucernarios. NORM
+func _draw_sawtooth(r: Rect2, teeth: int) -> void:
+	teeth = maxi(1, teeth)
+	draw_rect(Rect2(r.position + Vector2(28, 34), r.size), Color(0, 0, 0, 0.22))
+	draw_rect(r, Color(0.60, 0.61, 0.63))
+	var w: float = r.size.x / teeth
+	for i in teeth:
+		var x0: float = r.position.x + w * i
+		# faldón opaco inclinado
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(x0, r.end.y), Vector2(x0, r.position.y + r.size.y * 0.45),
+			Vector2(x0 + w * 0.6, r.end.y)]), Color(0.52, 0.53, 0.56))
+		# lucernario acristalado (cara vertical al norte)
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(x0 + w * 0.6, r.end.y), Vector2(x0 + w, r.position.y),
+			Vector2(x0 + w, r.end.y)]), Color(0.52, 0.72, 0.84, 0.95))
+		draw_line(Vector2(x0 + w * 0.6, r.end.y), Vector2(x0 + w, r.position.y), Color(0.30, 0.42, 0.50), 2.5)
+	draw_rect(r, Color(0.30, 0.31, 0.34), false, 4.0)
+
+
+## ["metalroof", x,y,w,h, cols, rows, solid]  cubierta metálica con rejilla de tragaluces. NORM
+func _draw_metalroof(r: Rect2, cols: int, rows: int) -> void:
+	cols = maxi(1, cols)
+	rows = maxi(1, rows)
+	draw_rect(Rect2(r.position + Vector2(34, 40), r.size), Color(0, 0, 0, 0.24))
+	draw_rect(r, Color(0.68, 0.69, 0.72))
+	# nervaduras metálicas
+	var x: float = r.position.x
+	while x < r.end.x:
+		draw_line(Vector2(x, r.position.y), Vector2(x, r.end.y), Color(0.58, 0.59, 0.62), 2.0)
+		x += 40.0
+	# rejilla de tragaluces acristalados
+	var cw: float = r.size.x / cols
+	var ch: float = r.size.y / rows
+	for cy in rows:
+		for cx in cols:
+			var p := r.position + Vector2(cw * cx + cw * 0.2, ch * cy + ch * 0.2)
+			var s := Vector2(cw * 0.6, ch * 0.6)
+			draw_rect(Rect2(p, s), Color(0.55, 0.74, 0.86, 0.9))
+			draw_rect(Rect2(p, Vector2(s.x, s.y * 0.4)), Color(0.85, 0.94, 1.0, 0.5))
+			draw_rect(Rect2(p, s), Color(0.35, 0.45, 0.52), false, 2.0)
+	draw_rect(r, Color(0.32, 0.33, 0.36), false, 4.0)
+
+
+## ["planter", x,y,w,h]  jardinera con borde de ladrillo. NORM. Decorativo.
+func _draw_planter(r: Rect2, salt: int) -> void:
+	draw_rect(Rect2(r.position + Vector2(8, 10), r.size), Color(0, 0, 0, 0.2))
+	draw_rect(r, Color(0.66, 0.40, 0.32))
+	_brick_bond(r, 30.0, Color(0.45, 0.25, 0.20, 0.6), Color(0.66, 0.40, 0.32), salt)
+	var soil: Rect2 = r.grow(-clampf(minf(r.size.x, r.size.y) * 0.16, 8.0, 26.0))
+	draw_rect(soil, Color(0.34, 0.25, 0.18))
+	var rng := _seeded(salt + 303)
+	var n: int = mini(int(soil.get_area() / 9000.0) + 2, 40)
+	for i in n:
+		var p := Vector2(rng.randf_range(soil.position.x, soil.end.x), rng.randf_range(soil.position.y, soil.end.y))
+		draw_circle(p, rng.randf_range(10.0, 20.0), Color(0.22, 0.48, 0.24))
+		draw_circle(p + Vector2(-3, -4), rng.randf_range(5.0, 9.0), Color(0.34, 0.62, 0.32))
+
+
+## ["bleachers", x,y,w,h, "h"|"v"]  gradería escalonada. NORM. Decorativo.
+func _draw_bleachers(r: Rect2, dir: String) -> void:
+	draw_rect(Rect2(r.position + Vector2(10, 12), r.size), Color(0, 0, 0, 0.22))
+	draw_rect(r, Color(0.72, 0.72, 0.74))
+	var steps: int = 6
+	if dir == "v":
+		var sw: float = r.size.x / steps
+		for i in steps:
+			var shade: float = 0.5 + 0.08 * i
+			draw_rect(Rect2(r.position.x + sw * i, r.position.y, sw, r.size.y), Color(shade, shade, shade + 0.02))
+			draw_line(Vector2(r.position.x + sw * i, r.position.y), Vector2(r.position.x + sw * i, r.end.y), Color(0.40, 0.40, 0.44), 2.0)
+	else:
+		var sh: float = r.size.y / steps
+		for i in steps:
+			var g: float = 0.5 + 0.08 * i
+			draw_rect(Rect2(r.position.x, r.position.y + sh * i, r.size.x, sh), Color(g, g, g + 0.02))
+			draw_line(Vector2(r.position.x, r.position.y + sh * i), Vector2(r.end.x, r.position.y + sh * i), Color(0.40, 0.40, 0.44), 2.0)
+	draw_rect(r, Color(0.34, 0.34, 0.38), false, 4.0)
+
+
 func _draw_tree(c: Vector2, radius: float) -> void:
-	draw_circle(c + Vector2(radius * 0.25, radius * 0.25), radius, Color(0, 0, 0, 0.22))
-	draw_circle(c, radius, Color(0.15, 0.36, 0.17))
-	draw_circle(c + Vector2(-radius * 0.08, -radius * 0.08), radius * 0.8, Color(0.21, 0.46, 0.21))
-	draw_circle(c + Vector2(-radius * 0.25, -radius * 0.3), radius * 0.42, Color(0.32, 0.60, 0.30, 0.85))
+	draw_circle(c + Vector2(radius * 0.3, radius * 0.32), radius * 1.02, Color(0, 0, 0, 0.24))
+	# tronco
+	draw_rect(Rect2(c.x - radius * 0.1, c.y, radius * 0.2, radius * 0.5), Color(0.36, 0.25, 0.15))
+	# copa multitono
+	draw_circle(c, radius, Color(0.13, 0.33, 0.15))
+	draw_circle(c + Vector2(-radius * 0.05, -radius * 0.05), radius * 0.85, Color(0.19, 0.44, 0.20))
+	draw_circle(c + Vector2(-radius * 0.18, -radius * 0.22), radius * 0.55, Color(0.30, 0.58, 0.29))
+	draw_circle(c + Vector2(-radius * 0.3, -radius * 0.35), radius * 0.28, Color(0.42, 0.70, 0.38, 0.9))
 
 
 func _draw_trees(e: Array) -> void:
@@ -530,8 +931,15 @@ func _draw_statue(c: Vector2) -> void:
 
 
 func _draw_fountain(c: Vector2, radius: float) -> void:
-	draw_circle(c, radius + 14.0, Color(0.80, 0.80, 0.74))
+	draw_circle(c + Vector2(8, 10), radius + 20.0, Color(0, 0, 0, 0.2))
+	# anillo de ladrillo (reborde)
+	draw_circle(c, radius + 20.0, Color(0.56, 0.33, 0.26))
+	draw_arc(c, radius + 10.0, 0.0, TAU, 40, Color(0.40, 0.23, 0.18), 10.0)
+	draw_circle(c, radius + 6.0, Color(0.82, 0.80, 0.74))
+	# agua
 	draw_circle(c, radius, Color(0.30, 0.58, 0.76))
+	# reflejo (media luna clara arriba-izq)
+	draw_circle(c + Vector2(-radius * 0.28, -radius * 0.3), radius * 0.5, Color(0.55, 0.78, 0.92, 0.5))
 	draw_arc(c, radius * 0.6, 0.0, TAU, 32, Color(0.85, 0.95, 1.0, 0.8), 4.0)
 	draw_circle(c, radius * 0.18, Color(0.92, 0.97, 1.0))
 
@@ -560,9 +968,11 @@ func _draw_props(e: Array, salt: int) -> void:
 					draw_rect(Rect2(p.x + k * 20.0, p.y, 20, 64), c if k % 2 == 0 else Color(1, 1, 1, 0.9))
 				draw_rect(Rect2(p, Vector2(100, 64)), Color(0.25, 0.25, 0.28), false, 3.0)
 			"bush":
-				draw_circle(p + Vector2(5, 5), 28.0, Color(0, 0, 0, 0.2))
-				draw_circle(p, 28.0, Color(0.20, 0.46, 0.22))
-				draw_circle(p + Vector2(-6, -7), 15.0, Color(0.32, 0.60, 0.30))
+				draw_circle(p + Vector2(6, 7), 30.0, Color(0, 0, 0, 0.2))
+				draw_circle(p, 30.0, Color(0.16, 0.40, 0.19))
+				draw_circle(p + Vector2(-10, -4), 20.0, Color(0.22, 0.50, 0.24))
+				draw_circle(p + Vector2(12, -6), 17.0, Color(0.26, 0.54, 0.26))
+				draw_circle(p + Vector2(-6, -10), 13.0, Color(0.36, 0.64, 0.33))
 			"flowers":
 				for k in 7:
 					draw_circle(p + Vector2(rng.randf_range(-40, 40), rng.randf_range(-30, 30)), 7.0, [Color(0.92, 0.35, 0.45), Color(0.98, 0.82, 0.25), Color(0.95, 0.95, 0.95), Color(0.65, 0.40, 0.80)][rng.randi() % 4])
@@ -628,10 +1038,27 @@ func _draw_roof(e: Array) -> void:
 	var span: float = r.size.y if horizontal else r.size.x
 	while t < span:
 		if horizontal:
+			# banda de teja + sombra inferior (relieve)
 			draw_rect(Rect2(r.position.x, r.position.y + t, r.size.x, step * 0.35), stripe)
+			draw_line(Vector2(r.position.x, r.position.y + t + step * 0.35), Vector2(r.end.x, r.position.y + t + step * 0.35), base.darkened(0.3), 2.0)
 		else:
 			draw_rect(Rect2(r.position.x + t, r.position.y, step * 0.35, r.size.y), stripe)
+			draw_line(Vector2(r.position.x + t + step * 0.35, r.position.y), Vector2(r.position.x + t + step * 0.35, r.end.y), base.darkened(0.3), 2.0)
 		t += step
+	# costillas perpendiculares (ribs de la teja)
+	if horizontal:
+		var rx: float = r.position.x
+		while rx < r.end.x:
+			draw_line(Vector2(rx, r.position.y), Vector2(rx, r.end.y), base.darkened(0.18), 1.5)
+			rx += 20.0
+		# cumbrera horizontal
+		draw_line(Vector2(r.position.x, r.get_center().y), Vector2(r.end.x, r.get_center().y), base.lightened(0.25), 5.0)
+	else:
+		var ry: float = r.position.y
+		while ry < r.end.y:
+			draw_line(Vector2(r.position.x, ry), Vector2(r.end.x, ry), base.darkened(0.18), 1.5)
+			ry += 20.0
+		draw_line(Vector2(r.get_center().x, r.position.y), Vector2(r.get_center().x, r.end.y), base.lightened(0.25), 5.0)
 	draw_rect(r, base.darkened(0.45), false, 6.0)
 	if e.size() > 9 and String(e[9]) != "":
 		var font: Font = ThemeDB.fallback_font
