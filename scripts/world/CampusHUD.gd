@@ -43,12 +43,12 @@ func bind(graph: Graph) -> void:
 	_graph = graph
 	if _map != null:
 		_map.graph = graph
+		_map.invalidate()
 
 
 func set_room(room: RoomData) -> void:
 	_title.text = "%s  ·  %s  ·  Dificultad %d" % [room.nombre_unal.to_upper(), room.zona, room.dificultad]
-	_map.current_id = room.id
-	_map.queue_redraw()
+	_map.set_current(room.id)
 
 
 func set_keys(count: int, total: int) -> void:
@@ -56,12 +56,12 @@ func set_keys(count: int, total: int) -> void:
 	_keys_bar.total = total
 	_keys_bar.queue_redraw()
 	_map.keys_complete = count >= total
-	_map.queue_redraw()
+	_map.invalidate()
 
 
 ## Vuelve a dibujar el minimapa (al limpiar una sala, recoger una llave...).
 func refresh() -> void:
-	_map.queue_redraw()
+	_map.invalidate()
 
 
 ## Mensaje grande y corto en el centro de la pantalla.
@@ -144,82 +144,286 @@ class KeyBar extends Control:
 
 
 ## Minimapa del grafo (nodos = salas, líneas = puertas).
+##
+## Rendimiento: el conjunto de salas "conocidas" y la ruta hacia el jefe se calculan UNA sola vez
+## y se guardan en campos (_known, _route_edges). _draw() solo lee esos campos cacheados más el
+## pulso animado barato; nunca recorre el grafo cada cuadro. invalidate()/set_current() reconstruyen
+## la caché cuando cambian las entradas (sala actual, estado visitada/limpiada, llaves).
 class MiniMap extends Control:
+	# Paleta de colores por tipo de sala (color base, usado lleno cuando la sala está visitada).
+	const COL_INICIO := Color(0.55, 0.80, 1.00)
+	const COL_COMBATE := Color(0.95, 0.55, 0.15)
+	const COL_LLAVE := Color(0.95, 0.78, 0.25)
+	const COL_JEFE := Color(0.90, 0.20, 0.20)
+	const COL_LIMPIADA := Color(0.30, 0.78, 0.40)
+	const COL_DESCONOCIDA := Color(0.45, 0.45, 0.52)
+	const COL_RUTA := Color(1.00, 0.84, 0.35)
+
 	var graph: Graph
 	var current_id: int = -1
 	var expanded: bool = false
 	var keys_complete: bool = false
 
+	var _font: Font
+	# Caché recalculada solo cuando cambian las entradas (ver invalidate()).
+	var _known: Dictionary = {}          # id -> true  (salas visibles en el mapa)
+	var _route: Dictionary = {}          # id -> true  (nodos del camino actual -> jefe)
+	var _route_edges: Dictionary = {}    # "min-max" -> true  (aristas del camino)
+	var _label_slots: Dictionary = {}    # id -> 0/1 (fila de etiqueta, para no solapar en modo grande)
+
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_font = ThemeDB.fallback_font
 
 	func _cell() -> float:
-		return 76.0 if expanded else 26.0
+		return 108.0 if expanded else 26.0
+
+	func _pad() -> float:
+		return 14.0 if expanded else 8.0
 
 	func wanted_size() -> Vector2:
 		var grid: Vector2i = CampusData.grid_size()
-		return Vector2(grid.x, grid.y) * _cell() + Vector2(20.0, 20.0)
+		var base := Vector2(grid.x, grid.y) * _cell() + Vector2(_pad(), _pad()) * 2.0
+		if expanded:
+			base.y += 96.0   # franja inferior para la leyenda
+		return base
 
 	func _center_of(room: RoomData) -> Vector2:
-		return Vector2(10.0, 10.0) + (Vector2(room.grid_pos) + Vector2(0.5, 0.5)) * _cell()
+		return Vector2(_pad(), _pad()) + (Vector2(room.grid_pos) + Vector2(0.5, 0.5)) * _cell()
+
+	## Cambia la sala actual y reconstruye la caché (ruta al jefe, etc.).
+	func set_current(id: int) -> void:
+		current_id = id
+		invalidate()
+
+	## Reconstruye el conjunto conocido y la ruta al jefe. Llamar cuando cambie el estado del mapa.
+	func invalidate() -> void:
+		_rebuild_cache()
+		queue_redraw()
+
+	## Salas conocidas = visitadas + sus vecinas + el jefe (destino siempre visible).
+	func _rebuild_cache() -> void:
+		_known = {}
+		_route = {}
+		_route_edges = {}
+		_label_slots = {}
+		if graph == null:
+			return
+		for id in graph.node_ids():
+			var room: RoomData = graph.get_payload(id)
+			if room.visitada:
+				_known[id] = true
+				for n in graph.neighbors(id):
+					_known[n] = true
+		_known[CampusData.BOSS_ID] = true
+		_rebuild_route()
+		_assign_label_slots()
+
+	## BFS sobre salas CONOCIDAS desde la sala actual hasta el jefe (reusa Queue del proyecto).
+	func _rebuild_route() -> void:
+		if current_id < 0 or not graph.has_node(current_id):
+			return
+		if current_id == CampusData.BOSS_ID:
+			return
+		var parent: Dictionary = {current_id: -1}
+		var queue := Queue.new()
+		queue.enqueue(current_id)
+		var found: bool = false
+		while not queue.is_empty():
+			var cur: int = queue.dequeue()
+			if cur == CampusData.BOSS_ID:
+				found = true
+				break
+			for nxt in graph.neighbors(cur):
+				if parent.has(nxt) or not _known.has(nxt):
+					continue
+				parent[nxt] = cur
+				queue.enqueue(nxt)
+		if not found:
+			return
+		var step: int = CampusData.BOSS_ID
+		var prev: int = -1
+		while step != -1:
+			_route[step] = true
+			if prev != -1:
+				_route_edges[_edge_key(step, prev)] = true
+			prev = step
+			step = parent[step]
+
+	func _edge_key(x: int, y: int) -> String:
+		return "%d-%d" % [mini(x, y), maxi(x, y)]
+
+	## En modo grande, alterna etiquetas entre dos filas para que no se solapen en salas contiguas.
+	func _assign_label_slots() -> void:
+		for id in graph.node_ids():
+			if not _known.has(id):
+				continue
+			var room: RoomData = graph.get_payload(id)
+			_label_slots[id] = (room.grid_pos.x + room.grid_pos.y) % 2
 
 	func _draw() -> void:
 		if graph == null:
 			return
-		var font: Font = ThemeDB.fallback_font
-		draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.6))
-		draw_rect(Rect2(Vector2.ZERO, size), CampusHUD.GOLD, false, 2.0)
+		var pad := _pad()
+		var cell := _cell()
+		# panel: fondo oscuro translúcido + marco dorado con un marco interior tenue.
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.02, 0.04, 0.82))
+		draw_rect(Rect2(Vector2.ZERO, size), CampusHUD.GOLD, false, 3.0)
+		draw_rect(Rect2(Vector2(3, 3), size - Vector2(6, 6)), Color(0.8, 0.68, 0.30, 0.25), false, 1.0)
 
-		# salas conocidas: visitadas o vecinas de una visitada
-		var known: Dictionary = {}
-		for id in graph.node_ids():
-			var room: RoomData = graph.get_payload(id)
-			if room.visitada:
-				known[id] = true
-				for n in graph.neighbors(id):
-					known[n] = true
-		known[CampusData.BOSS_ID] = true   # el destino siempre se ve
+		var pulse: float = 0.5 + 0.5 * sin(Time.get_ticks_msec() / 250.0)
 
+		# --- aristas ---
 		for edge in graph.all_edges():
 			var ra: RoomData = graph.get_payload(edge.a)
 			var rb: RoomData = graph.get_payload(edge.b)
 			if not (ra.visitada or rb.visitada):
 				continue
-			var line_color := Color(0.8, 0.8, 0.8, 0.7)
+			var pa := _center_of(ra)
+			var pb := _center_of(rb)
+			var on_route: bool = _route_edges.has(_edge_key(edge.a, edge.b))
+			var width: float = (3.0 if expanded else 2.0)
+			var line_color := Color(0.78, 0.80, 0.85, 0.7)
 			if edge.locked:
-				line_color = Color(0.95, 0.78, 0.25, 0.9)
-			draw_line(_center_of(ra), _center_of(rb), line_color, 3.0 if expanded else 2.0)
+				line_color = Color(0.95, 0.78, 0.25, 0.85)
+			if on_route:
+				line_color = COL_RUTA
+				width = (6.0 if expanded else 3.5)
+				# halo tenue bajo la ruta para resaltarla.
+				draw_line(pa, pb, Color(COL_RUTA.r, COL_RUTA.g, COL_RUTA.b, 0.25), width + 4.0)
+			draw_line(pa, pb, line_color, width)
 
-		var half: float = _cell() * (0.32 if expanded else 0.36)
-		var pulse: float = 0.5 + 0.5 * sin(Time.get_ticks_msec() / 250.0)
+		# --- nodos ---
+		var half: float = cell * (0.26 if expanded else 0.36)
 		for id in graph.node_ids():
-			if not known.has(id):
+			if not _known.has(id):
 				continue
 			var room: RoomData = graph.get_payload(id)
 			var c: Vector2 = _center_of(room)
-			var fill := Color(0.45, 0.45, 0.5)
-			if room.tipo_sala == RoomData.Tipo.JEFE:
-				fill = Color(0.85, 0.15, 0.15)
-				if keys_complete:
-					fill = fill.lerp(Color(1, 0.85, 0.3), pulse)
-			elif room.tipo_sala == RoomData.Tipo.INICIO:
-				fill = Color(0.95, 0.9, 0.75)
-			elif room.limpiada:
-				fill = Color(0.25, 0.7, 0.35)
-			elif room.visitada:
-				fill = Color(0.95, 0.55, 0.15)
+			var visited: bool = room.visitada
+			var fill: Color = _fill_for(room, visited, pulse)
 			var box := Rect2(c - Vector2(half, half), Vector2(half, half) * 2.0)
-			draw_rect(box, fill)
-			var border := Color(0.05, 0.05, 0.08)
-			var border_w: float = 2.0
-			if id == current_id:
-				border = Color(1, 1, 0.2)
-				border_w = 4.0
-			draw_rect(box, border, false, border_w)
-			# pedazo de llave: punto dorado (solo si ya se visitó la sala)
+			# salas conocidas pero no visitadas: solo contorno tenue (se ven "apagadas").
+			if not visited and room.tipo_sala != RoomData.Tipo.JEFE:
+				draw_rect(box, Color(fill.r, fill.g, fill.b, 0.18))
+				draw_rect(box, Color(fill.r, fill.g, fill.b, 0.75), false, 1.5)
+			else:
+				draw_rect(box, fill)
+				draw_rect(box, Color(0.04, 0.04, 0.07), false, 1.5)
+			_draw_glyph(room, c, half, visited)
+			# pedazo de llave: punto dorado en la esquina (solo si ya se visitó la sala).
 			if room.visitada and room.tiene_pedazo_llave:
-				var dot := Color(0.95, 0.78, 0.25) if not room.pedazo_recogido else Color(0.3, 0.3, 0.3)
+				var dot := COL_LLAVE if not room.pedazo_recogido else Color(0.3, 0.3, 0.3)
 				draw_circle(box.position + Vector2(box.size.x, 0.0), 5.0 if expanded else 3.5, dot)
+			# sala actual: anillo animado brillante.
+			if id == current_id:
+				var r1: float = half + (6.0 + 3.0 * pulse if expanded else 3.0 + 1.5 * pulse)
+				var ring := Color(1.0, 1.0, 0.35, 0.55 + 0.45 * pulse)
+				draw_arc(c, r1, 0.0, TAU, 28, ring, 2.5 if expanded else 2.0)
+				draw_rect(box, Color(1, 1, 0.3), false, 3.0 if expanded else 2.5)
 			if expanded:
-				var short_name: String = room.nombre_unal.substr(0, 15)
-				draw_string(font, c + Vector2(-_cell() * 0.5, half + 14.0), short_name, HORIZONTAL_ALIGNMENT_CENTER, _cell(), 11, CampusHUD.CREAM)
+				_draw_label(room, c, half)
+
+		if expanded:
+			_draw_legend()
+
+	## Color de relleno según tipo y estado de la sala.
+	func _fill_for(room: RoomData, visited: bool, pulse: float) -> Color:
+		match room.tipo_sala:
+			RoomData.Tipo.JEFE:
+				var f := COL_JEFE
+				if keys_complete:
+					f = f.lerp(Color(1.0, 0.85, 0.3), pulse)
+				return f
+			RoomData.Tipo.INICIO:
+				return COL_INICIO
+			RoomData.Tipo.LLAVE:
+				return COL_LLAVE if not room.limpiada else COL_LIMPIADA
+			_:
+				if room.limpiada:
+					return COL_LIMPIADA
+				if visited:
+					return COL_COMBATE
+				return COL_DESCONOCIDA
+
+	## Pequeño símbolo dibujado dentro del nodo según su tipo (estrella=inicio, llave=llave, X=jefe).
+	func _draw_glyph(room: RoomData, c: Vector2, half: float, visited: bool) -> void:
+		var ink := Color(0.05, 0.05, 0.08, 1.0 if visited else 0.6)
+		match room.tipo_sala:
+			RoomData.Tipo.INICIO:
+				_draw_diamond(c, half * 0.7, ink)
+			RoomData.Tipo.LLAVE:
+				_draw_key(c, half * 0.85, ink)
+			RoomData.Tipo.JEFE:
+				var s := half * 0.6
+				draw_line(c + Vector2(-s, -s), c + Vector2(s, s), Color(0.05, 0.05, 0.08), 2.5 if expanded else 2.0)
+				draw_line(c + Vector2(-s, s), c + Vector2(s, -s), Color(0.05, 0.05, 0.08), 2.5 if expanded else 2.0)
+
+	## Rombo (convexo) centrado en c.
+	func _draw_diamond(c: Vector2, r: float, col: Color) -> void:
+		var pts := PackedVector2Array([
+			c + Vector2(0, -r),
+			c + Vector2(r, 0),
+			c + Vector2(0, r),
+			c + Vector2(-r, 0),
+		])
+		draw_colored_polygon(pts, col)
+
+	## Llavecita con el mismo estilo que KeyBar (aro + paletón).
+	func _draw_key(c: Vector2, r: float, col: Color) -> void:
+		var w: float = 2.5 if expanded else 1.8
+		draw_arc(c + Vector2(-r * 0.6, 0), r * 0.5, 0.0, TAU, 14, col, w)
+		draw_line(c + Vector2(-r * 0.1, 0), c + Vector2(r, 0), col, w)
+		draw_line(c + Vector2(r * 0.55, 0), c + Vector2(r * 0.55, r * 0.5), col, w)
+		draw_line(c + Vector2(r, 0), c + Vector2(r, r * 0.35), col, w)
+
+	## Nombre de la sala sobre una placa, en una de dos filas según _label_slots (evita solapes).
+	func _draw_label(room: RoomData, c: Vector2, half: float) -> void:
+		var name_text: String = room.nombre_unal
+		if name_text.length() > 18:
+			name_text = name_text.substr(0, 17) + "…"
+		var fs: int = 12
+		var text_w: float = _font.get_string_size(name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var slot: int = int(_label_slots.get(room.id, 0))
+		var y_off: float = half + 10.0 + slot * 18.0
+		var plate := Rect2(c + Vector2(-text_w * 0.5 - 4.0, y_off - 1.0), Vector2(text_w + 8.0, fs + 6.0))
+		draw_rect(plate, Color(0.02, 0.02, 0.04, 0.78))
+		draw_string(_font, c + Vector2(-text_w * 0.5, y_off + fs), name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, CampusHUD.CREAM)
+
+	## Leyenda (solo modo grande): color + glifo = significado.
+	func _draw_legend() -> void:
+		var fs: int = 13
+		var x: float = _pad()
+		var y: float = size.y - 80.0
+		draw_string(_font, Vector2(x, y), "LEYENDA", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, CampusHUD.GOLD)
+		var items := [
+			["Inicio", COL_INICIO, "inicio"],
+			["Combate", COL_COMBATE, ""],
+			["Llave", COL_LLAVE, "key"],
+			["Jefe", COL_JEFE, "boss"],
+			["Limpiada", COL_LIMPIADA, ""],
+			["No visitada", COL_DESCONOCIDA, "dim"],
+		]
+		var col_w: float = (size.x - _pad() * 2.0) / 3.0
+		for i in items.size():
+			var it: Array = items[i]
+			var cx: float = x + (i % 3) * col_w + 10.0
+			var cy: float = y + 20.0 + float(i / 3) * 28.0
+			var col: Color = it[1]
+			var box := Rect2(Vector2(cx, cy - 8.0), Vector2(16, 16))
+			if String(it[2]) == "dim":
+				draw_rect(box, Color(col.r, col.g, col.b, 0.18))
+				draw_rect(box, Color(col.r, col.g, col.b, 0.75), false, 1.5)
+			else:
+				draw_rect(box, col)
+				draw_rect(box, Color(0.04, 0.04, 0.07), false, 1.5)
+			var center := box.position + box.size * 0.5
+			match String(it[2]):
+				"inicio":
+					_draw_diamond(center, 6.0, Color(0.05, 0.05, 0.08))
+				"key":
+					_draw_key(center, 7.0, Color(0.05, 0.05, 0.08))
+				"boss":
+					draw_line(center + Vector2(-4, -4), center + Vector2(4, 4), Color(0.05, 0.05, 0.08), 2.0)
+					draw_line(center + Vector2(-4, 4), center + Vector2(4, -4), Color(0.05, 0.05, 0.08), 2.0)
+			draw_string(_font, Vector2(cx + 24.0, cy + 5.0), String(it[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, CampusHUD.CREAM)

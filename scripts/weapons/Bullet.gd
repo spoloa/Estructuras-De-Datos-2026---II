@@ -9,8 +9,9 @@ var shooter_is_enemy: bool = false
 ## Cuántos enemigos más puede atravesar la bala después del primero (mejora de la escopeta).
 var pierce_left: int = 0
 
-## Zona de juego (borde interior de las paredes). Fuera de ella la bala se destruye.
-const ARENA := Rect2(-1789, -778, 3862, 2172)
+## Margen (px) que se agrega al rectángulo del campus para que la bala solo se borre
+## cuando de verdad salió del dibujo de la sala, nunca dentro de la zona caminable.
+const CAMPUS_MARGIN: float = 300.0
 ## La arena del jefe está en otro lugar del mundo (centro x = 7000) y mide 1600 x 2560 (BossArena.tscn):
 ## ocupa x 6200..7800, y -1280..1280. Este rectángulo la cubre entera con margen para que las balas
 ## no se borren dentro de la pelea (antes cortaba la parte de arriba, y=-1000, donde aparece el jefe).
@@ -40,8 +41,11 @@ func setup(dir: Vector2, spd: float, dmg: int, lifetime: float, from: Node = nul
 
 func _physics_process(delta: float) -> void:
 	position += direction * speed * delta
-	# Respaldo: si salió de la arena (por ejemplo atravesó una pared al disparar pegado a ella) se borra.
-	if not ARENA.has_point(global_position) and not BOSS_ARENA.has_point(global_position):
+	# Respaldo: si salió del dibujo de la sala (por ejemplo atravesó una pared al disparar pegado a ella)
+	# se borra. El límite se deriva del rectángulo real de la sala (RoomMap.campus_rect) con un margen,
+	# así es un superconjunto estricto de la zona caminable y la bala nunca se destruye donde sí se juega.
+	var campus_bound: Rect2 = RoomMap.campus_rect().grow(CAMPUS_MARGIN)
+	if not campus_bound.has_point(global_position) and not BOSS_ARENA.has_point(global_position):
 		queue_free()
 
 
