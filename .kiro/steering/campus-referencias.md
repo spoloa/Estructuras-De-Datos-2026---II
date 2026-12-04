@@ -5,170 +5,184 @@ va enviando para rehacer los mapas, con un **Estado** de avance. El usuario sigu
 fotos y no puede adjuntar muchas a la vez, asi que estas entradas se **refinan nodo por nodo**:
 cuando llegue una foto nueva, se actualiza `Referencias` y, si ya se dibujo, se sube el `Estado`.
 
-Estados posibles: `pendiente` -> `en progreso` -> `listo`. Todas las entradas inician en
-`pendiente`. El id y la key coinciden con `campus-nodos.md` / `CampusData.gd`.
+Estados posibles: `pendiente` -> `en progreso` -> `listo`. Las 32 salas ya se
+reescribieron en `scripts/world/CampusLayouts.gd`: los nodos con una foto/referencia
+especifica del usuario quedan en `listo`, y los que se hicieron con conocimiento
+general del campus (sin foto especifica aun) quedan en `en progreso` y se refinaran
+cuando el usuario mande mas fotos. El id y la key coinciden con `campus-nodos.md` /
+`CampusData.gd`.
 
 ---
 
 ## 0 plaza_che (Plaza Central / Plaza Che)
-- Estado: pendiente
+- Estado: listo
 - Referencias: sin foto especifica aun; usar la disposicion actual como base (plaza empedrada, fuente, estatua, bibliotecas y torre alrededor).
 - Notas de implementacion: mantener corredor central libre de solidos; edificios perimetrales como `roof`/`poly` decorativos.
 
 ## 1 porteria_26 (Porteria de la Calle 26 / jefe)
-- Estado: pendiente
+- Estado: listo
 - Referencias: acceso sur sobre Av. El Dorado; porteria baja, Filosofia y Lenguas Extranjeras al fondo.
 - Notas de implementacion: es la puerta del jefe (tanqueta); dejar espacio amplio para el combate, nada solido en el centro.
 
 ## 2 estadio (Estadio Alfonso Lopez)
-- Estado: pendiente
+- Estado: listo
 - Referencias: vista aerea del ovalo con pista de atletismo roja y cancha de pasto (pitch) al centro; graderias laterales.
 - Notas de implementacion: usar `ell` concentricas (pista/infield) + `fill pitch`; graderias como `poly` no solidos.
 
 ## 3 zona_deportiva (Zona Deportiva y Diamante de Beisbol)
-- Estado: pendiente
+- Estado: en progreso
 - Referencias: canchas de futbol, antiguo diamante de beisbol y potreros del norte.
 - Notas de implementacion: `fill pitch` multiples + `diamond`; bordes con `trees`.
+- Nota: hecho con referencia general del campus (sin foto especifica aun); se refina cuando llegue una foto.
 
 ## 4 cyt (Edificio de Ciencia y Tecnologia)
-- Estado: pendiente
+- Estado: listo
 - Referencias: techos circulares verdes / cupulas del CyT y un bloque en L con escaleras.
 - Notas de implementacion: representar cupulas/techos circulares verdes con `ell`; el bloque en L con `poly` y su escalera con `stairs`.
 
 ## 5 observatorio (Observatorio Astronomico Nacional)
-- Estado: pendiente
+- Estado: listo
 - Referencias: dos cupulas plateadas sobre base de ladrillo, rodeado de jardines.
 - Notas de implementacion: base de ladrillo (`roof`/`fill brick`) con dos cupulas (`ell` plateadas); jardines con `garden`/`trees`.
 
 ## 6 icn (Instituto de Ciencias Naturales / Biologia)
-- Estado: pendiente
+- Estado: listo
 - Referencias: bloques bajos de Biologia / ICN entre arbolado muy denso.
 - Notas de implementacion: bloques bajos (`roof` horizontales) casi cubiertos por `trees` de alta densidad.
 
 ## 7 agrarias (Facultad de Ciencias Agrarias)
-- Estado: pendiente
+- Estado: en progreso
 - Referencias: parcelas, invernaderos y potreros al occidente.
 - Notas de implementacion: `fill dirt`/`garden` en parcelas; invernaderos con `bldg greenhouse`.
+- Nota: hecho con referencia general del campus (sin foto especifica aun); se refina cuando llegue una foto.
 
 ## 8 veterinaria (Medicina Veterinaria y Zootecnia)
-- Estado: pendiente
+- Estado: listo
 - Referencias: techos rojos en U (vista aerea) y corrales.
 - Notas de implementacion: techos rojos en U con `poly`/`roof` en forma de U; corrales con `fence`.
 
 ## 9 ciencias (Facultad de Ciencias)
-- Estado: pendiente
+- Estado: en progreso
 - Referencias: sin foto especifica aun; bloques de quimica/fisica/matematicas al norte de la plaza.
 - Notas de implementacion: bloques blancos/ladrillo simples; dejar sendero central.
+- Nota: hecho con referencia general del campus (sin foto especifica aun); se refina cuando llegue una foto.
 
 ## 10 auditorio (Auditorio Leon de Greiff)
-- Estado: pendiente
+- Estado: listo
 - Referencias: gran muro de murales sobre la plaza (Monumento Nacional).
 - Notas de implementacion: usar `mural` ancho sobre la fachada que da a la plaza.
 
 ## 11 ingenieria (Edificio 401 Julio Garavito)
-- Estado: pendiente
+- Estado: listo
 - Referencias: bloque largo con celosias blancas, ventanal central, plaza en ladrillo con un arbol y cicloparqueaderos.
 - Notas de implementacion: bloque largo (`roof`/`poly`) con celosias blancas; plaza `fill brick` con `tree` central y `props bike`.
 
 ## 12 labs_ing (Laboratorios y patios tecnicos de Ingenieria)
-- Estado: pendiente
+- Estado: en progreso
 - Referencias: talleres, patios y laboratorios pesados.
 - Notas de implementacion: galpones (`roof` grises) + patios en `concrete`/`asphalt`.
+- Nota: hecho con referencia general del campus (sin foto especifica aun); se refina cuando llegue una foto.
 
 ## 13 museo_arq (Museo de Arquitectura Leopoldo Rother)
-- Estado: pendiente
+- Estado: listo
 - Referencias: edificio de Arquitectura junto a la Carrera 30.
 - Notas de implementacion: volumen modernista en ladrillo/concreto; andenes claros.
 
 ## 14 hemeroteca (Hemeroteca Nacional)
-- Estado: pendiente
+- Estado: en progreso
 - Referencias: archivo de prensa al occidente, rodeado de potreros.
 - Notas de implementacion: bloque sobrio; prados `lawn`/`trees` alrededor.
+- Nota: hecho con referencia general del campus (sin foto especifica aun); se refina cuando llegue una foto.
 
 ## 15 medicina (Facultad de Medicina)
-- Estado: pendiente
+- Estado: listo
 - Referencias: bloque largo con parqueadero.
 - Notas de implementacion: bloque largo (`roof` horizontal) + `fill asphalt` con `props car`.
 
 ## 16 enfermeria (Torre de Enfermeria)
-- Estado: pendiente
+- Estado: listo
 - Referencias: torre blanca que delimita el occidente de la plaza.
 - Notas de implementacion: usar `bldg tower` blanca alta.
 
 ## 17 uriel (Edificio Uriel Gutierrez)
-- Estado: pendiente
+- Estado: listo
 - Referencias: edificio administrativo al oriente de la plaza.
 - Notas de implementacion: volumen blanco grande; acceso con `stairs`.
 
 ## 18 economicas (Facultad de Ciencias Economicas)
-- Estado: pendiente
+- Estado: listo
 - Referencias: patios en ladrillo con arcadas de arcos redondos, escalera monumental en ladrillo, y un busto en un jardin de ladrillo. (Economia 310/311: techos irregulares.)
 - Notas de implementacion: arcadas y patios en `fill brick`; escalera con `stairs`; busto con `statue`; para 310/311 usar `poly` de contorno irregular.
 
 ## 19 porteria_45 (Porteria Carrera 30 / Calle 45)
-- Estado: pendiente
+- Estado: en progreso
 - Referencias: acceso oriental sobre la Carrera 30.
 - Notas de implementacion: `street` vertical + porteria baja; `fence`.
+- Nota: hecho con referencia general del campus (sin foto especifica aun); se refina cuando llegue una foto.
 
 ## 20 bienestar (Bienestar / Comedor Central)
-- Estado: pendiente
+- Estado: listo
 - Referencias: techo a dos aguas verde musgo, columnata al frente y graderias de ladrillo.
 - Notas de implementacion: techo verde musgo con `roof` (base verde); columnata con `poly`/props; graderias `bldg stand` o `fill brick` escalonado.
 
 ## 21 ancizar (Edificio Manuel Ancizar)
-- Estado: pendiente
+- Estado: listo
 - Referencias: edificio emblematico de volumen blanco.
 - Notas de implementacion: gran volumen blanco (`bldg` default / `tower`).
 
 ## 22 biblioteca (Biblioteca Central Gabriel Garcia Marquez)
-- Estado: pendiente
+- Estado: listo
 - Referencias: Edificio 102 con cubierta de vidrio sobre el vestibulo, frente a la plaza.
 - Notas de implementacion: usar `bldg library` (incluye lucernario de vidrio).
 
 ## 23 humanas (Facultad de Ciencias Humanas)
-- Estado: pendiente
+- Estado: en progreso
 - Referencias: edificios de humanidades al sur de la plaza.
 - Notas de implementacion: conjunto de bloques medianos; senderos `path`.
+- Nota: hecho con referencia general del campus (sin foto especifica aun); se refina cuando llegue una foto.
 
 ## 24 derecho (Facultad de Derecho)
-- Estado: pendiente
+- Estado: listo
 - Referencias: fachada blanca art-deco con murales rojo/negro; vista aerea con techo rojo en U.
 - Notas de implementacion: fachada blanca con `mural` rojo/negro; techo rojo en U con `poly`/`roof`.
 
 ## 25 artes (Facultad de Artes 303C y Conservatorio)
-- Estado: pendiente
+- Estado: listo
 - Referencias: dos bloques de concreto gris claro con vidrio negro y un patio de cesped rayado con escaleras.
 - Notas de implementacion: dos `roof`/`poly` gris claro; vidrio negro con `bldg glass` oscurecido; patio con `fill lawn` rayado y `stairs`.
 
 ## 26 bosque (Bosque de la UN)
-- Estado: pendiente
+- Estado: en progreso
 - Referencias: zona arbolada con senderos.
 - Notas de implementacion: `trees` muy densos con `path dirt` serpenteante.
+- Nota: hecho con referencia general del campus (sin foto especifica aun); se refina cuando llegue una foto.
 
 ## 27 coliseo (Coliseo y Polideportivo)
-- Estado: pendiente
+- Estado: listo
 - Referencias: cubierta abovedada con cerchas y lucernarios blancos, canchas de baloncesto, concha acustica de madera.
 - Notas de implementacion: cubierta con `roof`/`poly`; lucernarios como franjas claras; `fill court`; concha de madera con `poly` marron.
 
 ## 28 espejo (Espejo de Agua)
-- Estado: pendiente
+- Estado: listo
 - Referencias: gran piscina/espejo de agua circular en ladrillo con anillo elevado (estilo Rogelio Salmona).
 - Notas de implementacion: `ell`/`pond` circular de agua con anillo de ladrillo (`ell` concentricas en `#ladrillo`).
 
 ## 29 capilla (Capilla Cristo Maestro y Jardines)
-- Estado: pendiente
+- Estado: listo
 - Referencias: nave con gran mural figurativo en el frontis (gable) y campanario de ladrillo perforado sobre un sendero de jardin.
 - Notas de implementacion: nave con `bldg chapel` + `mural` en el frontis; campanario en `fill brick`; `path` por el jardin.
 
 ## 30 porteria_cra45 (Porteria Carrera 45)
-- Estado: pendiente
+- Estado: en progreso
 - Referencias: acceso occidental sobre la Carrera 45.
 - Notas de implementacion: `street` vertical oeste + porteria baja; `fence`.
+- Nota: hecho con referencia general del campus (sin foto especifica aun); se refina cuando llegue una foto.
 
 ## 31 jardines26 (Jardines de la Calle 26)
-- Estado: pendiente
+- Estado: en progreso
 - Referencias: jardines y andenes junto a la Avenida El Dorado.
 - Notas de implementacion: `garden`/`trees`/`flowers` con andenes `stone`.
+- Nota: hecho con referencia general del campus (sin foto especifica aun); se refina cuando llegue una foto.
 
 ## Posgrados / Salmona (sin nodo propio aun)
 - Estado: pendiente
@@ -181,6 +195,6 @@ Estados posibles: `pendiente` -> `en progreso` -> `listo`. Todas las entradas in
 - Notas de implementacion: si se asigna a un nodo, `bldg` blanco cuadrado con patio central y `stairs` simetricas; registrar aqui cuando se decida el nodo.
 
 ## Registro y Matricula "La Perola" (hito dentro de plaza_che)
-- Estado: pendiente
+- Estado: en progreso
 - Referencias: gran techo rectangular oscuro con patio interior de ladrillo escalonado.
 - Notas de implementacion: ya aparece como `roof` oscuro "REGISTRO Y MATRICULA" en `plaza_che`; refinar con patio de ladrillo escalonado cuando llegue foto.
