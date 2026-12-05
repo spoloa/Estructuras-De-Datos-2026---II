@@ -21,6 +21,7 @@ const DROP_WEAPONS := [
 	preload("res://resources/weapons/Escopeta.tres"),
 	preload("res://resources/weapons/Bazuca.tres"),
 	preload("res://resources/weapons/Bate.tres"),
+	preload("res://resources/weapons/Machete.tres"),
 ]
 ## Bomba que se puede encontrar en el suelo.
 const DROP_BOMB: ConsumableData = preload("res://resources/consumables/BombaObjeto.tres")

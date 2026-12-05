@@ -16,7 +16,10 @@ extends RefCounted
 ##
 ## Stats que entiende el juego (las lee Player.gd a través de UpgradeManager.stat()):
 ##   armas:       damage, fire_rate, bullets_per_shot, blast_radius, melee_range,
-##                pierce (cuántos enemigos más atraviesa cada bala)
+##                pierce (cuántos enemigos más atraviesa cada bala),
+##                poison (daño por tic de la infección en cuerpo a cuerpo),
+##                poison_duration (segundos que dura la infección),
+##                poison_interval (segundos entre tic y tic; por defecto 0.5)
 ##   objetos:     heal_amount, cooldown, damage, blast_radius
 ##   habilidades: cooldown, dash_distance,
 ##                dash_phase (si es mayor que 0 el dash atraviesa balas y enemigos: "bomba de humo")
@@ -38,6 +41,10 @@ const WEAPONS: Dictionary = {
 	"Bate": [
 		{"name": "Madera maciza", "desc": "+3 de daño por golpe.", "cost": 15, "mods": {"damage": 3}},
 		{"name": "Swing amplio", "desc": "Más alcance y más cadencia.", "cost": 35, "mods": {"melee_range": 60.0, "fire_rate": 0.5}},
+	],
+	"Machete": [
+		{"name": "Filo afilado", "desc": "Más alcance y más cadencia.", "cost": 20, "mods": {"melee_range": 40.0, "fire_rate": 0.4}},
+		{"name": "Machete oxidado", "desc": "El óxido infecta a los enemigos: pierden vida con el tiempo.", "cost": 40, "mods": {"poison": 1, "poison_duration": 3.0}},
 	],
 }
 

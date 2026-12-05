@@ -543,6 +543,13 @@ func _test_upgrade_changes() -> void:
 	_check(um.stat("Dash", "dash_phase", 0.0) == 0.0, "Dash nivel 2: tampoco")
 	um._purchased["dash_3"] = true
 	_check(um.stat("Dash", "dash_phase", 0.0) > 0.0 and ((dash_base.children[0].children[0].value as UpgradeData).display_name == "Bomba de humo"), "Dash nivel 3: bomba de humo (atraviesa)")
+	var machete_base: NaryNode = tree.find(func(n: NaryNode) -> bool: return (n.value as UpgradeData).id == "machete_1")
+	um._base_nodes["Machete"] = machete_base
+	_check(um.stat("Machete", "poison", 0.0) == 0.0, "Machete: sin la mejora 3 no envenena")
+	um._purchased["machete_2"] = true
+	_check(um.stat("Machete", "poison", 0.0) == 0.0, "Machete nivel 2: el filo afilado todavía no envenena")
+	um._purchased["machete_3"] = true
+	_check(um.stat("Machete", "poison", 0.0) > 0.0 and um.stat("Machete", "poison_duration", 0.0) == 3.0, "Machete nivel 3: el óxido infecta (poison y poison_duration)")
 	um.reset()
 	_check(um.stat("Escopeta", "bullets_per_shot", 5.0) == 5.0 and um.stat("Dash", "dash_phase", 0.0) == 0.0, "reset borra las mejoras compradas")
 	um.free()

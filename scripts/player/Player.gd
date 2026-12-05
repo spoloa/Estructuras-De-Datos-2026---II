@@ -501,6 +501,12 @@ func _melee_attack() -> void:
 		var to_target: Vector2 = (target as Node2D).global_position - global_position
 		if to_target == Vector2.ZERO or absf(aim.angle_to(to_target)) <= half_arc:
 			target.take_damage(melee_damage)
+			# Machete oxidado (nivel 3): deja una infección que daña por el tiempo.
+			# Para cualquier otra arma o un Machete sin la mejora, poison vale 0 y no pasa nada.
+			var poison: int = roundi(UpgradeManager.stat(weapon.weapon_name, "poison", 0.0))
+			if poison > 0 and is_instance_valid(target as Node):
+				var poison_duration: float = UpgradeManager.stat(weapon.weapon_name, "poison_duration", 3.0)
+				PoisonEffect.apply(target as Node, poison, 0.5, poison_duration)
 
 ## Activa o desactiva el modo inmortal.
 func _activate_cheat() -> void:
