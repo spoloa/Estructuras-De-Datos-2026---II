@@ -24,7 +24,7 @@ extends Node2D
 ##   ["path", style, ancho_px, [x0,y0,x1,y1..]] sendero (stone, brick, dirt)
 ##   ["bldg", x, y, w, h, style, "rótulo", solid]  edificio (white tower brick glass heritage dome library gym chapel hospital pavilion greenhouse stand)
 ##   ["mural", x, y, w, h]  ["stairs", x, y, w, h]
-##   ["trees", x, y, w, h, cantidad, semilla]  ["tree", x, y, radio_px]
+##   ["trees", x, y, w, h, cantidad, semilla]  (arbolado con variación por instancia: tamaño y tono de copa jittereados con la semilla)  ["tree", x, y, radio_px]
 ##   ["pond", x, y, w, h]  ["fountain", x, y, radio_px]  ["statue", x, y]  ["diamond", x, y, radio_px]
 ##   ["props", kind, x, y, w, h, cantidad, semilla]  bench lamp stall bush flowers bike car
 ##   ["fence", x0, y0, x1, y1]  ["label", x, y, "texto", tamaño, alpha]
@@ -903,15 +903,25 @@ func _draw_bleachers(r: Rect2, dir: String) -> void:
 	draw_rect(r, Color(0.34, 0.34, 0.38), false, 4.0)
 
 
-func _draw_tree(c: Vector2, radius: float) -> void:
+## Un árbol en vista cenital. 'tint' desplaza el tono de la copa (variación por instancia, 0 = base)
+## y la sombra cae siempre hacia la MISMA dirección (luz desde arriba-izquierda) para coherencia.
+func _draw_tree(c: Vector2, radius: float, tint: float = 0.0) -> void:
 	draw_circle(c + Vector2(radius * 0.3, radius * 0.32), radius * 1.02, Color(0, 0, 0, 0.24))
 	# tronco
 	draw_rect(Rect2(c.x - radius * 0.1, c.y, radius * 0.2, radius * 0.5), Color(0.36, 0.25, 0.15))
-	# copa multitono
-	draw_circle(c, radius, Color(0.13, 0.33, 0.15))
-	draw_circle(c + Vector2(-radius * 0.05, -radius * 0.05), radius * 0.85, Color(0.19, 0.44, 0.20))
-	draw_circle(c + Vector2(-radius * 0.18, -radius * 0.22), radius * 0.55, Color(0.30, 0.58, 0.29))
-	draw_circle(c + Vector2(-radius * 0.3, -radius * 0.35), radius * 0.28, Color(0.42, 0.70, 0.38, 0.9))
+	# copa multitono (los tonos se aclaran/oscurecen con 'tint' para dar variedad al follaje)
+	var base := Color(0.13, 0.33, 0.15)
+	var m1 := Color(0.19, 0.44, 0.20)
+	var m2 := Color(0.30, 0.58, 0.29)
+	var hi := Color(0.42, 0.70, 0.38, 0.9)
+	if tint > 0.0:
+		base = base.lightened(tint); m1 = m1.lightened(tint); m2 = m2.lightened(tint); hi = hi.lightened(tint)
+	elif tint < 0.0:
+		base = base.darkened(-tint); m1 = m1.darkened(-tint); m2 = m2.darkened(-tint); hi = hi.darkened(-tint)
+	draw_circle(c, radius, base)
+	draw_circle(c + Vector2(-radius * 0.05, -radius * 0.05), radius * 0.85, m1)
+	draw_circle(c + Vector2(-radius * 0.18, -radius * 0.22), radius * 0.55, m2)
+	draw_circle(c + Vector2(-radius * 0.3, -radius * 0.35), radius * 0.28, hi)
 
 
 func _draw_trees(e: Array) -> void:
@@ -920,7 +930,8 @@ func _draw_trees(e: Array) -> void:
 	rng.seed = int(e[6]) * 104729 + hash(layout_key)
 	for i in int(e[5]):
 		var p := Vector2(rng.randf_range(r.position.x, r.end.x), rng.randf_range(r.position.y, r.end.y))
-		_draw_tree(p, rng.randf_range(42.0, 72.0))
+		# jitter por instancia: tamaño variado + leve desplazamiento tonal de la copa.
+		_draw_tree(p, rng.randf_range(42.0, 72.0), rng.randf_range(-0.12, 0.14))
 
 
 func _draw_statue(c: Vector2) -> void:

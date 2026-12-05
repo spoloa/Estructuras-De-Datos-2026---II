@@ -181,15 +181,25 @@ class MiniMap extends Control:
 	func _pad() -> float:
 		return 14.0 if expanded else 8.0
 
+	## Franja superior (solo modo grande): título 'CAMPUS UNAL' + rótulo N y margen lateral para O/E.
+	func _top_band() -> float:
+		return 56.0 if expanded else 0.0
+
 	func wanted_size() -> Vector2:
 		var grid: Vector2i = CampusData.grid_size()
 		var base := Vector2(grid.x, grid.y) * _cell() + Vector2(_pad(), _pad()) * 2.0
+		base.y += _top_band()
 		if expanded:
 			base.y += 96.0   # franja inferior para la leyenda
 		return base
 
 	func _center_of(room: RoomData) -> Vector2:
-		return Vector2(_pad(), _pad()) + (Vector2(room.grid_pos) + Vector2(0.5, 0.5)) * _cell()
+		return Vector2(_pad(), _pad() + _top_band()) + (Vector2(room.grid_pos) + Vector2(0.5, 0.5)) * _cell()
+
+	## Rectángulo que envuelve la cuadrícula de celdas (sin bandas de título/leyenda).
+	func _grid_rect() -> Rect2:
+		var grid: Vector2i = CampusData.grid_size()
+		return Rect2(Vector2(_pad(), _pad() + _top_band()), Vector2(grid.x, grid.y) * _cell())
 
 	## Cambia la sala actual y reconstruye la caché (ruta al jefe, etc.).
 	func set_current(id: int) -> void:
@@ -253,13 +263,46 @@ class MiniMap extends Control:
 	func _edge_key(x: int, y: int) -> String:
 		return "%d-%d" % [mini(x, y), maxi(x, y)]
 
-	## En modo grande, alterna etiquetas entre dos filas para que no se solapen en salas contiguas.
+	## En modo grande asigna a cada etiqueta un "slot" (dirección + fila) para que los nombres
+	## de salas contiguas no se solapen. Ahora la cuadrícula es densa (7x6) y dos filas no bastan:
+	## se reparten las etiquetas en 4 slots —abajo fila 0, abajo fila 1, arriba fila 0, arriba
+	## fila 1— eligiendo, por celda, el primero que no choque con el de un vecino ya colocado en la
+	## misma columna/fila visible. Es un cálculo barato hecho UNA vez en invalidate() (no por cuadro).
+	## Slots: 0 = abajo·fila0, 1 = abajo·fila1, 2 = arriba·fila0, 3 = arriba·fila1.
 	func _assign_label_slots() -> void:
+		# Recoge las salas conocidas ordenadas por celda (y luego x) para un reparto estable.
+		var ids: Array = []
 		for id in graph.node_ids():
-			if not _known.has(id):
-				continue
+			if _known.has(id):
+				ids.append(id)
+		ids.sort_custom(func(a: int, b: int) -> bool:
+			var pa: Vector2i = (graph.get_payload(a) as RoomData).grid_pos
+			var pb: Vector2i = (graph.get_payload(b) as RoomData).grid_pos
+			return pa.y < pb.y if pa.y != pb.y else pa.x < pb.x)
+		# taken[cell] -> slot ocupado, para no repetir slot en celdas adyacentes.
+		var taken: Dictionary = {}
+		for id in ids:
 			var room: RoomData = graph.get_payload(id)
-			_label_slots[id] = (room.grid_pos.x + room.grid_pos.y) % 2
+			var cell: Vector2i = room.grid_pos
+			var slot: int = 0
+			for cand in [0, 1, 2, 3]:
+				var clash: bool = false
+				# choca si un vecino ortogonal o diagonal inmediato ya usa ese slot.
+				for dx in [-1, 0, 1]:
+					for dy in [-1, 0, 1]:
+						if dx == 0 and dy == 0:
+							continue
+						var nk := Vector2i(cell.x + dx, cell.y + dy)
+						if taken.has(nk) and int(taken[nk]) == cand:
+							clash = true
+							break
+					if clash:
+						break
+				if not clash:
+					slot = cand
+					break
+			_label_slots[id] = slot
+			taken[cell] = slot
 
 	func _draw() -> void:
 		if graph == null:
@@ -270,6 +313,9 @@ class MiniMap extends Control:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.02, 0.04, 0.82))
 		draw_rect(Rect2(Vector2.ZERO, size), CampusHUD.GOLD, false, 3.0)
 		draw_rect(Rect2(Vector2(3, 3), size - Vector2(6, 6)), Color(0.8, 0.68, 0.30, 0.25), false, 1.0)
+
+		if expanded:
+			_draw_orientation()
 
 		var pulse: float = 0.5 + 0.5 * sin(Time.get_ticks_msec() / 250.0)
 
@@ -377,7 +423,9 @@ class MiniMap extends Control:
 		draw_line(c + Vector2(r * 0.55, 0), c + Vector2(r * 0.55, r * 0.5), col, w)
 		draw_line(c + Vector2(r, 0), c + Vector2(r, r * 0.35), col, w)
 
-	## Nombre de la sala sobre una placa, en una de dos filas según _label_slots (evita solapes).
+	## Nombre de la sala sobre una placa. Se coloca encima o debajo del nodo (y en una de dos filas)
+	## según el slot calculado en _assign_label_slots(), de modo que las salas contiguas no se pisen.
+	## slot: 0 = abajo·fila0, 1 = abajo·fila1, 2 = arriba·fila0, 3 = arriba·fila1.
 	func _draw_label(room: RoomData, c: Vector2, half: float) -> void:
 		var name_text: String = room.nombre_unal
 		if name_text.length() > 18:
@@ -385,10 +433,43 @@ class MiniMap extends Control:
 		var fs: int = 12
 		var text_w: float = _font.get_string_size(name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		var slot: int = int(_label_slots.get(room.id, 0))
-		var y_off: float = half + 10.0 + slot * 18.0
-		var plate := Rect2(c + Vector2(-text_w * 0.5 - 4.0, y_off - 1.0), Vector2(text_w + 8.0, fs + 6.0))
-		draw_rect(plate, Color(0.02, 0.02, 0.04, 0.78))
-		draw_string(_font, c + Vector2(-text_w * 0.5, y_off + fs), name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, CampusHUD.CREAM)
+		var above: bool = slot >= 2
+		var row: int = slot % 2
+		var plate_h: float = fs + 6.0
+		var top: float
+		if above:
+			# crece hacia arriba: fila 0 pegada al nodo, fila 1 por encima.
+			top = c.y - half - 8.0 - plate_h - row * (plate_h + 2.0)
+		else:
+			top = c.y + half + 8.0 + row * (plate_h + 2.0)
+		var plate := Rect2(Vector2(c.x - text_w * 0.5 - 4.0, top), Vector2(text_w + 8.0, plate_h))
+		draw_rect(plate, Color(0.02, 0.02, 0.04, 0.80))
+		draw_rect(plate, Color(0.8, 0.68, 0.30, 0.35), false, 1.0)
+		draw_string(_font, Vector2(c.x - text_w * 0.5, top + fs + 1.0), name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, CampusHUD.CREAM)
+
+	## Título 'CAMPUS UNAL' y brújula N/S/E/O alrededor de la cuadrícula (solo modo grande).
+	## Convención del campus: x crece OESTE→ESTE, y crece NORTE→SUR (igual que grid_pos y las puertas).
+	func _draw_orientation() -> void:
+		var gr: Rect2 = _grid_rect()
+		# Marco tenue de la cuadrícula del campus.
+		draw_rect(gr.grow(6.0), Color(0.8, 0.68, 0.30, 0.22), false, 1.0)
+		# Título centrado en la franja superior.
+		var title := "CAMPUS UNAL · BOGOTÁ"
+		var tw: float = _font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
+		draw_string(_font, Vector2((size.x - tw) * 0.5, 30.0), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, CampusHUD.GOLD)
+		# Rótulos cardinales. N arriba, S abajo, O(este) izquierda, E derecha.
+		var cx: float = gr.position.x + gr.size.x * 0.5
+		var cy: float = gr.position.y + gr.size.y * 0.5
+		var card := Color(0.70, 0.86, 1.00, 0.95)
+		_draw_cardinal("N", Vector2(cx, gr.position.y - 12.0), card)
+		_draw_cardinal("S", Vector2(cx, gr.end.y + 16.0), card)
+		_draw_cardinal("O", Vector2(gr.position.x - 14.0, cy), card)
+		_draw_cardinal("E", Vector2(gr.end.x + 14.0, cy), card)
+
+	## Dibuja una letra cardinal centrada en 'at'.
+	func _draw_cardinal(letter: String, at: Vector2, col: Color) -> void:
+		var sz: Vector2 = _font.get_string_size(letter, HORIZONTAL_ALIGNMENT_LEFT, -1, 18)
+		draw_string(_font, at - sz * 0.5 + Vector2(0, sz.y * 0.5), letter, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, col)
 
 	## Leyenda (solo modo grande): color + glifo = significado.
 	func _draw_legend() -> void:
