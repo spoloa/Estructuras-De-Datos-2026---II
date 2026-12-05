@@ -90,8 +90,10 @@ func try_drop(source: Node2D) -> void:
 	item.set_deferred("global_position", position)
 
 
-## Arma de recompensa por limpiar una sala: una que el jugador todavía no tenga o, si ya las tiene
-## todas (regla temporal hasta que haya más armas), cualquiera: así se repiten sin errores.
+## Arma de recompensa por limpiar una sala: una que el jugador todavía no tenga.
+## Regla: una de cada arma como máximo. Si el jugador ya tiene TODAS las armas del pool
+## (no falta ninguna), devuelve null para que no salgan armas repetidas; CampusRun lo trata
+## como "sin recompensa de arma" y no genera nada.
 func pick_reward_weapon(player: Player) -> WeaponData:
 	var missing: Array[WeaponData] = []
 	for w in DROP_WEAPONS:
@@ -99,7 +101,7 @@ func pick_reward_weapon(player: Player) -> WeaponData:
 			missing.append(w)
 	if not missing.is_empty():
 		return missing.pick_random()
-	return DROP_WEAPONS.pick_random()
+	return null
 
 
 ## Elige al azar un arma de DROP_WEAPONS que el jugador todavía no tenga.

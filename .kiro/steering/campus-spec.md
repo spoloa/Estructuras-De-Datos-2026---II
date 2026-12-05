@@ -304,3 +304,14 @@ vidrio para la Biblioteca Central y los lucernarios del coliseo.
 Los colores concretos de cada `fill`/`bldg`/`roof`/`building2` estan definidos en los
 metodos `_draw_*` de RoomMap.gd; al rellenar `#fill`/`#edge`/`#base`/`#stripe`/`#cuerpo`
 usa hex coherentes con esta paleta.
+
+## Nota de armas: mecanica del Machete (Tarea A)
+
+No afecta al dibujo del mapa; se anota aqui como referencia persistente del combate. El
+**Machete** dejo de ser un clon del Bate: es un arma de **cortes rapidos** (mayor cadencia,
+menor alcance/arco que el Bate) con **daño por tiempo**. Cada golpe aplica primero
+**sangrado (rojo)** que luego pasa a **veneno (verde)** mediante `PoisonEffect`, ahora
+parametrizable (color/daño/intervalo) y retrocompatible (`PoisonEffect.apply`). `Player._melee_attack`
+aplica este DoT solo al Machete, leyendo los stats por `weapon_name` via `UpgradeManager.stat`,
+sin afectar al Bate ni a las demas armas. Fuente de verdad: `resources/weapons/Machete.tres`,
+`scripts/upgrades/UpgradeCatalog.gd` y `scripts/effects/PoisonEffect.gd`.

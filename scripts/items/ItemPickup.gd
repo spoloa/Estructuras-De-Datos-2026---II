@@ -19,8 +19,8 @@ signal picked_up(item: ItemPickup)
 @export var weapon: WeaponData
 ## Habilidad que entrega (solo para ABILITY).
 @export var ability: AbilityData
-## Si es true, el arma se puede recoger aunque el jugador ya la tenga (recompensas de sala:
-## cuando ya tiene todas las armas disponibles, se repiten sin bloquearse).
+## Bandera auxiliar para otros usos. NOTA: para WEAPON ya NO permite recoger un arma repetida:
+## la regla "una de cada arma como máximo" aplica siempre (ver _on_body_entered rama WEAPON).
 @export var allow_duplicate: bool = false
 
 ## Ítems que hay en el suelo (o a punto de ponerse). Sirve para que no haya dos armas ni dos
@@ -163,8 +163,10 @@ func _on_body_entered(body: Node2D) -> void:
 			if consumable == null or not player.add_consumable(consumable):
 				return
 		Kind.WEAPON:
-			if weapon == null or (player.inventory.contains(weapon) and not allow_duplicate):
-				return  # no repetir armas (usa DynamicArray.contains), salvo las recompensas de sala
+			# Una de cada arma como máximo: si el jugador ya la tiene, NUNCA se agrega (aunque
+			# allow_duplicate sea true). El bloqueo por inventory.contains(weapon) aplica siempre.
+			if weapon == null or player.inventory.contains(weapon):
+				return  # no repetir armas (usa DynamicArray.contains)
 			player.add_weapon(weapon)
 			_remove_duplicates()
 		Kind.ABILITY:

@@ -17,80 +17,108 @@ import zipfile
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ZIP_NAME = "mapas_unal_update.zip"
 
-# Conjunto de instalacion: TODOS los archivos fuente/doc que esta tanda de cambios
-# (origin/main..HEAD) modifico y que un usuario necesita tener en su proyecto. El zip
-# se descomprime ENCIMA del proyecto y reemplaza archivos, asi que debe traer cada
-# archivo cambiado durante toda la tanda, no solo el ultimo feature:
-#   - CampusData.gd    : celdas/geografia corregidas de los 32 nodos segun el mapa oficial UNAL.
-#   - CampusLayouts.gd : arte interior de las 32 salas realineado (senderos solo a vecinos reales, lados muertos cerrados).
-#   - CampusHUD.gd     : minimapa con brujula N/S/E/O y etiquetas sin solape.
-#   - RoomMap.gd       : arbolado con variacion por instancia (tono/tamano).
-#   - los 3 docs de steering actualizados.
+# Conjunto de instalacion: TODOS los archivos fuente/doc/recurso que esta tanda de cambios
+# modifico y que un usuario necesita tener en su proyecto. El zip se descomprime ENCIMA del
+# proyecto y reemplaza archivos, asi que debe traer cada archivo cambiado durante toda la tanda
+# (las 3 tareas), no solo el ultimo feature:
+#   TAREA A (mecanica del Machete, distinto del Bate: cortes rapidos + sangrado->veneno):
+#     - resources/weapons/Machete.tres       : stats base nuevos del Machete.
+#     - scripts/weapons/WeaponData.gd         : campos de arma (defaults retrocompatibles).
+#     - scripts/upgrades/UpgradeCatalog.gd    : arbol de mejoras del Machete rediseñado.
+#     - scripts/player/Player.gd              : _melee_attack aplica la mecanica nueva por arma.
+#     - scripts/effects/PoisonEffect.gd       : DoT parametrizable (sangrado rojo -> veneno verde).
+#     - scripts/data_structures/test_structures.gd : aserciones del Machete acordes a los stats nuevos.
+#   TAREA B (puertas tapadas => nodos inalcanzables: liberar el hueco de puerta):
+#     - scripts/world/CampusLayouts.gd        : solids fuera de las 4 bandas de hueco en las 32 salas.
+#     - scripts/world/RoomMap.gd              : recorte de colision en las 4 bandas de hueco.
+#   TAREA C (una de cada arma como maximo: sin recompensas duplicadas):
+#     - scripts/items/ItemDrop.gd             : pick_reward_weapon devuelve null con inventario completo.
+#     - scripts/items/ItemPickup.gd           : WEAPON bloquea siempre recoger un arma repetida.
+#     - scripts/world/CampusRun.gd            : _spawn_weapon_reward ya no usa allow_duplicate.
+#   TANDA PREVIA (siguen vigentes, parte de la instalacion):
+#     - scripts/world/CampusData.gd, scripts/world/CampusHUD.gd y los 3 docs de steering.
 # NO se incluyen tools/make_update_zip.py ni el propio zip (no son parte de la instalacion).
 FILES = [
-    "scripts/world/CampusData.gd",
+    # Tarea A (Machete)
+    "resources/weapons/Machete.tres",
+    "scripts/weapons/WeaponData.gd",
+    "scripts/upgrades/UpgradeCatalog.gd",
+    "scripts/player/Player.gd",
+    "scripts/effects/PoisonEffect.gd",
+    "scripts/data_structures/test_structures.gd",
+    # Tarea B (puertas / huecos de puerta)
     "scripts/world/CampusLayouts.gd",
-    "scripts/world/CampusHUD.gd",
     "scripts/world/RoomMap.gd",
+    # Tarea C (armas de recompensa sin duplicados)
+    "scripts/items/ItemDrop.gd",
+    "scripts/items/ItemPickup.gd",
+    "scripts/world/CampusRun.gd",
+    # Tanda previa (siguen vigentes)
+    "scripts/world/CampusData.gd",
+    "scripts/world/CampusHUD.gd",
     ".kiro/steering/campus-nodos.md",
     ".kiro/steering/campus-spec.md",
     ".kiro/steering/campus-referencias.md",
 ]
 
 LEEME = """\
-Actualizacion de mapas de la UNAL (celdas corregidas + arte realineado + minimapa)
-==================================================================================
+Actualizacion del roguelike UNAL (Machete nuevo + puertas liberadas + sin armas duplicadas)
+===========================================================================================
 
 Como instalar: descomprime este zip dentro de la carpeta del proyecto (donde
 esta project.godot) y acepta reemplazar los archivos; vuelve a abrir el proyecto
 en Godot 4.7 y pulsa F5.
 
-Que trae este zip (todos los cambios de esta tanda)
----------------------------------------------------
-- scripts/world/CampusData.gd
-    Se corrigieron las CELDAS y la GEOGRAFIA de los 32 nodos segun el mapa
-    oficial de la UNAL: cada nodo quedo en la celda y con los vecinos que
-    corresponden a su ubicacion real, y se refresco la prosa de descripciones /
-    orientacion y el mapa ASCII de la reticula. icn (Instituto de Ciencias
-    Naturales / Biologia) se MANTUVO en (1,1): queda en el cluster
-    occidental-norte, contiguo a medicina (que linda con veterinaria y agrarias),
-    que es donde Biologia/ICN se ubica en el campus real entre arbolado denso,
-    asi que la celda es coherente.
-- scripts/world/CampusLayouts.gd
-    Se realineo el ARTE INTERIOR de las 32 salas para que los senderos/accesos de
-    cada sala lleguen SOLO a los bordes que tienen un vecino real y los lados
-    muertos (sin vecino) queden visualmente CERRADOS con edificios, muros o
-    arbolado. Antes el eje central (cruz de senderos) llegaba a los cuatro bordes
-    en todas las salas aunque no hubiera puerta; ahora cada sala "abre" exactamente
-    por los lados N/S/E/O que corresponden a sus vecinos ortogonales (ver
-    campus-nodos.md). El corredor central de combate sigue libre de solidos: el
-    jugador puede cruzar y disparar por el centro, y los cierres van en el
-    perimetro. No se renombro ninguna clave de layout.
-- scripts/world/CampusHUD.gd
-    Minimapa mejorado: se agrego una BRUJULA N/S/E/O (O a la izquierda/oeste, E a
-    la derecha/este) y las ETIQUETAS de los nodos ahora se reparten en varios
-    slots para que NO se solapen en la reticula mas densa. El calculo de posicion
-    de etiquetas se hace al invalidar (no por frame), conservando el cacheo y la
-    API publica (bind/set_room/set_keys/refresh/enter_boss_mode).
-- scripts/world/RoomMap.gd
-    Arbolado con VARIACION POR INSTANCIA (tono y tamano), para que el bosque y las
-    zonas verdes se vean menos repetitivos. Las firmas publicas
-    (campus_rect/campus_walk_rect/setup) y las constantes FULL_SIZE/BORDER/CENTER
-    no cambiaron.
-- .kiro/steering/campus-nodos.md
-    Catalogo de nodos: la tabla por nodo indica celda, vecinos y que LADOS
-    (N/S/E/O) abre cada sala tras la realineacion, consistente con el volcado del
-    validador. Se conserva el mapa ASCII de la reticula y el credito al mapa
-    oficial de la UNAL.
-- .kiro/steering/campus-spec.md
-    La gramatica del DSL no cambio (no se agrego ningun tipo nuevo); solo se anoto
-    que los layouts ahora son "neighbor-aware" (abren solo por los lados con
-    vecino real).
-- .kiro/steering/campus-referencias.md
-    Registro de referencias/estado por nodo: la nota "Esta iteracion" describe la
-    realineacion del arte interior (abre solo a vecinos reales, lados muertos
-    cerrados) y las mejoras del minimapa/arbolado, y deja la justificacion de
-    mantener icn en (1,1).
+Que trae este zip (las 3 tareas de esta tanda)
+----------------------------------------------
+
+TAREA A - Mecanica nueva del Machete (distinto del Bate)
+    El Machete dejo de ser un clon del Bate. Ahora es un arma de CORTES RAPIDOS
+    con DAÑO POR TIEMPO: cada golpe aplica SANGRADO que luego pasa a VENENO.
+    - resources/weapons/Machete.tres
+        Stats base nuevos, diferenciados del Bate (cadencia/alcance/daño propios).
+    - scripts/weapons/WeaponData.gd
+        Campos de arma necesarios para la mecanica, con defaults retrocompatibles
+        (las demas armas no cambian).
+    - scripts/upgrades/UpgradeCatalog.gd
+        Arbol de mejoras del Machete (niveles 2 y 3) rediseñado y documentado.
+    - scripts/player/Player.gd
+        _melee_attack aplica la mecanica nueva segun el arma, sin afectar al Bate
+        ni a las demas armas.
+    - scripts/effects/PoisonEffect.gd
+        DoT parametrizable (sangrado rojo -> veneno verde). PoisonEffect.apply se
+        mantiene retrocompatible.
+    - scripts/data_structures/test_structures.gd
+        Aserciones del Machete ajustadas a los stats nuevos (sin trampas).
+
+TAREA B - Puertas tapadas => nodos inalcanzables (corregido)
+    Habia edificios/solidos que caian sobre el hueco de la puerta y bloqueaban el
+    paso, dejando nodos a los que no se podia llegar. No era a proposito: se corrigio.
+    - scripts/world/CampusLayouts.gd
+        Se liberaron las 4 bandas de hueco de puerta (N/S/E/O) en las 32 salas:
+        ningun solido invade el hueco por donde pasa el jugador.
+    - scripts/world/RoomMap.gd
+        Defensa en profundidad: _build_collisions recorta/omite la colision en las
+        4 bandas de hueco. Firmas publicas (campus_rect/campus_walk_rect/setup) sin
+        cambios.
+
+TAREA C - Una de cada arma como maximo (sin recompensas duplicadas)
+    Antes se podian acumular copias de la misma arma (p.ej. 3 escopetas). Ahora si
+    ya tienes un arma no puedes conseguir otra igual.
+    - scripts/items/ItemDrop.gd
+        pick_reward_weapon devuelve null cuando el jugador ya tiene TODAS las armas
+        del pool (ya no repite con pick_random).
+    - scripts/items/ItemPickup.gd
+        Al recoger un arma, si ya la tienes NUNCA se agrega (el bloqueo por
+        inventario aplica siempre para WEAPON, aunque allow_duplicate sea true).
+    - scripts/world/CampusRun.gd
+        _spawn_weapon_reward ya no marca allow_duplicate para las armas; con el
+        inventario completo no genera arma.
+
+TANDA PREVIA (siguen vigentes, incluidos para una instalacion completa)
+    - scripts/world/CampusData.gd  : celdas/geografia de los 32 nodos segun el mapa oficial UNAL.
+    - scripts/world/CampusHUD.gd   : minimapa con brujula N/S/E/O y etiquetas sin solape.
+    - .kiro/steering/campus-nodos.md, campus-spec.md, campus-referencias.md : documentacion.
 
 Nota: cada archivo se guarda con su ruta relativa al proyecto, asi que al
 descomprimir sobre la carpeta del proyecto cada archivo cae en su lugar.

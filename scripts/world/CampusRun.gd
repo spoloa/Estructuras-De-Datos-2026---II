@@ -400,8 +400,8 @@ func _spawn_weapon_reward(room: RoomData, pos: Vector2) -> void:
 	var item := ItemPickup.new()
 	item.kind = ItemPickup.Kind.WEAPON
 	item.weapon = weapon
-	# Regla temporal: si el jugador ya tiene todas las armas, la recompensa se puede repetir.
-	item.allow_duplicate = true
+	# Una de cada arma como máximo: si el jugador ya las tiene todas, pick_reward_weapon
+	# devuelve null (arriba) y no se genera arma. No se marca allow_duplicate para no repetir.
 	item.picked_up.connect(_on_reward_picked.bind(room))
 	item.add_child(RewardGlow.new())
 	ItemPickup.register(item)
