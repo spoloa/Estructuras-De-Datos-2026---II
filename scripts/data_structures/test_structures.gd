@@ -523,7 +523,8 @@ func _test_ranking_limit() -> void:
 		n.free()
 
 
-## Mejoras cambiadas: escopeta (cadencia y doble cañón) y dash nivel 3 (bomba de humo).
+## Mejoras cambiadas: escopeta (cadencia y doble cañón), dash nivel 3 (bomba de humo)
+## y machete (sangrado de base/nivel 2 que el nivel 3 "oxidado" convierte en veneno).
 func _test_upgrade_changes() -> void:
 	var tree: NaryTree = UpgradeCatalog.build_tree()
 	var um: Node = UpgradeManagerScript.new()
@@ -545,11 +546,14 @@ func _test_upgrade_changes() -> void:
 	_check(um.stat("Dash", "dash_phase", 0.0) > 0.0 and ((dash_base.children[0].children[0].value as UpgradeData).display_name == "Bomba de humo"), "Dash nivel 3: bomba de humo (atraviesa)")
 	var machete_base: NaryNode = tree.find(func(n: NaryNode) -> bool: return (n.value as UpgradeData).id == "machete_1")
 	um._base_nodes["Machete"] = machete_base
-	_check(um.stat("Machete", "poison", 0.0) == 0.0, "Machete: sin la mejora 3 no envenena")
+	# El Machete ya sangra de base (bleed=1 en el .tres, que aquí pasamos como default) pero no envenena.
+	_check(um.stat("Machete", "bleed", 1.0) == 1.0 and um.stat("Machete", "poison", 0.0) == 0.0, "Machete base: sangra (bleed=1) pero no envenena")
 	um._purchased["machete_2"] = true
-	_check(um.stat("Machete", "poison", 0.0) == 0.0, "Machete nivel 2: el filo afilado todavía no envenena")
+	# Nivel 2 'Sangría': refuerza el sangrado (bleed 1->2) sin envenenar todavía.
+	_check(um.stat("Machete", "bleed", 1.0) == 2.0 and um.stat("Machete", "poison", 0.0) == 0.0, "Machete nivel 2 (Sangría): más sangrado (bleed=2), aún sin veneno")
 	um._purchased["machete_3"] = true
-	_check(um.stat("Machete", "poison", 0.0) > 0.0 and um.stat("Machete", "poison_duration", 0.0) == 3.0, "Machete nivel 3: el óxido infecta (poison y poison_duration)")
+	# Nivel 3 'Machete oxidado': el DoT sube a veneno potenciado (poison y poison_duration mayores que antes).
+	_check(um.stat("Machete", "poison", 0.0) == 2.0 and um.stat("Machete", "poison_duration", 0.0) == 4.0, "Machete nivel 3 (oxidado): el óxido infecta (poison=2, poison_duration=4.0)")
 	um.reset()
 	_check(um.stat("Escopeta", "bullets_per_shot", 5.0) == 5.0 and um.stat("Dash", "dash_phase", 0.0) == 0.0, "reset borra las mejoras compradas")
 	um.free()

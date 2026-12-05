@@ -17,7 +17,10 @@ extends RefCounted
 ## Stats que entiende el juego (las lee Player.gd a través de UpgradeManager.stat()):
 ##   armas:       damage, fire_rate, bullets_per_shot, blast_radius, melee_range,
 ##                pierce (cuántos enemigos más atraviesa cada bala),
-##                poison (daño por tic de la infección en cuerpo a cuerpo),
+##                bleed (daño por tic del SANGRADO rojo del Machete en cuerpo a cuerpo),
+##                bleed_duration (segundos que dura el sangrado),
+##                bleed_interval (segundos entre tic y tic del sangrado; por defecto 0.5),
+##                poison (daño por tic de la infección/veneno verde en cuerpo a cuerpo),
 ##                poison_duration (segundos que dura la infección),
 ##                poison_interval (segundos entre tic y tic; por defecto 0.5)
 ##   objetos:     heal_amount, cooldown, damage, blast_radius
@@ -43,8 +46,8 @@ const WEAPONS: Dictionary = {
 		{"name": "Swing amplio", "desc": "Más alcance y más cadencia.", "cost": 35, "mods": {"melee_range": 60.0, "fire_rate": 0.5}},
 	],
 	"Machete": [
-		{"name": "Filo afilado", "desc": "Más alcance y más cadencia.", "cost": 20, "mods": {"melee_range": 40.0, "fire_rate": 0.4}},
-		{"name": "Machete oxidado", "desc": "El óxido infecta a los enemigos: pierden vida con el tiempo.", "cost": 40, "mods": {"poison": 1, "poison_duration": 3.0}},
+		{"name": "Sangría", "desc": "Los cortes sangran más: +1 de daño por tic y duran más.", "cost": 20, "mods": {"bleed": 1, "bleed_duration": 1.5}},
+		{"name": "Machete oxidado", "desc": "El óxido infecta la herida: el sangrado se vuelve veneno y pierden mucha más vida con el tiempo.", "cost": 45, "mods": {"poison": 2, "poison_duration": 4.0}},
 	],
 }
 

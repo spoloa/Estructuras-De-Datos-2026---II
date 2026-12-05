@@ -501,13 +501,23 @@ func _melee_attack() -> void:
 		var to_target: Vector2 = (target as Node2D).global_position - global_position
 		if to_target == Vector2.ZERO or absf(aim.angle_to(to_target)) <= half_arc:
 			target.take_damage(melee_damage)
-			# Machete oxidado (nivel 3): deja una infección que daña por el tiempo.
-			# Para cualquier otra arma o un Machete sin la mejora, poison vale 0 y no pasa nada.
-			var poison: int = roundi(UpgradeManager.stat(weapon.weapon_name, "poison", 0.0))
-			if poison > 0 and is_instance_valid(target as Node):
-				var poison_duration: float = UpgradeManager.stat(weapon.weapon_name, "poison_duration", 3.0)
-				var poison_interval: float = UpgradeManager.stat(weapon.weapon_name, "poison_interval", 0.5)
-				PoisonEffect.apply(target as Node, poison, poison_interval, poison_duration)
+			# Daño por el tiempo del Machete: sangrado (rojo) de base/nivel 2 que el
+			# "Machete oxidado" (nivel 3) convierte en veneno/infección (verde) más fuerte.
+			# Para cualquier otra arma, poison y bleed valen 0 y no pasa nada.
+			if is_instance_valid(target as Node):
+				var poison: int = roundi(UpgradeManager.stat(weapon.weapon_name, "poison", 0.0))
+				if poison > 0:
+					# El veneno prevalece sobre el sangrado (es la cúspide del DoT).
+					var poison_duration: float = UpgradeManager.stat(weapon.weapon_name, "poison_duration", 3.0)
+					var poison_interval: float = UpgradeManager.stat(weapon.weapon_name, "poison_interval", 0.5)
+					PoisonEffect.apply(target as Node, poison, poison_interval, poison_duration, PoisonEffect.POISON_TINT, PoisonEffect.POISON_LABEL)
+				else:
+					# Sin veneno: si el arma sangra (Machete), deja un DoT rojo.
+					var bleed: int = roundi(UpgradeManager.stat(weapon.weapon_name, "bleed", weapon.bleed))
+					var bleed_duration: float = UpgradeManager.stat(weapon.weapon_name, "bleed_duration", weapon.bleed_duration)
+					if bleed > 0 and bleed_duration > 0.0:
+						var bleed_interval: float = UpgradeManager.stat(weapon.weapon_name, "bleed_interval", weapon.bleed_interval)
+						PoisonEffect.apply(target as Node, bleed, bleed_interval, bleed_duration, PoisonEffect.BLEED_TINT, "¡SANGRADO!")
 
 ## Activa o desactiva el modo inmortal.
 func _activate_cheat() -> void:

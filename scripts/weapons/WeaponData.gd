@@ -42,3 +42,12 @@ enum AttackType { PROJECTILE, MELEE }
 @export var melee_range: float = 110.0
 ## Ancho del golpe en grados, centrado hacia donde apunta el mouse (360 = alrededor del jugador).
 @export var melee_arc_degrees: float = 140.0
+
+@export_group("Sangrado (machete)")
+## Daño por tic del SANGRADO que deja el golpe (DoT rojo). 0 = el arma no causa sangrado.
+## Solo el Machete lo trae > 0; las demás armas lo dejan en 0 y nunca sangran.
+@export var bleed: int = 0
+## Segundos que dura el sangrado. 0 = no hay sangrado (aunque bleed fuese > 0).
+@export var bleed_duration: float = 0.0
+## Segundos entre tic y tic del sangrado (por defecto medio segundo).
+@export var bleed_interval: float = 0.5

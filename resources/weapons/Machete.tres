@@ -6,9 +6,12 @@
 [resource]
 script = ExtResource("1_weapon")
 weapon_name = "Machete"
-damage = 4
-fire_rate = 1.6
+damage = 3
+fire_rate = 3.2
 icon = ExtResource("1_i4ffu")
 attack_type = 1
-melee_range = 170.0
-melee_arc_degrees = 120.0
+melee_range = 150.0
+melee_arc_degrees = 80.0
+bleed = 1
+bleed_duration = 2.0
+bleed_interval = 0.5
