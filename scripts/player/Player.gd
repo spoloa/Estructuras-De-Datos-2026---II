@@ -43,11 +43,11 @@ var weapon: WeaponData  # arma equipada actualmente
 ## Inventario de armas: arreglo dinámico propio (ver DynamicArray.gd).
 var inventory: DynamicArray = DynamicArray.new()
 # --- SISTEMA DE TRUCOS (GTA STYLE) ---
-var is_invincible: bool = false
+var is_invincible: bool = true
 var _cheat_buffer: String = ""
-const CHEAT_CODE: String = "polomaricon"
-const CHEAT_BOSS: String = "tanqueta"
-const CHEAT_MAX: String = "maxitems"
+const CHEAT_CODE: String = "polohp"
+const CHEAT_BOSS: String = "tanqeta"
+const CHEAT_MAX: String = "op"
 # -------------------------------------
 ## Objetos usables que lleva el jugador (ej. corazón con cooldown).
 var consumables: Array[ConsumableData] = []
