@@ -17,6 +17,12 @@ RoomMap los ordena por la capa de `LAYERS` y los dibuja en `_draw`.
 > en el perimetro (`building2`/`roof`/`poly`) o con arbolado (`trees`). El corredor
 > central de combate sigue libre de solidos (ver "Regla de oro" mas abajo). Los lados
 > abiertos por nodo estan tabulados en `campus-nodos.md` (columna "abre (lados)").
+>
+> **Correccion (Tarea B):** como el mapa es procedural y puede conectar por cualquier
+> lado, el **hueco de puerta** (centro de cada pared) debe quedar libre de solidos en los
+> **4 lados de TODAS las salas**, aunque ese lado sea hoy un "lado muerto". Los cierres de
+> borde se hacen ahora **dejando paso central** (edificios partidos en dos alas o
+> retranqueados). Ver "Regla del HUECO DE PUERTA" mas abajo.
 
 ## Lienzo y medidas (constantes de RoomMap.gd)
 
@@ -239,6 +245,42 @@ Borde de arboles (coordenadas normalizadas 0..1) en `zona_deportiva`:
 **Regla de oro**: NUNCA pongas una forma solida (`bldg/roof/poly/ell` con `solid = true`)
 sobre el corredor caminable central. El jugador debe poder cruzar y disparar por el centro;
 los solidos van en los bordes/perimetro. Los edificios decorativos se dejan con `solid = false`.
+
+### Regla del HUECO DE PUERTA (door gap)
+
+`CampusRun._build_doors` coloca cada puerta en el **centro de una pared** de la zona
+caminable (`door.setup(dir, campus_walk_rect(), ...)` -> `edge = centro + dir * size * 0.5`).
+El mapa es **procedural**: cualquier sala puede conectar por N/S/E/O con su vecino de la
+cuadricula de `CampusData.gd`. El panel solido de la `Door` se desactiva al abrir, pero la
+colision de un `solid=true` encima de ese centro **no** se desactiva nunca: taparia la puerta
+y dejaria el nodo vecino inalcanzable.
+
+Por eso **ningun `solid=true` puede invadir las 4 bandas de hueco de puerta en ninguna sala**
+(los decorativos `solid=false` si pueden). Bandas, normalizadas a `FULL_SIZE` (fuente de
+verdad: `.agents/tasks/_probe_doorgaps.py`):
+
+```
+arriba  x[0.42, 0.58]  y[0.09375, 0.21375]
+abajo   x[0.42, 0.58]  y[0.78625, 0.90625]
+izq     y[0.42, 0.58]  x[0.05357, 0.17357]
+der     y[0.42, 0.58]  x[0.77286, 0.94643]
+```
+
+Para cerrar un lado con arte UNAL sin tapar la puerta: **parte el edificio en dos alas**
+dejando el paso central libre (ej. `uriel`, `ancizar`, `biblioteca`, `auditorio`,
+`ingenieria`), o **retranquealo a la esquina / reducelo** (ej. `capilla`, `porteria_26`), o
+marcalo `solid=false` si era decorativo. Deja un margen (termina el ala izquierda en
+`<= 0.41` y empieza la derecha en `>= 0.59`) para no quedar justo en el borde de la banda.
+
+**Defensa en profundidad** (`RoomMap._build_collisions`): aunque un layout regrese, al
+construir la colision de cada solido **rectangular** se recorta la parte que cae dentro de
+una banda (`_subtract_gaps` / `_subtract_one`), partiendo el rect en los sub-rects de fuera.
+Las 4 paredes perimetrales en anillo **no** se recortan. Para `poly`/`ell` el recorte
+rectangular no aplica: su hueco se garantiza solo en el layout.
+
+Verificacion: `python3 .agents/tasks/_probe_doorgaps.py` -> `0 intrusion(s) found`, y el
+validador `.agents/tasks/task-machete-doors-dupes/validate_layouts.py` chequea por sala las
+4 bandas y la consistencia del hueco entre celdas vecinas de `CampusData`.
 
 ## Paleta unificada y estilo
 

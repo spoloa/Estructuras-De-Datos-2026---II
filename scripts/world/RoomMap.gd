@@ -100,6 +100,82 @@ func get_walk_rect_local() -> Rect2:
 
 
 # ------------------------------------------------------------------ colisiones
+#
+## HUECO DE PUERTA (door gap) — regla de colisión y defensa en profundidad.
+##
+## CampusRun coloca cada puerta en el CENTRO de una pared de la zona caminable; el mapa es
+## procedural y puede conectar por cualquiera de los 4 lados con el vecino. Si un elemento
+## solid=true cae encima de ese centro, su colisión (que NUNCA se desactiva, a diferencia del
+## panel de la Door) tapa la puerta y deja el nodo vecino inalcanzable.
+##
+## Por eso _build_collisions NO debe poner colisión dentro de las 4 bandas de hueco de puerta.
+## Primera línea de defensa: los layouts de CampusLayouts dejan esos huecos libres de sólidos.
+## Segunda línea (ESTA función): al construir la colisión de cada sólido RECTANGULAR
+## (bldg/building2/greenroof/sawtooth/metalroof/roof), se RECORTA la parte que cae dentro de una
+## banda de hueco partiéndola en los sub-rects que quedan fuera (_subtract_gaps). Un sólido que
+## cruce el hueco se parte en dos dejando paso central; uno que sólo lo roce se reduce.
+## Las 4 PAREDES PERIMETRALES en anillo NO se recortan (son el borde de la sala, no tapan puertas:
+## el hueco de la puerta queda por dentro de ellas, donde la Door abre su propio panel).
+## Para poly/ell (formas libres) el recorte rectangular no aplica; su hueco se garantiza sólo en
+## el layout (CampusLayouts) y el validador Python lo verifica.
+##
+## Geometría de las bandas (idéntica al probe _probe_doorgaps.py), normalizada a map_size:
+##   arriba  x[0.42,0.58] y[0.09375,0.21375]   abajo x[0.42,0.58] y[0.78625,0.90625]
+##   izq     y[0.42,0.58] x[0.05357,0.17357]   der   y[0.42,0.58] x[0.77286,0.94643]
+
+## Las 4 bandas de hueco de puerta en coordenadas LOCALES (px = normalizado * map_size).
+func _door_gap_bands() -> Array:
+	var bl: float = BORDER.x / FULL_SIZE.x          # 0.05357 borde izq normalizado
+	var bt: float = BORDER.y / FULL_SIZE.y          # 0.09375 borde sup normalizado
+	var depth := Vector2(0.12 * map_size.x, 0.12 * map_size.y)
+	var lat0: float = 0.42
+	var lat1: float = 0.58
+	var top: float = bt * map_size.y
+	var bottom: float = (1.0 - bt) * map_size.y
+	var left: float = bl * map_size.x
+	var right: float = (1.0 - bl) * map_size.x
+	return [
+		Rect2(lat0 * map_size.x, top, (lat1 - lat0) * map_size.x, depth.y),
+		Rect2(lat0 * map_size.x, bottom - depth.y, (lat1 - lat0) * map_size.x, depth.y),
+		Rect2(left, lat0 * map_size.y, depth.x, (lat1 - lat0) * map_size.y),
+		Rect2(right - depth.x, lat0 * map_size.y, depth.x, (lat1 - lat0) * map_size.y),
+	]
+
+
+## Resta las bandas de hueco a un rect sólido y devuelve los sub-rects que quedan FUERA de todas
+## las bandas. Recorta banda a banda: cada paso parte los rects vigentes en los trozos que no
+## solapan con esa banda. Así un edificio que cruza el hueco central queda partido en dos alas.
+func _subtract_gaps(r: Rect2, bands: Array) -> Array:
+	var pieces: Array = [r]
+	for band in bands:
+		var next: Array = []
+		for p in pieces:
+			next.append_array(_subtract_one(p, band))
+		pieces = next
+	return pieces
+
+
+## Resta un solo rect (band) de otro (r). Devuelve [r] si no se solapan; si se solapan, devuelve
+## los trozos de r fuera de band (hasta 4: izquierda, derecha, arriba, abajo de la intersección).
+func _subtract_one(r: Rect2, band: Rect2) -> Array:
+	var inter: Rect2 = r.intersection(band)
+	if inter.size.x <= 0.0 or inter.size.y <= 0.0:
+		return [r]
+	var out: Array = []
+	# franja izquierda
+	if inter.position.x > r.position.x:
+		out.append(Rect2(r.position.x, r.position.y, inter.position.x - r.position.x, r.size.y))
+	# franja derecha
+	if inter.end.x < r.end.x:
+		out.append(Rect2(inter.end.x, r.position.y, r.end.x - inter.end.x, r.size.y))
+	# franja superior (sólo en la banda central x de la intersección)
+	if inter.position.y > r.position.y:
+		out.append(Rect2(inter.position.x, r.position.y, inter.size.x, inter.position.y - r.position.y))
+	# franja inferior
+	if inter.end.y < r.end.y:
+		out.append(Rect2(inter.position.x, inter.end.y, inter.size.x, r.end.y - inter.end.y))
+	return out
+
 
 func _build_collisions(elements: Array) -> void:
 	var body := StaticBody2D.new()
@@ -109,26 +185,29 @@ func _build_collisions(elements: Array) -> void:
 	add_child(body)
 	var walk: Rect2 = get_walk_rect_local()
 	var t: float = 400.0
-	var specs: Array = [
+	# Paredes perimetrales en anillo: SIEMPRE, sin recorte.
+	var walls: Array = [
 		Rect2(walk.position.x - t, walk.position.y - t, walk.size.x + t * 2.0, t),
 		Rect2(walk.position.x - t, walk.end.y, walk.size.x + t * 2.0, t),
 		Rect2(walk.position.x - t, walk.position.y, t, walk.size.y),
 		Rect2(walk.end.x, walk.position.y, t, walk.size.y),
 	]
+	# Sólidos rectangulares: se recortan contra las bandas de hueco de puerta.
+	var solids: Array = []
 	for e in elements:
 		var kind: String = String(e[0])
 		if kind == "bldg" and bool(e[7]):
-			specs.append(_rect(e, 1))
+			solids.append(_rect(e, 1))
 		elif kind == "building2" and bool(e[10]):
-			specs.append(_rect(e, 1))
+			solids.append(_rect(e, 1))
 		elif kind == "greenroof" and bool(e[6]):
-			specs.append(_rect(e, 1))
+			solids.append(_rect(e, 1))
 		elif kind == "sawtooth" and bool(e[6]):
-			specs.append(_rect(e, 1))
+			solids.append(_rect(e, 1))
 		elif kind == "metalroof" and bool(e[7]):
-			specs.append(_rect(e, 1))
+			solids.append(_rect(e, 1))
 		elif kind == "roof" and bool(e[8]):
-			specs.append(Rect2(float(e[1]), float(e[2]), float(e[3]), float(e[4])))
+			solids.append(Rect2(float(e[1]), float(e[2]), float(e[3]), float(e[4])))
 		elif kind == "poly" and bool(e[4]):
 			var cp := CollisionPolygon2D.new()
 			cp.polygon = _poly_points(e[3])
@@ -137,12 +216,19 @@ func _build_collisions(elements: Array) -> void:
 			var ce := CollisionPolygon2D.new()
 			ce.polygon = _ellipse(Vector2(float(e[3]), float(e[4])), float(e[5]), float(e[6]))
 			body.add_child(ce)
+	var bands: Array = _door_gap_bands()
+	var specs: Array = walls.duplicate()
+	for s in solids:
+		specs.append_array(_subtract_gaps(s, bands))
 	for r in specs:
+		var rr: Rect2 = r
+		if rr.size.x <= 0.0 or rr.size.y <= 0.0:
+			continue
 		var shape := CollisionShape2D.new()
 		var rect := RectangleShape2D.new()
-		rect.size = (r as Rect2).size
+		rect.size = rr.size
 		shape.shape = rect
-		shape.position = (r as Rect2).get_center()
+		shape.position = rr.get_center()
 		body.add_child(shape)
 
 

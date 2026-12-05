@@ -62,12 +62,14 @@ const LAYOUTS := {
 		["path", "stone", 150, [0.0536, 0.5, 0.9464, 0.5]],
 		# Pórtico del CUB: dosel blanco en voladizo (techo metálico decorativo, no sólido).
 		["metalroof", 0.32, 0.26, 0.36, 0.08, 6, 1, false],
-		# Depto. Filosofía: casona roja de teja (noroeste).
-		["building2", 0.02, 0.26, 0.2, 0.2, "#b0503c", 2, 4, "clay", "FILOSOFÍA", true],
-		# Lenguas Extranjeras (noreste).
-		["building2", 0.78, 0.26, 0.2, 0.2, "#dfe3e8", 3, 4, "flat", "LENGUAS EXTRANJERAS", true],
-		# Portería baja al norte.
-		["roof", 2100, 300, 1400, 200, "#f4f4f2", "#dedede", "h", true, "PORTERÍA CALLE 26"],
+		# Depto. Filosofía: casona roja de teja (noroeste). Retranqueada hacia arriba para dejar
+		# libre el hueco de la puerta W (acceso lateral).
+		["building2", 0.02, 0.24, 0.2, 0.16, "#b0503c", 2, 4, "clay", "FILOSOFÍA", true],
+		# Lenguas Extranjeras (noreste). Igual: libera el hueco de la puerta E.
+		["building2", 0.78, 0.24, 0.2, 0.16, "#dfe3e8", 3, 4, "flat", "LENGUAS EXTRANJERAS", true],
+		# Portería baja al norte: dos alas que dejan libre la puerta N central.
+		["roof", 1700, 300, 650, 200, "#f4f4f2", "#dedede", "h", true, "PORTERÍA CALLE 26"],
+		["roof", 3250, 300, 650, 200, "#f4f4f2", "#dedede", "h", true, ""],
 		["fill", "asphalt", 0.0, 0.825, 1.0, 0.0813],
 		["street", 0.0, 0.825, 1.0, 0.0813, "h", "AV. EL DORADO (CALLE 26)"],
 		["fence", 0.0938, 0.82, 0.3, 0.82],
@@ -132,9 +134,9 @@ const LAYOUTS := {
 		# Abre S (ingenieria) y W (coliseo); N y E cerrados con el bloque y arbolado.
 		["path", "stone", 150, [0.5, 0.5, 0.5, 0.9062]],
 		["path", "stone", 150, [0.0536, 0.5, 0.5, 0.5]],
-		# Bloque en L moderno (volumen).
-		["building2", 0.08, 0.06, 0.34, 0.18, "#e8e8e4", 4, 6, "flat", "EDIFICIO 454 · CIENCIA Y TECNOLOGÍA", true],
-		["building2", 0.58, 0.06, 0.34, 0.18, "#e8e8e4", 4, 6, "flat", "", true],
+		# Bloque en L moderno (volumen) partido en dos alas: libre el hueco de la puerta N central.
+		["building2", 0.08, 0.06, 0.33, 0.18, "#e8e8e4", 4, 6, "flat", "EDIFICIO 454 · CIENCIA Y TECNOLOGÍA", true],
+		["building2", 0.59, 0.06, 0.33, 0.18, "#e8e8e4", 4, 6, "flat", "", true],
 		["poly", "#d4d4d0", "#8d8d86", [3350, 700, 3650, 700, 3650, 1120, 3350, 1120], true, true],
 		# Cubiertas verdes circulares (domos plantados).
 		["greenroof", 0.1, 0.26, 0.1, 0.1, "dome", false],
@@ -156,14 +158,14 @@ const LAYOUTS := {
 		["fill", "stone", 0.3, 0.3, 0.4, 0.14],
 		["path", "stone", 120, [0.5, 0.0938, 0.5, 0.9062]],
 		["path", "stone", 120, [0.0536, 0.5, 0.9464, 0.5]],
-		# Base de ladrillo.
-		["roof", 1500, 420, 1300, 360, "#a9553a", "#6a3322", "h", true, "OBSERVATORIO"],
-		# Dos cúpulas plateadas.
-		["ell", "#c9ccd2", "#7d828a", 1850, 560, 190, 190, true, true],
-		["ell", "#e6e8ec", "#9aa0a6", 1850, 540, 110, 110, false, false],
-		["ell", "#c9ccd2", "#7d828a", 2450, 580, 160, 160, true, true],
-		["ell", "#e6e8ec", "#9aa0a6", 2450, 560, 95, 95, false, false],
-		["label", 0.375, 0.205, "OBSERVATORIO ASTRONÓMICO NACIONAL", 39, 0.9],
+		# Base de ladrillo, retranqueada hacia el centro para dejar libre la puerta N.
+		["roof", 1500, 760, 1300, 360, "#a9553a", "#6a3322", "h", true, "OBSERVATORIO"],
+		# Dos cúpulas plateadas (sobre la base, debajo del hueco de puerta N).
+		["ell", "#c9ccd2", "#7d828a", 1850, 900, 190, 190, true, true],
+		["ell", "#e6e8ec", "#9aa0a6", 1850, 880, 110, 110, false, false],
+		["ell", "#c9ccd2", "#7d828a", 2450, 920, 160, 160, true, true],
+		["ell", "#e6e8ec", "#9aa0a6", 2450, 900, 95, 95, false, false],
+		["label", 0.375, 0.28, "OBSERVATORIO ASTRONÓMICO NACIONAL", 39, 0.9],
 		["trees", 0.0536, 0.0938, 0.18, 0.4, 24, 2],
 		["trees", 0.62, 0.0938, 0.32, 0.26, 24, 3],
 		["props", "flowers", 0.1, 0.66, 0.34, 0.22, 36, 4],
@@ -197,7 +199,7 @@ const LAYOUTS := {
 		# Esquina NW del campus: abre S (hemeroteca) y E (medicina); N y W cerrados.
 		["path", "dirt", 130, [0.5, 0.5, 0.5, 0.9062]],
 		["path", "dirt", 130, [0.5, 0.5, 0.9464, 0.5]],
-		["building2", 0.08, 0.06, 0.34, 0.18, "#d6d2c6", 2, 6, "clay", "EDIFICIO GLORIA AMPARO GALEANO", true],
+		["building2", 0.08, 0.06, 0.33, 0.18, "#d6d2c6", 2, 6, "clay", "EDIFICIO GLORIA AMPARO GALEANO", true],
 		["bldg", 0.62, 0.09, 0.14, 0.14, "greenhouse", "INVERNADERO", true],
 		["bldg", 0.78, 0.09, 0.14, 0.14, "greenhouse", "INVERNADERO", true],
 		["fill", "garden", 0.12, 0.66, 0.08, 0.2],
@@ -257,7 +259,9 @@ const LAYOUTS := {
 		["fill", "concrete", 0.2, 0.32, 0.6, 0.36],
 		["path", "stone", 221, [0.5, 0.0938, 0.5, 0.9062]],
 		["path", "stone", 221, [0.0536, 0.5, 0.9464, 0.5]],
-		["poly", "#8e3b34", "#e9e6df", [700, 380, 4900, 380, 4900, 820, 700, 820], true, true],
+		# Fachada del auditorio partida en dos cuerpos: libre el hueco de la puerta N central.
+		["poly", "#8e3b34", "#e9e6df", [700, 380, 2340, 380, 2340, 820, 700, 820], true, true],
+		["poly", "#8e3b34", "#e9e6df", [3260, 380, 4900, 380, 4900, 820, 3260, 820], true, true],
 		["mural", 0.14, 0.26, 0.72, 0.05],
 		["poly", "#c9c6c0", "#8f8b80", [2200, 820, 3400, 820, 3400, 1120, 2200, 1120], false, true],
 		["stairs", 0.42, 0.35, 0.16, 0.025],
@@ -279,7 +283,9 @@ const LAYOUTS := {
 		["path", "stone", 160, [0.5, 0.0938, 0.5, 0.9062]],
 		["path", "stone", 160, [0.0536, 0.5, 0.9464, 0.5]],
 		# Barra blanca con celosías + serrucho encima (en la banda superior, sólido).
-		["roof", 900, 380, 3800, 220, "#f1efe9", "#cfcabf", "h", true, "EDIFICIO 401 · JULIO GARAVITO ARMERO"],
+		# Partida en dos tramos dejando libre el hueco de la puerta N central.
+		["roof", 900, 380, 1440, 220, "#f1efe9", "#cfcabf", "h", true, "EDIFICIO 401 · JULIO GARAVITO ARMERO"],
+		["roof", 3260, 380, 1440, 220, "#f1efe9", "#cfcabf", "h", true, ""],
 		["sawtooth", 0.16, 0.12, 0.68, 0.08, 9, false],
 		# Ventanal central (celosía) decorativo.
 		["poly", "#e8e4dc", "#9a968c", [2300, 600, 3300, 600, 3300, 980, 2300, 980], false, true],
@@ -340,9 +346,9 @@ const LAYOUTS := {
 		# Dos alas que dejan libre la puerta N central (acceso a agrarias).
 		["building2", 0.14, 0.04, 0.26, 0.2, "#d9d6ce", 4, 5, "flat", "HEMEROTECA NACIONAL", true],
 		["building2", 0.6, 0.04, 0.26, 0.2, "#d9d6ce", 4, 5, "flat", "", true],
-		# Cierre sólido del borde S (sin vecino): dos barras bajas de archivo.
-		["building2", 0.08, 0.78, 0.34, 0.14, "#b9825f", 2, 5, "clay", "ARCHIVO", true],
-		["building2", 0.58, 0.78, 0.34, 0.14, "#b9825f", 2, 5, "clay", "SALAS", true],
+		# Borde S: dos barras bajas de archivo que dejan libre el hueco de la puerta S central.
+		["building2", 0.08, 0.78, 0.33, 0.14, "#b9825f", 2, 5, "clay", "ARCHIVO", true],
+		["building2", 0.59, 0.78, 0.33, 0.14, "#b9825f", 2, 5, "clay", "SALAS", true],
 		["statue", 0.5, 0.42],
 		["props", "bench", 0.34, 0.6, 0.32, 0.03, 8, 1],
 		# Cierre arbolado del borde W (sin vecino).
@@ -358,8 +364,9 @@ const LAYOUTS := {
 		["fill", "concrete", 0.09, 0.3, 0.78, 0.05],
 		["path", "stone", 150, [0.5, 0.0938, 0.5, 0.9062]],
 		["path", "stone", 150, [0.0536, 0.5, 0.9464, 0.5]],
-		["building2", 0.08, 0.1, 0.34, 0.17, "#8d9195", 4, 7, "flat", "FACULTAD DE MEDICINA", true],
-		["building2", 0.58, 0.1, 0.34, 0.17, "#8d9195", 4, 7, "flat", "HOSPITAL UNIVERSITARIO", true],
+		# Dos alas que dejan libre el hueco de la puerta N central.
+		["building2", 0.08, 0.1, 0.33, 0.17, "#8d9195", 4, 7, "flat", "FACULTAD DE MEDICINA", true],
+		["building2", 0.59, 0.1, 0.33, 0.17, "#8d9195", 4, 7, "flat", "HOSPITAL UNIVERSITARIO", true],
 		["poly", "#b8bcc0", "#55595d", [2352, 440, 3248, 440, 3248, 760, 2352, 760], false, false],
 		["props", "car", 0.12, 0.66, 0.7, 0.18, 44, 2],
 		["props", "lamp", 0.1, 0.64, 0.74, 0.22, 10, 3],
@@ -374,7 +381,9 @@ const LAYOUTS := {
 		["path", "stone", 169, [0.5, 0.0938, 0.5, 0.9062]],
 		["path", "stone", 169, [0.0536, 0.5, 0.9464, 0.5]],
 		["building2", 0.12, 0.04, 0.16, 0.22, "#eef0f2", 10, 4, "flat", "TORRE DE ENFERMERÍA", true],
-		["building2", 0.4, 0.06, 0.3, 0.14, "#e9e6df", 3, 6, "flat", "FACULTAD DE ENFERMERÍA", true],
+		# Facultad partida en dos cuerpos: libre el hueco de la puerta N central.
+		["building2", 0.28, 0.06, 0.13, 0.14, "#e9e6df", 3, 6, "flat", "FACULTAD DE ENFERMERÍA", true],
+		["building2", 0.59, 0.06, 0.13, 0.14, "#e9e6df", 3, 6, "flat", "", true],
 		["building2", 0.72, 0.72, 0.2, 0.16, "#eef0f2", 2, 4, "flat", "CENTRO DE SIMULACIÓN", false],
 		["fill", "garden", 0.1, 0.72, 0.22, 0.16],
 		["props", "flowers", 0.1, 0.72, 0.22, 0.16, 28, 1],
@@ -390,7 +399,9 @@ const LAYOUTS := {
 		["fill", "concrete", 0.3, 0.3, 0.4, 0.4],
 		["path", "stone", 195, [0.5, 0.0938, 0.5, 0.9062]],
 		["path", "stone", 195, [0.0536, 0.5, 0.9464, 0.5]],
-		["building2", 0.24, 0.04, 0.52, 0.2, "#e8e8e4", 6, 10, "flat", "EDIFICIO URIEL GUTIÉRREZ", true],
+		# Gran volumen partido en dos cuerpos: libre el hueco de la puerta N central.
+		["building2", 0.24, 0.04, 0.17, 0.2, "#e8e8e4", 6, 10, "flat", "EDIFICIO URIEL GUTIÉRREZ", true],
+		["building2", 0.59, 0.04, 0.17, 0.2, "#e8e8e4", 6, 10, "flat", "", true],
 		# Patio interior de ladrillo escalonado.
 		["fill", "brick", 0.4, 0.26, 0.2, 0.08],
 		["fill", "brick", 0.43, 0.27, 0.14, 0.05],
@@ -475,7 +486,9 @@ const LAYOUTS := {
 		["fill", "stone", 0.3, 0.3, 0.4, 0.4],
 		["path", "stone", 195, [0.5, 0.0938, 0.5, 0.9062]],
 		["path", "stone", 195, [0.0536, 0.5, 0.9464, 0.5]],
-		["building2", 0.22, 0.04, 0.56, 0.2, "#eef0f2", 7, 12, "flat", "EDIFICIO MANUEL ANCÍZAR", true],
+		# Gran volumen partido en dos cuerpos: libre el hueco de la puerta N central.
+		["building2", 0.22, 0.04, 0.19, 0.2, "#eef0f2", 7, 12, "flat", "EDIFICIO MANUEL ANCÍZAR", true],
+		["building2", 0.59, 0.04, 0.19, 0.2, "#eef0f2", 7, 12, "flat", "", true],
 		["stairs", 0.42, 0.25, 0.16, 0.025],
 		["building2", 0.08, 0.72, 0.24, 0.16, "#eef0f2", 2, 4, "flat", "AULAS", false],
 		["building2", 0.68, 0.72, 0.24, 0.16, "#eef0f2", 2, 4, "flat", "AULAS", false],
@@ -492,7 +505,9 @@ const LAYOUTS := {
 		# Interior: abre a los cuatro lados; el brazo S baja hasta observatorio.
 		["path", "stone", 170, [0.5, 0.0938, 0.5, 0.9062]],
 		["path", "stone", 140, [0.0536, 0.5, 0.9464, 0.5]],
-		["building2", 0.26, 0.04, 0.48, 0.2, "#d9d6ce", 4, 9, "flat", "BIBLIOTECA CENTRAL GABRIEL GARCÍA MÁRQUEZ", true],
+		# Gran volumen partido en dos cuerpos: libre el hueco de la puerta N central.
+		["building2", 0.26, 0.04, 0.15, 0.2, "#d9d6ce", 4, 9, "flat", "BIBLIOTECA CENTRAL GABRIEL GARCÍA MÁRQUEZ", true],
+		["building2", 0.59, 0.04, 0.15, 0.2, "#d9d6ce", 4, 9, "flat", "", true],
 		# Cubierta de vidrio sobre el vestíbulo (lucernario metálico, decorativo).
 		["metalroof", 0.38, 0.24, 0.24, 0.06, 5, 1, false],
 		["stairs", 0.42, 0.3, 0.16, 0.025],
@@ -530,8 +545,9 @@ const LAYOUTS := {
 		["fill", "stone", 0.3, 0.34, 0.4, 0.3],
 		["path", "stone", 140, [0.5, 0.0938, 0.5, 0.9062]],
 		["path", "stone", 140, [0.0536, 0.5, 0.9464, 0.5]],
-		# Barra blanca art-decó + techo rojo en U.
-		["building2", 0.1, 0.06, 0.52, 0.14, "#f3f1ea", 3, 10, "clay", "DERECHO Y CIENCIAS POLÍTICAS", true],
+		# Barra blanca art-decó partida en dos cuerpos: libre el hueco de la puerta N central.
+		["building2", 0.1, 0.06, 0.31, 0.14, "#f3f1ea", 3, 10, "clay", "DERECHO Y CIENCIAS POLÍTICAS", true],
+		["building2", 0.59, 0.06, 0.11, 0.14, "#f3f1ea", 3, 10, "clay", "", true],
 		["roof", 600, 640, 300, 520, "#b5533a", "#9c432c", "v", true, ""],
 		["roof", 2000, 640, 300, 520, "#b5533a", "#9c432c", "v", true, ""],
 		["mural", 0.1, 0.22, 0.14, 0.14],
@@ -551,9 +567,10 @@ const LAYOUTS := {
 		# Esquina SE: abre N (porteria_45) y W (derecho); S y E cerrados.
 		["path", "stone", 150, [0.5, 0.0938, 0.5, 0.5]],
 		["path", "stone", 150, [0.0536, 0.5, 0.5, 0.5]],
-		["building2", 0.08, 0.06, 0.34, 0.2, "#9fa3a7", 4, 3, "flat", "303C · ESPACIOS PARA LAS ARTES", true],
+		# Dos bloques que dejan libre el hueco de la puerta N central.
+		["building2", 0.08, 0.06, 0.33, 0.2, "#9fa3a7", 4, 3, "flat", "303C · ESPACIOS PARA LAS ARTES", true],
 		["poly", "#2a2d31", "#1a1c1f", [650, 480, 1150, 480, 1150, 980, 650, 980], false, false],
-		["building2", 0.58, 0.06, 0.34, 0.2, "#9fa3a7", 4, 3, "flat", "FACULTAD DE ARTES", true],
+		["building2", 0.59, 0.06, 0.33, 0.2, "#9fa3a7", 4, 3, "flat", "FACULTAD DE ARTES", true],
 		["poly", "#2a2d31", "#1a1c1f", [4450, 480, 4950, 480, 4950, 980, 4450, 980], false, false],
 		["label", 0.5, 0.74, "CONSERVATORIO DE MÚSICA", 44, 0.2],
 		["stairs", 0.44, 0.56, 0.12, 0.025],
@@ -637,8 +654,9 @@ const LAYOUTS := {
 		["fill", "garden", 0.46, 0.22, 0.03, 0.56],
 		["fill", "garden", 0.51, 0.22, 0.03, 0.56],
 		# Nave de la capilla con frontis a dos aguas + mural figurativo.
-		["building2", 0.26, 0.08, 0.26, 0.16, "#7a2f3a", 2, 4, "gable", "CAPILLA CRISTO MAESTRO", true],
-		["mural", 0.28, 0.1, 0.22, 0.12],
+		# Retranqueada hacia el W para dejar libre el hueco de la puerta N central.
+		["building2", 0.22, 0.08, 0.19, 0.16, "#7a2f3a", 2, 4, "gable", "CAPILLA CRISTO MAESTRO", true],
+		["mural", 0.24, 0.1, 0.15, 0.12],
 		# Campanario de ladrillo perforado.
 		["building2", 0.58, 0.06, 0.06, 0.26, "#a8443c", 5, 1, "flat", "CAMPANARIO", false],
 		["label", 0.6, 0.02, "CAMPANARIO", 36, 0.9],
@@ -665,9 +683,9 @@ const LAYOUTS := {
 		# Edificios al norte dejando libre la puerta N central (acceso a bosque).
 		["building2", 0.64, 0.06, 0.26, 0.16, "#eef0f2", 2, 5, "flat", "EDIFICIO DE SEGURIDAD", true],
 		["building2", 0.12, 0.06, 0.22, 0.16, "#eef0f2", 2, 4, "flat", "OFICINAS", true],
-		# Cierre sólido del borde S (sin vecino): dos barras bajas.
-		["building2", 0.12, 0.74, 0.32, 0.14, "#b9825f", 2, 4, "clay", "ADMISIÓN", true],
-		["building2", 0.56, 0.74, 0.32, 0.14, "#b9825f", 2, 4, "clay", "", true],
+		# Borde S: dos barras bajas que dejan libre el hueco de la puerta S central.
+		["building2", 0.12, 0.74, 0.29, 0.14, "#b9825f", 2, 4, "clay", "ADMISIÓN", true],
+		["building2", 0.59, 0.74, 0.29, 0.14, "#b9825f", 2, 4, "clay", "", true],
 		["props", "car", 0.07, 0.1, 0.03, 0.8, 10, 1],
 		["label", 0.5, 0.56, "PORTERÍA CARRERA 45", 70, 0.22],
 		["trees", 0.34, 0.6, 0.3, 0.1, 12, 3],
