@@ -16,6 +16,7 @@ const LEFT_COLUMN: Array[Array] = [
 ]
 const RIGHT_COLUMN: Array[Array] = [
 	["OBJETOS Y MEJORAS", ["use_item", "switch_item", "open_upgrades"]],
+	["MAPA", ["toggle_map"]],
 ]
 
 var _keycaps: Dictionary = {}     # id de la acción -> botón con la tecla

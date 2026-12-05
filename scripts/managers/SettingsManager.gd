@@ -43,6 +43,7 @@ const ACTIONS: Array[Dictionary] = [
 	{"id": "use_item", "label": "Usar objeto", "group": "OBJETOS"},
 	{"id": "switch_item", "label": "Cambiar objeto", "group": "OBJETOS"},
 	{"id": "open_upgrades", "label": "Abrir mejoras", "group": "OBJETOS"},
+	{"id": "toggle_map", "label": "Abrir mapa", "group": "MAPA"},
 ]
 
 ## Volúmenes: clave -> bus de audio.
@@ -109,6 +110,7 @@ func default_event(action: String) -> InputEvent:
 		"switch_item": return _key(KEY_E)
 		"dash": return _key(KEY_SHIFT, KEY_LOCATION_LEFT)
 		"open_upgrades": return _key(KEY_U)
+		"toggle_map": return _key(KEY_M)
 	return null
 
 

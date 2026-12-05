@@ -83,7 +83,7 @@ func enter_boss_mode() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_M:
+	if event.is_action_pressed("toggle_map"):
 		_expanded = not _expanded
 		_map.expanded = _expanded
 		_layout()
@@ -170,13 +170,14 @@ class MiniMap extends Control:
 	var _route: Dictionary = {}          # id -> true  (nodos del camino actual -> jefe)
 	var _route_edges: Dictionary = {}    # "min-max" -> true  (aristas del camino)
 	var _label_slots: Dictionary = {}    # id -> 0/1 (fila de etiqueta, para no solapar en modo grande)
+	var _label_ids: Dictionary = {}      # id -> true (salas a las que SÍ se les dibuja el nombre)
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_font = ThemeDB.fallback_font
 
 	func _cell() -> float:
-		return 108.0 if expanded else 26.0
+		return 64.0 if expanded else 26.0
 
 	func _pad() -> float:
 		return 14.0 if expanded else 8.0
@@ -217,6 +218,7 @@ class MiniMap extends Control:
 		_route = {}
 		_route_edges = {}
 		_label_slots = {}
+		_label_ids = {}
 		if graph == null:
 			return
 		for id in graph.node_ids():
@@ -303,6 +305,12 @@ class MiniMap extends Control:
 					break
 			_label_slots[id] = slot
 			taken[cell] = slot
+		# Para no saturar el mapa compacto, solo se rotula la sala actual y sus vecinas conocidas.
+		if current_id >= 0 and graph.has_node(current_id):
+			_label_ids[current_id] = true
+			for n in graph.neighbors(current_id):
+				if _known.has(n):
+					_label_ids[n] = true
 
 	func _draw() -> void:
 		if graph == null:
@@ -427,11 +435,24 @@ class MiniMap extends Control:
 	## según el slot calculado en _assign_label_slots(), de modo que las salas contiguas no se pisen.
 	## slot: 0 = abajo·fila0, 1 = abajo·fila1, 2 = arriba·fila0, 3 = arriba·fila1.
 	func _draw_label(room: RoomData, c: Vector2, half: float) -> void:
+		# Mapa compacto: solo la sala actual y sus vecinas llevan nombre (evita saturar la cuadrícula).
+		if not _label_ids.has(room.id):
+			return
 		var name_text: String = room.nombre_unal
-		if name_text.length() > 18:
-			name_text = name_text.substr(0, 17) + "…"
-		var fs: int = 12
+		if name_text.length() > 11:
+			name_text = name_text.substr(0, 10) + "…"
+		var fs: int = 10
 		var text_w: float = _font.get_string_size(name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		# La placa no puede invadir las celdas vecinas: se limita a algo menos de una celda de ancho.
+		var max_w: float = _cell() - 6.0
+		if text_w + 8.0 > max_w:
+			# recorta aún más el texto hasta que quepa dentro de una celda.
+			if name_text.ends_with("…"):
+				name_text = name_text.substr(0, name_text.length() - 1)
+			while name_text.length() > 1 and _font.get_string_size(name_text + "…", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 8.0 > max_w:
+				name_text = name_text.substr(0, name_text.length() - 1)
+			name_text += "…"
+			text_w = _font.get_string_size(name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		var slot: int = int(_label_slots.get(room.id, 0))
 		var above: bool = slot >= 2
 		var row: int = slot % 2
