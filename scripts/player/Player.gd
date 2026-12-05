@@ -506,7 +506,8 @@ func _melee_attack() -> void:
 			var poison: int = roundi(UpgradeManager.stat(weapon.weapon_name, "poison", 0.0))
 			if poison > 0 and is_instance_valid(target as Node):
 				var poison_duration: float = UpgradeManager.stat(weapon.weapon_name, "poison_duration", 3.0)
-				PoisonEffect.apply(target as Node, poison, 0.5, poison_duration)
+				var poison_interval: float = UpgradeManager.stat(weapon.weapon_name, "poison_interval", 0.5)
+				PoisonEffect.apply(target as Node, poison, poison_interval, poison_duration)
 
 ## Activa o desactiva el modo inmortal.
 func _activate_cheat() -> void:
