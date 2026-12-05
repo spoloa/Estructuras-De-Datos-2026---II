@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://83mj4t1almb29"
-path="res://.godot/imported/Machete.png-62ca023782514069cfbee2563f1fab8a.ctex"
+uid="uid://c6dlfen820b05"
+path="res://.godot/imported/Machete.png-4bb1592c7025bfd2ecdd102fe0f2fc80.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/items/Machete.png"
-dest_files=["res://.godot/imported/Machete.png-62ca023782514069cfbee2563f1fab8a.ctex"]
+dest_files=["res://.godot/imported/Machete.png-4bb1592c7025bfd2ecdd102fe0f2fc80.ctex"]
 
 [params]
 
