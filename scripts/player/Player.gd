@@ -28,7 +28,7 @@ signal died
 ## Multiplicador temporal de velocidad (1 = normal). Lo baja la granada aturdidora.
 var speed_factor: float = 1.0
 ## Vida máxima del jugador.
-@export var max_health: int = 5
+@export var max_health: int = 10
 ## Escena del proyectil (Bullet.tscn).
 @export var bullet_scene: PackedScene
 ## Armas con las que empieza el jugador (se cargan al inventario en _ready).

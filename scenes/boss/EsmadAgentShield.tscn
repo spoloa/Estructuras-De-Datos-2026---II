@@ -1,15 +1,14 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://b23hq7l1urqx4"]
 
-[ext_resource type="Script" path="res://scripts/boss/EsmadAgent.gd" id="1_agent"]
+[ext_resource type="Script" uid="uid://23dbqefguw7b" path="res://scripts/boss/EsmadAgent.gd" id="1_agent"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_body"]
 size = Vector2(70, 118)
 
-[node name="EsmadAgentShield" type="CharacterBody2D"]
+[node name="EsmadAgentShield" type="CharacterBody2D" unique_id=549127947]
 collision_layer = 2
 collision_mask = 3
 script = ExtResource("1_agent")
-role = 0
 max_health = 22
 move_speed = 160.0
 shield_up_time = 2.0
@@ -17,14 +16,14 @@ shield_down_time = 1.8
 melee_windup = 0.3
 melee_cooldown = 0.9
 
-[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="."]
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=945590774]
 scale = Vector2(3, 3)
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=70566482]
 position = Vector2(0, 6)
 shape = SubResource("RectangleShape2D_body")
 
-[node name="HealthBar" type="ProgressBar" parent="."]
+[node name="HealthBar" type="ProgressBar" parent="." unique_id=1393206196]
 offset_left = -35.0
 offset_top = -100.0
 offset_right = 35.0
