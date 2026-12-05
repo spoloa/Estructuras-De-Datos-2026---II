@@ -10,12 +10,13 @@ elementos; cada elemento es a su vez un `Array` que empieza por un string de tip
 RoomMap los ordena por la capa de `LAYERS` y los dibuja en `_draw`.
 
 > **Nota de esta iteracion:** no se agrego ningun tipo nuevo de elemento al DSL, asi
-> que la gramatica de abajo queda igual. Lo que cambio fue (a) la correccion de las
-> celdas/adyacencias y nombres de los nodos segun el mapa oficial de la UNAL (ver
-> `campus-nodos.md`) y (b) mejoras de fidelidad del mapa y el minimapa sin tocar el
-> DSL: el minimapa expandido (tecla M) ahora dibuja una brujula N/S/E/O y coloca las
-> etiquetas sin solaparse, y el arbolado del mapa (`trees`/`tree` en RoomMap.gd) varia
-> por instancia (tamano, tono y copa) para verse menos repetitivo.
+> que la gramatica de abajo queda igual. Lo que cambio fue el **arte interior** de las
+> 32 salas en `CampusLayouts.gd`, que ahora es *neighbor-aware*: cada sala "abre" (sus
+> brazos de `path` llegan al borde) solo por los lados N/S/E/O que tienen un vecino real
+> segun la cuadricula de `CampusData.gd`, y los lados muertos quedan cerrados con solidos
+> en el perimetro (`building2`/`roof`/`poly`) o con arbolado (`trees`). El corredor
+> central de combate sigue libre de solidos (ver "Regla de oro" mas abajo). Los lados
+> abiertos por nodo estan tabulados en `campus-nodos.md` (columna "abre (lados)").
 
 ## Lienzo y medidas (constantes de RoomMap.gd)
 

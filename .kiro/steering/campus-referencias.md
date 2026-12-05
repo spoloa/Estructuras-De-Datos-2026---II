@@ -8,22 +8,35 @@ cuando llegue una foto nueva, se actualiza `Referencias` y, si ya se dibujo, se 
 Estados posibles: `pendiente` -> `en progreso` -> `listo`. El id y la key coinciden con
 `campus-nodos.md` / `CampusData.gd`.
 
-**Esta iteracion (correccion de adyacencias segun el mapa oficial UNAL):** con el mapa
-oficial del campus que envio el usuario se corrigieron las **celdas** de los 32 nodos en
-`CampusData.gd`, de modo que "que queda al lado de que" ahora coincide con la realidad. Los
-vecinos de cada nodo quedan listados en la tabla de `campus-nodos.md` (derivados del volcado
-del validador). Cambios de disposicion mas notorios respecto a la pasada anterior:
-`observatorio` se movio del extremo norte a junto al eje central al sur/SE de la plaza
-(celda `(3,4)`, zona `Nucleo central`), `cyt` paso a `(4,0)`, `coliseo` a `(3,0)`,
-`ciencias` a `(2,1)` e `icn` a `(1,1)`, y toda la banda occidental/sur se reacomodo. No se
-reescribieron los layouts (`CampusLayouts.gd` quedo igual): el eje central ya llega a todos
-los bordes. Ademas se refino el **minimapa** (brujula N/S/E/O y etiquetas sin solape en el
-modo expandido M) y el **mapa** (arbolado variado por instancia en RoomMap.gd); como el
-minimapa posiciona cada nodo por su celda, al corregir las celdas el minimapa quedo mas fiel
-automaticamente. Los nodos con un hito reconocible quedan en `listo`; los hechos con
-conocimiento general del campus (sin foto especifica aun: `agrarias`, `labs_ing`,
-`hemeroteca`, `ciencias`, `humanas`, `bosque`, `zona_deportiva`, `jardines26`, `porteria_45`,
-`porteria_cra45`) quedan en `en progreso` y se refinaran cuando el usuario mande mas fotos.
+**Esta iteracion (realineacion del arte interior a los vecinos reales):** sobre la
+cuadricula ya corregida de la pasada anterior, esta vez SI se **reescribio el arte interior
+de las 32 salas** en `CampusLayouts.gd`. Antes la cruz de senderos (eje central) llegaba a
+los cuatro bordes en TODAS las salas, aunque solo algunos lados tuvieran vecino; ahora cada
+sala "abre" exactamente por los lados N/S/E/O que corresponden a sus vecinos ortogonales
+reales, y los lados muertos (sin vecino) quedan visualmente **cerrados** con edificios,
+muros o arbolado. El corredor central de combate sigue libre de solidos: el jugador puede
+cruzar y disparar por el centro, y los cierres de los lados muertos van en el perimetro. La
+lista de lados abiertos por nodo esta en la columna "abre (lados)" de `campus-nodos.md` y
+coincide con el volcado por sala del validador (el validador comprueba, sala por sala, que
+cada brazo abierto corresponde a un vecino real y que todo vecino tiene su brazo abierto).
+Tambien se corrigieron los comentarios de cabecera stale de `observatorio` (celda `(3,4)`)
+e `icn` (celda `(1,1)`). No se renombro ninguna clave de layout, no se cambio la cuadricula
+de `CampusData.gd` y no se toco el DSL. Los nodos con un hito reconocible quedan en `listo`;
+los hechos con conocimiento general del campus (sin foto especifica aun: `agrarias`,
+`labs_ing`, `hemeroteca`, `ciencias`, `humanas`, `bosque`, `zona_deportiva`, `jardines26`,
+`porteria_45`, `porteria_cra45`) quedan en `en progreso` y se refinaran cuando el usuario
+mande mas fotos.
+
+**Decision sobre `icn` (nodo 6):** se **mantiene en `(1,1)`** (no se reubica). En el campus
+real, el Instituto de Ciencias Naturales / Biologia se ubica hacia el occidente-norte, entre
+arbolado denso y cerca de Veterinaria/Agronomia (Ciencias Agrarias). La celda `(1,1)` es
+coherente con eso: queda en la columna occidental (x=1), contigua por el sur a `medicina`
+`(1,2)` -que a su vez linda con `veterinaria` `(1,3)` y `agrarias` `(0,2)`-, es decir dentro
+de ese mismo cluster occidental-norte. Sus vecinos derivados son N `estadio`, S `medicina`,
+E `ciencias`; el lado O (occidente) queda cerrado con arbolado denso en el layout, fiel a la
+descripcion "bloques bajos entre arboles". Mover `icn` a otra celda libre no mejoraria la
+fidelidad y arriesgaria la conectividad del grafo, asi que se conserva con esta
+justificacion.
 
 ---
 
@@ -41,7 +54,8 @@ conocimiento general del campus (sin foto especifica aun: `agrarias`, `labs_ing`
 
 ## 2 estadio (Estadio Alfonso Lopez)
 - Estado: listo
-- Celda/vecinos (corregidos): `(1,0)`; vecinos: 3 zona_deportiva, 6 icn.
+- Celda/vecinos (corregidos): `(1,0)`; vecinos: 3 zona_deportiva (E), 6 icn (S).
+- Abre (lados): S, E. Lados **N y O cerrados** (borde norte/occidental del campus).
 - Referencias: vista aerea del ovalo con pista de atletismo roja y cancha de pasto (pitch) al centro; graderias laterales.
 - Notas de implementacion: `ell` concentricas (pista rojo-ladrillo / infield / cancha `pitch`) + graderias (`bleachers` verticales).
 
@@ -59,13 +73,16 @@ conocimiento general del campus (sin foto especifica aun: `agrarias`, `labs_ing`
 ## 5 observatorio (Observatorio Astronomico Nacional)
 - Estado: listo
 - Celda/vecinos (corregidos): `(3,4)` zona Nucleo central; vecinos: 1 porteria_26, 22 biblioteca, 26 bosque, 28 espejo. **Corregido:** estaba mal ubicado en el extremo norte; es un pequeno edificio historico con cupula junto al eje central, al sur/SE de la plaza.
+- Abre (lados): N, S, E, O (cuatro vecinos: 22 biblioteca al N, 1 porteria_26 al S, 28 espejo al E, 26 bosque al O).
 - Referencias: cupula historica sobre base de ladrillo, rodeado de jardines, junto al eje central al sur de la plaza.
 - Notas de implementacion: base de ladrillo (`roof`/`fill brick`) con cupula (`ell` plateada); jardines con `garden`/`trees`.
 
 ## 6 icn (Instituto de Ciencias Naturales / Biologia)
 - Estado: listo
+- Celda/vecinos (corregidos): `(1,1)` zona Ciencias e ingenieria; vecinos: 2 estadio (N), 9 ciencias (E), 15 medicina (S). **Decision:** se mantiene en `(1,1)` (ver nota "Decision sobre icn" arriba); queda en el cluster occidental-norte, contiguo a `medicina`/`veterinaria`/`agrarias`, fiel al campus real.
+- Abre (lados): N, S, E. El lado **O (occidente) queda cerrado** con arbolado denso.
 - Referencias: bloques bajos de Biologia / ICN entre arbolado muy denso.
-- Notas de implementacion: bloques bajos (`roof` horizontales) casi cubiertos por `trees` de alta densidad.
+- Notas de implementacion: bloques bajos (`roof` horizontales) casi cubiertos por `trees` de alta densidad; el borde O se tapa con `trees` para cerrar el lado sin vecino.
 
 ## 7 agrarias (Facultad de Ciencias Agrarias)
 - Estado: en progreso

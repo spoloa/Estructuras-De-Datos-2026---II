@@ -17,22 +17,23 @@ import zipfile
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ZIP_NAME = "mapas_unal_update.zip"
 
-# Exactamente los archivos que esta iteracion cambio: las celdas/nombres de los nodos
-# (CampusData.gd), las dos mejoras de fidelidad (CampusHUD.gd minimapa, RoomMap.gd arbolado)
-# y los 3 docs de steering que se actualizaron. CampusLayouts.gd y CampusMapGenerator.gd NO
-# se tocaron esta iteracion, por eso NO van en el zip.
+# Exactamente los archivos que esta iteracion (realineacion del arte interior) cambio:
+# el arte interior de las 32 salas (CampusLayouts.gd), que se realineo para que los
+# senderos/accesos de cada sala lleguen solo a los bordes con vecino real y los lados
+# muertos queden cerrados; y los 3 docs de steering que se actualizaron con los lados
+# abiertos por nodo. CampusData.gd NO cambio (icn se mantuvo en (1,1) con justificacion),
+# y CampusMapGenerator.gd / RoomMap.gd / CampusHUD.gd tampoco se tocaron, por eso NO van
+# en el zip.
 FILES = [
-    "scripts/world/CampusData.gd",
-    "scripts/world/CampusHUD.gd",
-    "scripts/world/RoomMap.gd",
+    "scripts/world/CampusLayouts.gd",
     ".kiro/steering/campus-nodos.md",
     ".kiro/steering/campus-spec.md",
     ".kiro/steering/campus-referencias.md",
 ]
 
 LEEME = """\
-Actualizacion de mapas de la UNAL (adyacencias corregidas + mapa/minimapa)
-==========================================================================
+Actualizacion de mapas de la UNAL (arte interior realineado a los vecinos reales)
+=================================================================================
 
 Como instalar: descomprime este zip dentro de la carpeta del proyecto (donde
 esta project.godot) y acepta reemplazar los archivos; vuelve a abrir el proyecto
@@ -40,34 +41,36 @@ en Godot 4.7 y pulsa F5.
 
 Que trae este zip
 -----------------
-- scripts/world/CampusData.gd
-    CORRECCION PRINCIPAL: se reubicaron las celdas de los 32 nodos segun el MAPA
-    OFICIAL del campus de la UNAL Bogota que envio el usuario, para que "que queda
-    al lado de que" coincida con la realidad. Las puertas no se escriben a mano:
-    CampusMapGenerator las deriva de estas celdas, asi que al corregir las celdas
-    se corrigen las adyacencias. Cambio mas visible: el Observatorio paso del
-    extremo norte a junto al eje central, al sur/SE de la plaza; tambien se
-    reacomodaron CyT, Coliseo, Ciencias, ICN y toda la banda occidental/sur, y se
-    ajustaron algunos nombres/zonas.
-- scripts/world/CampusHUD.gd
-    Minimapa mejorado: en el modo expandido (tecla M) ahora dibuja una brujula
-    N/S/E/O y coloca las etiquetas de cada sala sin que se solapen; como el
-    minimapa ubica cada nodo por su celda, al corregir las celdas el minimapa
-    quedo mas fiel automaticamente. Se mantiene el cacheo (no recalcula BFS por
-    frame).
-- scripts/world/RoomMap.gd
-    Mapa mejorado: el arbolado (trees/tree) varia por instancia (tamano, tono y
-    forma de copa) para verse menos repetitivo. Sin cambios en el DSL ni en las
-    firmas publicas (campus_rect/campus_walk_rect/setup intactos).
+- scripts/world/CampusLayouts.gd
+    CAMBIO PRINCIPAL: se realineo el ARTE INTERIOR de las 32 salas para que los
+    senderos/accesos de cada sala lleguen SOLO a los bordes que tienen un vecino
+    real y los lados muertos (sin vecino) queden visualmente CERRADOS con
+    edificios, muros o arbolado. Antes el eje central (cruz de senderos) llegaba
+    a los cuatro bordes en todas las salas aunque no hubiera puerta; ahora cada
+    sala "abre" exactamente por los lados N/S/E/O que corresponden a sus vecinos
+    ortogonales segun el mapa oficial de la UNAL (ver campus-nodos.md). El
+    corredor central de combate sigue libre de solidos: el jugador puede cruzar y
+    disparar por el centro, y los cierres de los lados muertos van en el perimetro.
+    Se corrigieron tambien los comentarios de cabecera stale de observatorio
+    (celda (3,4)) e icn (celda (1,1)). No se renombro ninguna clave de layout.
+    Decision de ubicacion: icn (Instituto de Ciencias Naturales / Biologia) se
+    MANTUVO en (1,1); queda en el cluster occidental-norte, contiguo a medicina
+    (que linda con veterinaria y agrarias), que es donde Biologia/ICN se ubica en
+    el campus real entre arbolado denso, asi que la celda es coherente.
 - .kiro/steering/campus-nodos.md
-    Catalogo de nodos reescrito con la cuadricula corregida: ejes, mapa ASCII de
-    la reticula 7x6, tabla por nodo con celda + vecinos derivados + nombres/hitos,
-    y la nota de que la fuente es el mapa oficial de la UNAL.
+    Catalogo de nodos: la tabla por nodo ahora indica, ademas de celda y vecinos,
+    que LADOS (N/S/E/O) abre cada sala tras la realineacion, consistente con el
+    volcado del validador. Se conserva el mapa ASCII de la reticula 7x6 y el
+    credito al mapa oficial de la UNAL.
 - .kiro/steering/campus-spec.md
+    La gramatica del DSL no cambio esta vez (no se agrego ningun tipo nuevo); solo
+    se anoto que los layouts ahora son "neighbor-aware" (abren solo por los lados
+    con vecino real).
 - .kiro/steering/campus-referencias.md
-    Especificacion del campus (la gramatica del DSL no cambio esta vez; solo se
-    anoto la mejora de fidelidad) y el registro de referencias/estado por nodo
-    actualizado con las celdas/vecinos corregidos.
+    Registro de referencias/estado por nodo: la nota "Esta iteracion" ahora
+    describe la realineacion del arte interior (ya NO dice que los layouts quedaron
+    igual), se anotan los lados abiertos/cerrados por nodo y se deja la
+    justificacion de mantener icn en (1,1).
 
 Nota: cada archivo se guarda con su ruta relativa al proyecto, asi que al
 descomprimir sobre la carpeta del proyecto cada archivo cae en su lugar.
