@@ -5,30 +5,43 @@ va enviando para rehacer los mapas, con un **Estado** de avance. El usuario sigu
 fotos y no puede adjuntar muchas a la vez, asi que estas entradas se **refinan nodo por nodo**:
 cuando llegue una foto nueva, se actualiza `Referencias` y, si ya se dibujo, se sube el `Estado`.
 
-Estados posibles: `pendiente` -> `en progreso` -> `listo`. En esta iteracion las 32 salas
-se volvieron a reescribir en `scripts/world/CampusLayouts.gd` con el repertorio enriquecido
-del motor (edificios con volumen `building2`, techos reales de teja/dos aguas/serrucho/verdes/
-metalicos, aparejo de ladrillo, arcadas, graderias y jardineras). Los nodos reworkeados con
-un hito reconocible quedan en `listo`; los que se hicieron con conocimiento general del campus
-(sin foto especifica aun: `agrarias`, `labs_ing`, `hemeroteca`, `ciencias`, `humanas`, `bosque`,
-`zona_deportiva`, `jardines26`, `porteria_45`, `porteria_cra45`) quedan en `en progreso` y se
-refinaran cuando el usuario mande mas fotos. El id y la key coinciden con `campus-nodos.md` /
-`CampusData.gd`.
+Estados posibles: `pendiente` -> `en progreso` -> `listo`. El id y la key coinciden con
+`campus-nodos.md` / `CampusData.gd`.
+
+**Esta iteracion (correccion de adyacencias segun el mapa oficial UNAL):** con el mapa
+oficial del campus que envio el usuario se corrigieron las **celdas** de los 32 nodos en
+`CampusData.gd`, de modo que "que queda al lado de que" ahora coincide con la realidad. Los
+vecinos de cada nodo quedan listados en la tabla de `campus-nodos.md` (derivados del volcado
+del validador). Cambios de disposicion mas notorios respecto a la pasada anterior:
+`observatorio` se movio del extremo norte a junto al eje central al sur/SE de la plaza
+(celda `(3,4)`, zona `Nucleo central`), `cyt` paso a `(4,0)`, `coliseo` a `(3,0)`,
+`ciencias` a `(2,1)` e `icn` a `(1,1)`, y toda la banda occidental/sur se reacomodo. No se
+reescribieron los layouts (`CampusLayouts.gd` quedo igual): el eje central ya llega a todos
+los bordes. Ademas se refino el **minimapa** (brujula N/S/E/O y etiquetas sin solape en el
+modo expandido M) y el **mapa** (arbolado variado por instancia en RoomMap.gd); como el
+minimapa posiciona cada nodo por su celda, al corregir las celdas el minimapa quedo mas fiel
+automaticamente. Los nodos con un hito reconocible quedan en `listo`; los hechos con
+conocimiento general del campus (sin foto especifica aun: `agrarias`, `labs_ing`,
+`hemeroteca`, `ciencias`, `humanas`, `bosque`, `zona_deportiva`, `jardines26`, `porteria_45`,
+`porteria_cra45`) quedan en `en progreso` y se refinaran cuando el usuario mande mas fotos.
 
 ---
 
 ## 0 plaza_che (Plaza Central / Plaza Che)
 - Estado: listo
+- Celda/vecinos (corregidos): `(3,2)` START; vecinos: 10 auditorio, 16 enfermeria, 17 uriel, 22 biblioteca.
 - Referencias: sin foto especifica aun; usar la disposicion actual como base (plaza empedrada, fuente, estatua, bibliotecas y torre alrededor).
 - Notas de implementacion: esplanada de ladrillo; Auditorio Leon de Greiff como `poly` blanco bajo con `mural` del Che; Torre de Enfermeria como `building2` de 10 pisos; Registro/Matricula como `roof` oscuro; jardineras (`planter`) y fuente al centro; corredor central libre de solidos.
 
 ## 1 porteria_26 (Porteria de la Calle 26 / jefe)
 - Estado: listo
+- Celda/vecinos (corregidos): `(3,5)` BOSS; vecinos: 5 observatorio, 30 porteria_cra45, 31 jardines26.
 - Referencias: acceso sur sobre Av. El Dorado; porteria baja, Filosofia y Lenguas Extranjeras al fondo.
 - Notas de implementacion: portico del CUB como dosel `metalroof` en voladizo; plaza de ladrillo con mural de piso; glorieta con fuente; Filosofia (`building2` techo `clay` roja) y Lenguas Extranjeras (`building2`). Es la puerta del jefe (tanqueta): centro muy amplio y libre de solidos.
 
 ## 2 estadio (Estadio Alfonso Lopez)
 - Estado: listo
+- Celda/vecinos (corregidos): `(1,0)`; vecinos: 3 zona_deportiva, 6 icn.
 - Referencias: vista aerea del ovalo con pista de atletismo roja y cancha de pasto (pitch) al centro; graderias laterales.
 - Notas de implementacion: `ell` concentricas (pista rojo-ladrillo / infield / cancha `pitch`) + graderias (`bleachers` verticales).
 
@@ -45,8 +58,9 @@ refinaran cuando el usuario mande mas fotos. El id y la key coinciden con `campu
 
 ## 5 observatorio (Observatorio Astronomico Nacional)
 - Estado: listo
-- Referencias: dos cupulas plateadas sobre base de ladrillo, rodeado de jardines.
-- Notas de implementacion: base de ladrillo (`roof`/`fill brick`) con dos cupulas (`ell` plateadas); jardines con `garden`/`trees`.
+- Celda/vecinos (corregidos): `(3,4)` zona Nucleo central; vecinos: 1 porteria_26, 22 biblioteca, 26 bosque, 28 espejo. **Corregido:** estaba mal ubicado en el extremo norte; es un pequeno edificio historico con cupula junto al eje central, al sur/SE de la plaza.
+- Referencias: cupula historica sobre base de ladrillo, rodeado de jardines, junto al eje central al sur de la plaza.
+- Notas de implementacion: base de ladrillo (`roof`/`fill brick`) con cupula (`ell` plateada); jardines con `garden`/`trees`.
 
 ## 6 icn (Instituto de Ciencias Naturales / Biologia)
 - Estado: listo
@@ -55,6 +69,7 @@ refinaran cuando el usuario mande mas fotos. El id y la key coinciden con `campu
 
 ## 7 agrarias (Facultad de Ciencias Agrarias)
 - Estado: en progreso
+- Celda/vecinos (corregidos): `(0,2)`; vecinos: 14 hemeroteca, 15 medicina.
 - Referencias: parcelas, invernaderos y potreros al occidente.
 - Notas de implementacion: `fill dirt`/`garden` en parcelas; invernaderos con `bldg greenhouse`.
 - Nota: hecho con referencia general del campus (sin foto especifica aun); se refina cuando llegue una foto.

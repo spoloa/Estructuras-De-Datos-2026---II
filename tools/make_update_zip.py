@@ -17,20 +17,22 @@ import zipfile
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ZIP_NAME = "mapas_unal_update.zip"
 
-# Solo los archivos que esta iteracion realmente cambio: 3 scripts + 2 docs de spec.
-# campus-nodos.md NO se incluye: no cambio en esta iteracion (su ultima modificacion fue en
-# una entrega anterior), asi que el zip solo lleva lo que esta iteracion de verdad toco.
+# Exactamente los archivos que esta iteracion cambio: las celdas/nombres de los nodos
+# (CampusData.gd), las dos mejoras de fidelidad (CampusHUD.gd minimapa, RoomMap.gd arbolado)
+# y los 3 docs de steering que se actualizaron. CampusLayouts.gd y CampusMapGenerator.gd NO
+# se tocaron esta iteracion, por eso NO van en el zip.
 FILES = [
+    "scripts/world/CampusData.gd",
+    "scripts/world/CampusHUD.gd",
     "scripts/world/RoomMap.gd",
-    "scripts/world/CampusLayouts.gd",
-    "scripts/world/CampusRun.gd",
+    ".kiro/steering/campus-nodos.md",
     ".kiro/steering/campus-spec.md",
     ".kiro/steering/campus-referencias.md",
 ]
 
 LEEME = """\
-Actualizacion de mapas de la UNAL (graficos mejorados)
-======================================================
+Actualizacion de mapas de la UNAL (adyacencias corregidas + mapa/minimapa)
+==========================================================================
 
 Como instalar: descomprime este zip dentro de la carpeta del proyecto (donde
 esta project.godot) y acepta reemplazar los archivos; vuelve a abrir el proyecto
@@ -38,25 +40,34 @@ en Godot 4.7 y pulsa F5.
 
 Que trae este zip
 -----------------
+- scripts/world/CampusData.gd
+    CORRECCION PRINCIPAL: se reubicaron las celdas de los 32 nodos segun el MAPA
+    OFICIAL del campus de la UNAL Bogota que envio el usuario, para que "que queda
+    al lado de que" coincida con la realidad. Las puertas no se escriben a mano:
+    CampusMapGenerator las deriva de estas celdas, asi que al corregir las celdas
+    se corrigen las adyacencias. Cambio mas visible: el Observatorio paso del
+    extremo norte a junto al eje central, al sur/SE de la plaza; tambien se
+    reacomodaron CyT, Coliseo, Ciencias, ICN y toda la banda occidental/sur, y se
+    ajustaron algunos nombres/zonas.
+- scripts/world/CampusHUD.gd
+    Minimapa mejorado: en el modo expandido (tecla M) ahora dibuja una brujula
+    N/S/E/O y coloca las etiquetas de cada sala sin que se solapen; como el
+    minimapa ubica cada nodo por su celda, al corregir las celdas el minimapa
+    quedo mas fiel automaticamente. Se mantiene el cacheo (no recalcula BFS por
+    frame).
 - scripts/world/RoomMap.gd
-    Motor de dibujo mas rico: edificios con VOLUMEN (sombra, cornisa/parapeto y
-    filas de ventanas iluminadas), techos realistas de teja (clay), a dos aguas
-    (gable), en serrucho (sawtooth), verdes plantados (green) y metalicos con
-    rejilla de tragaluces (metal), aparejo de ladrillo real, arcadas de arcos de
-    medio punto, arborizado mas vivo, jardineras y graderias. Todo retro-compatible:
-    los elementos antiguos se siguen dibujando igual.
-- scripts/world/CampusLayouts.gd
-    Las 32 salas reescritas con el repertorio nuevo para que cada sala sea
-    reconocible y fiel al campus real de la UNAL.
-- scripts/world/CampusRun.gd
-    Recompensa corregida: una sola cosa por drop. El primer drop (tras ganar la
-    primera sala) ahora da el dash O un arma, nunca las dos a la vez. Ademas el
-    dash ya no se pierde: si sales de la sala sin recogerlo, al volver se vuelve
-    a ofrecer la recompensa hasta que la recojas.
+    Mapa mejorado: el arbolado (trees/tree) varia por instancia (tamano, tono y
+    forma de copa) para verse menos repetitivo. Sin cambios en el DSL ni en las
+    firmas publicas (campus_rect/campus_walk_rect/setup intactos).
+- .kiro/steering/campus-nodos.md
+    Catalogo de nodos reescrito con la cuadricula corregida: ejes, mapa ASCII de
+    la reticula 7x6, tabla por nodo con celda + vecinos derivados + nombres/hitos,
+    y la nota de que la fuente es el mapa oficial de la UNAL.
 - .kiro/steering/campus-spec.md
 - .kiro/steering/campus-referencias.md
-    Especificacion del campus (gramatica del DSL con los elementos nuevos y
-    referencias por nodo) en .kiro/steering/.
+    Especificacion del campus (la gramatica del DSL no cambio esta vez; solo se
+    anoto la mejora de fidelidad) y el registro de referencias/estado por nodo
+    actualizado con las celdas/vecinos corregidos.
 
 Nota: cada archivo se guarda con su ruta relativa al proyecto, asi que al
 descomprimir sobre la carpeta del proyecto cada archivo cae en su lugar.

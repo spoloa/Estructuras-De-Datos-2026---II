@@ -9,6 +9,14 @@ Vista: **cenital (top-down)**, sin imagenes. Cada sala es una lista (`Array`) de
 elementos; cada elemento es a su vez un `Array` que empieza por un string de tipo.
 RoomMap los ordena por la capa de `LAYERS` y los dibuja en `_draw`.
 
+> **Nota de esta iteracion:** no se agrego ningun tipo nuevo de elemento al DSL, asi
+> que la gramatica de abajo queda igual. Lo que cambio fue (a) la correccion de las
+> celdas/adyacencias y nombres de los nodos segun el mapa oficial de la UNAL (ver
+> `campus-nodos.md`) y (b) mejoras de fidelidad del mapa y el minimapa sin tocar el
+> DSL: el minimapa expandido (tecla M) ahora dibuja una brujula N/S/E/O y coloca las
+> etiquetas sin solaparse, y el arbolado del mapa (`trees`/`tree` en RoomMap.gd) varia
+> por instancia (tamano, tono y copa) para verse menos repetitivo.
+
 ## Lienzo y medidas (constantes de RoomMap.gd)
 
 - `FULL_SIZE = Vector2(5600, 3200)` : tamano total del dibujo de una sala, en pixeles.
