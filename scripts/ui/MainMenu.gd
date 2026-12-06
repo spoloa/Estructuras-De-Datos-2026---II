@@ -40,6 +40,7 @@ func _ready() -> void:
 	add_button(box, "Jugar", _on_play_pressed).grab_focus()
 	add_button(box, "Ranking", _on_ranking_pressed)
 	add_button(box, "Controles", _on_controls_pressed)
+	add_button(box, "Personaje", func() -> void: ScreenManager.push_screen(preload("res://scripts/ui/SkinScreen.gd").new()))
 	add_button(box, "Opciones", _on_options_pressed)
 	add_button(box, "Cambiar nombre", _on_change_name_pressed)
 	add_button(box, "Salir", get_tree().quit)

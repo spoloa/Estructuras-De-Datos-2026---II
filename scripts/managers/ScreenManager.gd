@@ -31,6 +31,13 @@ func _ready() -> void:
 	# La intro retro se lanza desde aquí (este Autoload siempre existe al abrir el juego), así sale
 	# sea cual sea la escena inicial. Solo se muestra una vez por ejecución.
 	preload("res://scripts/ui/Intro.gd").play_once.call_deferred(self)
+	# Cada vez que aparece un Player en la escena se le pone la skin elegida en el selector de personaje.
+	get_tree().node_added.connect(_on_node_added)
+
+
+func _on_node_added(node: Node) -> void:
+	if node is Player:
+		preload("res://scripts/player/Skins.gd").apply.call_deferred(node)
 
 
 func _unhandled_input(event: InputEvent) -> void:

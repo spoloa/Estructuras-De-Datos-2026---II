@@ -57,7 +57,7 @@ func _on_main_menu_pressed() -> void:
 	# Se vacía la pila de pantallas (el último pop_screen() reanuda el juego): ScreenManager es un
 	# Autoload, así que la pila sobreviviría al cambio de escena.
 	while not ScreenManager.is_empty():
-		ScreenManager.pop_screen()
+		ScreenManager.pop_screen(true)   # sin cuenta atrás
 	get_tree().change_scene_to_file(MENU_SCENE)
 
 
@@ -69,6 +69,6 @@ func _on_retry_pressed() -> void:
 		return
 	# Misma secuencia que el botón Reintentar de la pantalla final.
 	while not ScreenManager.is_empty():
-		ScreenManager.pop_screen()
+		ScreenManager.pop_screen(true)   # sin cuenta atrás
 	ScreenManager.pause_enabled = true
 	get_tree().reload_current_scene()
