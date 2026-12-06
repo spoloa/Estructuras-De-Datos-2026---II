@@ -97,7 +97,7 @@ func _check_contact() -> void:
 			return
 
 
-func take_damage(amount: int) -> void:
+func take_damage(amount: int,  _pierce_shield: bool = false) -> void:
 	if _dead:
 		return  # ya murió: queue_free() no borra al instante, así que sin esto
 		# varios golpes en el mismo frame emitirían 'died' y soltarían ítems varias veces

@@ -8,6 +8,7 @@ var shooter: Node = null   # quién la disparó
 var shooter_is_enemy: bool = false
 ## Cuántos enemigos más puede atravesar la bala después del primero (mejora de la escopeta).
 var pierce_left: int = 0
+var pierce_shield: bool = false
 
 ## Margen (px) que se agrega al rectángulo del campus para que la bala solo se borre
 ## cuando de verdad salió del dibujo de la sala, nunca dentro de la zona caminable.
@@ -62,7 +63,11 @@ func _on_body_entered(body: Node) -> void:
 		if _already_hit.has(body):
 			return
 		_already_hit[body] = true
-		body.take_damage(damage)
+		
+		# --- AQUÍ ESTÁ EL CAMBIO ---
+		body.take_damage(damage, pierce_shield) 
+		# ---------------------------
+		
 		if pierce_left > 0 and body.is_in_group("enemy"):
 			pierce_left -= 1
 			return  # atraviesa al enemigo y sigue su camino

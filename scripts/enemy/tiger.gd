@@ -255,8 +255,7 @@ func _check_contact() -> void:
 			_can_hit = true
 			return
 
-
-func take_damage(amount: int) -> void:
+func take_damage(amount: int,  _pierce_shield: bool = false) -> void:
 	if _dead or _state == State.LEAP:
 		return   # en el aire es intocable
 	health -= amount

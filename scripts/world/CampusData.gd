@@ -37,10 +37,8 @@ extends RefCounted
 ##
 ## IMPORTANTE: el orden importa: el índice en la lista es el id del nodo.
 ## Los índices 0 (inicio: Plaza Che) y 1 (jefe: Portería de la Calle 26) están fijos.
-
 const START_ID: int = 0
 const BOSS_ID: int = 1
-
 const ROOMS: Array = [
 	{"key": "plaza_che", "nombre": "Plaza Central (Plaza Che)", "zona": "Núcleo central", "cell": Vector2i(3, 2),
 		"desc": "Plaza Santander (Plaza Che), corazón del campus. Al norte el Auditorio León de Greiff, al occidente la Torre de Enfermería, al oriente el Edificio Uriel Gutiérrez y al sur la Biblioteca Central."},
@@ -107,24 +105,14 @@ const ROOMS: Array = [
 	{"key": "jardines26", "nombre": "Jardines de la Calle 26", "zona": "Zonas verdes", "cell": Vector2i(4, 5),
 		"desc": "Jardines y andenes al sur, junto a la Avenida El Dorado (Calle 26)."},
 ]
-
-
 static func room_count() -> int:
 	return ROOMS.size()
-
-
 static func name_of(id: int) -> String:
 	return String(ROOMS[id]["nombre"])
-
-
 static func key_of(id: int) -> String:
 	return String(ROOMS[id]["key"])
-
-
 static func cell_of(id: int) -> Vector2i:
 	return ROOMS[id]["cell"]
-
-
 ## Tamaño de la cuadrícula (columnas, filas) que ocupan las salas.
 static func grid_size() -> Vector2i:
 	var size := Vector2i.ZERO

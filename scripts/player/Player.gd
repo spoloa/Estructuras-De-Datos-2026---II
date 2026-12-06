@@ -63,7 +63,8 @@ var _slot: int = 0          # posición del arma equipada dentro del inventario
 var _cooldown: float = 0.0  # segundos que faltan para poder volver a disparar (del arma equipada)
 ## Cuándo (ms) estará lista cada arma que NO está equipada. Cada arma lleva su propio cooldown:
 ## al cambiar de arma, la nueva dispara al instante (no hereda la espera del arma anterior).
-var _weapon_ready_at: Dictionary = {}
+var _weapon_cooldowns: Dictionary = {}
+var _reload_ui: ReloadIndicator
 ## Segundos que le faltan a cada objeto usable para poder usarse otra vez.
 var _item_cooldowns: Dictionary = {}
 
@@ -102,6 +103,9 @@ func _ready() -> void:
 		add_consumable(c)
 	if starting_ability != null:
 		add_ability(starting_ability)
+	_reload_ui = ReloadIndicator.new()
+	add_child(_reload_ui)
+	_reload_ui.position = Vector2(0, -70)
 
 
 func _physics_process(delta: float) -> void:
@@ -109,7 +113,26 @@ func _physics_process(delta: float) -> void:
 		_dash_step(delta)  # durante el dash no se controla el movimiento
 	else:
 		_move()
-	_cooldown = maxf(0.0, _cooldown - delta)
+	# Solo el arma equipada reduce su tiempo de recarga
+	if weapon != null:
+		if not _weapon_cooldowns.has(weapon):
+			_weapon_cooldowns[weapon] = 0.0
+		if _weapon_cooldowns[weapon] > 0.0:
+			_weapon_cooldowns[weapon] = maxf(0.0, _weapon_cooldowns[weapon] - delta)
+		_cooldown = _weapon_cooldowns[weapon]
+	else:
+		_cooldown = 0.0
+		
+	# --- Actualizar el indicador visual ---
+	if _reload_ui != null:
+		if weapon != null:
+			var total_reload = 1.0 / maxf(0.05, UpgradeManager.stat(weapon.weapon_name, "fire_rate", weapon.fire_rate))
+			if total_reload > 1.0: # Solo mostrar en armas lentas (Sniper)
+				_reload_ui.update_indicator(_cooldown, total_reload)
+			else:
+				_reload_ui.visible = false
+		else:
+			_reload_ui.visible = false
 	_update_item_cooldowns(delta)
 	_ability_cooldown = maxf(0.0, _ability_cooldown - delta)
 	if Input.is_action_pressed("shoot") and _cooldown <= 0.0:
@@ -286,11 +309,9 @@ func _ensure_ability_action() -> void:
 	key.location = KEY_LOCATION_LEFT  # solo el Shift izquierdo
 	InputMap.action_add_event(ABILITY_ACTION, key)
 
-
 func _update_item_cooldowns(delta: float) -> void:
 	for data in _item_cooldowns.keys():
 		_item_cooldowns[data] = maxf(0.0, _item_cooldowns[data] - delta)
-
 
 ## Siguiente posición con un arma distinta a la equipada (las recompensas repetidas no se recorren dos veces).
 func _next_distinct_slot() -> int:
@@ -306,12 +327,20 @@ func _next_distinct_slot() -> int:
 func equip_weapon(slot: int) -> void:
 	if inventory.is_empty():
 		return
-	var now: int = Time.get_ticks_msec()
-	if weapon != null:
-		_weapon_ready_at[weapon] = now + int(_cooldown * 1000.0)
+		
+	var new_weapon: WeaponData = inventory.get_at(slot)
+	if new_weapon == weapon:
+		return # Ya está equipada
+		
 	_slot = slot
-	weapon = inventory.get_at(slot)
-	_cooldown = maxf(0.0, (int(_weapon_ready_at.get(weapon, 0)) - now) / 1000.0)
+	weapon = new_weapon
+	
+	# Magia: si cambiamos a un arma que estaba recargando, reiniciamos su cuenta al máximo.
+	var max_reload: float = 1.0 / maxf(0.05, UpgradeManager.stat(weapon.weapon_name, "fire_rate", weapon.fire_rate))
+	if _weapon_cooldowns.has(weapon) and _weapon_cooldowns[weapon] > 0.0:
+		_weapon_cooldowns[weapon] = max_reload
+		
+	_cooldown = _weapon_cooldowns.get(weapon, 0.0)
 	weapon_changed.emit(weapon, _slot, inventory.size())
 
 
@@ -429,7 +458,10 @@ func _dash_step(delta: float) -> void:
 func _shoot() -> void:
 	if weapon == null:
 		return
-	_cooldown = 1.0 / maxf(0.05, UpgradeManager.stat(weapon.weapon_name, "fire_rate", weapon.fire_rate))
+	var reload_time: float = 1.0 / maxf(0.05, UpgradeManager.stat(weapon.weapon_name, "fire_rate", weapon.fire_rate))
+	_weapon_cooldowns[weapon] = reload_time
+	_cooldown = reload_time
+	
 	if weapon.attack_type == WeaponData.AttackType.MELEE:
 		AudioManager.play("swing", -2.0, 0.1)
 		_melee_attack()
@@ -449,6 +481,8 @@ func _fire_projectiles() -> void:
 	var damage: int = roundi(UpgradeManager.stat(key, "damage", weapon.damage))
 	var blast: float = UpgradeManager.stat(key, "blast_radius", weapon.blast_radius)
 	var pierce: int = roundi(UpgradeManager.stat(key, "pierce", 0.0))  # enemigos que atraviesa cada bala
+	var pierce_shield: bool = UpgradeManager.stat(key, "pierce_shield", 0.0) > 0.0 # <--- NUEVA LÍNEA
+	
 	for i in pellets:
 		var angle := deg_to_rad(randf_range(-weapon.spread_degrees, weapon.spread_degrees))
 		var dir := base_dir.rotated(angle)
@@ -463,6 +497,7 @@ func _fire_projectiles() -> void:
 			bullet.global_position = global_position
 			bullet.setup(dir, weapon.bullet_speed, damage, weapon.bullet_lifetime, self)
 			bullet.pierce_left = pierce
+			bullet.pierce_shield = pierce_shield
 
 
 ## Golpe cuerpo a cuerpo: daña a todo lo que esté dentro del alcance y del arco hacia el mouse.

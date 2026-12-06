@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="WeaponData" format=3 uid="uid://bvnhos2xosuqp"]
+
+[ext_resource type="Texture2D" uid="uid://b01n1l67qc8cn" path="res://assets/items/ll7jnq1u5o581.png" id="1_7587s"]
+[ext_resource type="Script" uid="uid://bvw8flucf2bag" path="res://scripts/weapons/WeaponData.gd" id="1_r2kki"]
+
+[resource]
+script = ExtResource("1_r2kki")
+weapon_name = "Sniper"
+damage = 27
+fire_rate = 0.143
+bullet_lifetime = 10.0
+icon = ExtResource("1_7587s")
+metadata/_custom_type_script = "uid://bvw8flucf2bag"

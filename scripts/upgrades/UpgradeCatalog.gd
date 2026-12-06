@@ -49,7 +49,16 @@ const WEAPONS: Dictionary = {
 		{"name": "Sangría", "desc": "Los cortes sangran más: +1 de daño por tic y duran más.", "cost": 20, "mods": {"bleed": 1, "bleed_duration": 1.5}},
 		{"name": "Machete oxidado", "desc": "El óxido infecta la herida: el sangrado se vuelve veneno y pierden mucha más vida con el tiempo.", "cost": 45, "mods": {"poison": 2, "poison_duration": 4.0}},
 	],
+	"Sniper": [
+	# Nivel 2: +15% Daño (de 27 a 31)
+	{"name": "Cañón Pes ado", "desc": "Aumenta el daño en un 15% para tumbar tigres de un tiro.", "cost": 150, "mods": {"damage": 4}},
+	# Nivel 3: Reducción de recarga de 7s a 5s (1/5 = 0.2, 1/7 = 0.1428. La diferencia es 0.057)
+	{"name": "Cargador Rápido", "desc": "Reduce el tiempo de recarga de 7 a 5 segundos.", "cost": 250, "mods": {"fire_rate": 0.0571}},
+	# Nivel 4: Perforación total y penetración de escudos
+	{"name": "Bala Perforante", "desc": "Atraviesa enemigos y penetra los escudos (daño reducido al agente).", "cost": 400, "mods": {"pierce": 50, "pierce_shield": 1}}
+	]
 }
+
 
 const CONSUMABLES: Dictionary = {
 	"Corazón": [
