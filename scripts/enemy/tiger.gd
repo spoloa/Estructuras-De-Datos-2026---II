@@ -5,8 +5,10 @@ extends CharacterBody2D
 ##
 ## Cómo esquivarlo: el destino del salto se FIJA al despegar. Mientras el tigre está en el
 ## aire hay que moverse (o hacer dash) fuera del círculo rojo que marca dónde aterrizará.
-## En el aire no recibe balas ni hace daño; al caer hace daño en área; luego queda
-## cansado un momento (es la ventana para atacarlo).
+## En el aire las armas normales no le hacen daño (take_damage ignora el golpe durante
+## el salto), pero SÍ sigue siendo detectable: un tiro certero del sniper mejorado
+## (pierce_shield) lo derriba aunque esté saltando. Al caer hace daño en área; luego
+## queda cansado un momento (es la ventana para atacarlo).
 
 signal died
 
@@ -92,6 +94,8 @@ func _build_shadow() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if _dead:
+		return   # queue_free() es diferido: si murió a media altura, no reanudar el salto
 	_state_time += delta
 	_contact_lock = maxf(0.0, _contact_lock - delta)
 	_ignore_player_collisions()
@@ -184,7 +188,11 @@ func _start_leap() -> void:
 		target = _leap_from + d.normalized() * leap_max_distance
 	_leap_to = target
 	sprite.self_modulate = Color.WHITE
-	collision_layer = 0          # en el aire no lo alcanzan las balas
+	# El tigre sigue en su capa normal (2) durante el salto: así las balas lo detectan
+	# en el aire. take_damage ignora todo golpe que no sea pierce_shield mientras
+	# _state == LEAP, de modo que las armas normales siguen sin dañarlo al saltar;
+	# solo el tiro certero del sniper mejorado lo derriba a media altura.
+	collision_layer = 2
 	_marker = LandingMarker.new()
 	_marker.top_level = true
 	_marker.radius = land_radius
@@ -268,6 +276,7 @@ func take_damage(amount: int, pierce_shield: bool = false) -> void:
 		_dead = true
 		if _marker != null:
 			_marker.queue_free()
+			_marker = null   # evita que _land() lo libere de nuevo si muere a media altura
 		GameFeel.enemy_died(global_position)   # muerte normal: el temblor fuerte es al aterrizar
 		died.emit()
 		UpgradeManager.drop_xp(self, xp_min, xp_max)
