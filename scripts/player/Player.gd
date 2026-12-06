@@ -654,7 +654,14 @@ func _max_out_all_upgrades() -> void:
 	# 3. Desbloquear el árbol de mejoras
 	if UpgradeManager != null and UpgradeManager.has_method("unlock_all_upgrades"):
 		UpgradeManager.unlock_all_upgrades()
-		
+
+	# 3b. Refrescar la vida máxima: unlock_all_upgrades() marca la mejora "Mas vida"
+	# como comprada pero no emite upgrade_purchased, así que recalculamos el máximo
+	# aquí y curamos al tope (es un truco que lleva todo al máximo).
+	_refresh_max_health()
+	health = max_health
+	health_changed.emit(health, max_health)
+
 	# 4. Avisar visualmente
 	ComboPopup.spawn(get_tree().current_scene, global_position + Vector2(0, -60), "¡ITEMS Y MEJORAS MAX!", Color.MAGENTA, 30)
 	AudioManager.play("victory", 0.0, 0.0)
