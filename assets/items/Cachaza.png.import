@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b7kqz3nxcacha"
-path="res://.godot/imported/Cachaza.png-9f2a7c1e5b3d8406ad21fe77c0e4bb91.ctex"
+uid="uid://b7kq03nxcacha"
+path="res://.godot/imported/Cachaza.png-b7609da0e704570904760a4174eea187.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/items/Cachaza.png"
-dest_files=["res://.godot/imported/Cachaza.png-9f2a7c1e5b3d8406ad21fe77c0e4bb91.ctex"]
+dest_files=["res://.godot/imported/Cachaza.png-b7609da0e704570904760a4174eea187.ctex"]
 
 [params]
 
