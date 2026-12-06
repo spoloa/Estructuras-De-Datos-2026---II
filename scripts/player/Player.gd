@@ -246,6 +246,9 @@ func use_consumable(data: ConsumableData) -> bool:
 		ConsumableData.Effect.BOMB:
 			if not _throw_bomb(data):
 				return false
+		ConsumableData.Effect.FLAME_VOMIT:
+			if not _spew_flames(data):
+				return false
 	_consumable_counts[data] = get_consumable_count(data) - 1  # gasta una unidad
 	_item_cooldowns[data] = get_item_cooldown(data)
 	consumable_count_changed.emit(data, _consumable_counts[data])
@@ -398,6 +401,30 @@ func _throw_bomb(data: ConsumableData) -> bool:
 	var bomb_damage: int = roundi(UpgradeManager.stat(data.display_name, "damage", data.damage))
 	var bomb_radius: float = UpgradeManager.stat(data.display_name, "blast_radius", data.blast_radius)
 	bomb.setup(target, data.throw_speed, bomb_damage, bomb_radius, self)
+	return true
+
+
+## Vomita un cono de fuego hacia el mouse (Cachaza): daña y prende a los enemigos y, a cambio,
+## te nubla la vista medio segundo. Devuelve true si se ejecutó (si no, no gasta cooldown/unidad).
+func _spew_flames(data: ConsumableData) -> bool:
+	var to_mouse: Vector2 = get_global_mouse_position() - global_position
+	var aim: Vector2 = Vector2.RIGHT if to_mouse == Vector2.ZERO else to_mouse.normalized()
+
+	var flame_damage: int = roundi(UpgradeManager.stat(data.display_name, "flame_damage", data.flame_damage))
+	var flame_radius: float = UpgradeManager.stat(data.display_name, "flame_radius", data.flame_radius)
+	var flame_range: float = UpgradeManager.stat(data.display_name, "flame_range", data.flame_range)
+	var flame_burn: int = roundi(UpgradeManager.stat(data.display_name, "flame_burn", data.flame_burn))
+	var flame_burn_interval: float = UpgradeManager.stat(data.display_name, "flame_burn_interval", data.flame_burn_interval)
+	var flame_burn_duration: float = UpgradeManager.stat(data.display_name, "flame_burn_duration", data.flame_burn_duration)
+	var flame_duration: float = UpgradeManager.stat(data.display_name, "flame_duration", data.flame_duration)
+	var blind_time: float = maxf(0.0, UpgradeManager.stat(data.display_name, "blind_time", data.blind_time))
+
+	FlameArea.spawn(get_tree().current_scene, global_position, aim, flame_damage, flame_radius, flame_range, flame_duration, flame_burn, flame_burn_interval, flame_burn_duration, self)
+	BlindOverlay.spawn(self, blind_time)
+
+	# Retroceso/tinte cálido breve del sprite (sin tocar la skin ni la animación).
+	if sprite != null:
+		GameFeel.flash(sprite, Color(1.6, 1.0, 0.6), 0.18)
 	return true
 
 

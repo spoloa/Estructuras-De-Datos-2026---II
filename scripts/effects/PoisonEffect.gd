@@ -23,6 +23,10 @@ const POISON_TINT: Color = Color(0.45, 1.0, 0.45)
 const BLEED_TINT: Color = Color(1.0, 0.3, 0.3)
 ## Etiqueta flotante por defecto (veneno). El sangrado pasa la suya al llamar apply().
 const POISON_LABEL: String = "¡INFECTADO!"
+## Color naranja de la quemadura (DoT que deja el vómito flamígero de la Cachaza).
+const FIRE_TINT: Color = Color(1.0, 0.55, 0.15)
+## Etiqueta flotante de la quemadura (la Cachaza la pasa al llamar apply()).
+const BURN_LABEL: String = "¡EN LLAMAS!"
 
 var damage_per_tick: int = 1
 var interval: float = 0.5
