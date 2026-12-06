@@ -10,10 +10,10 @@ extends CanvasLayer
 
 ## Capa de dibujo: alta (por encima del HUD) pero por debajo de los menús (100).
 const LAYER: int = 90
-## Color de la neblina: blanco cálido/amarillento, siempre translúcido (alpha <= 0.5).
-const HAZE_COLOR: Color = Color(1.0, 0.98, 0.9, 0.5)
+## Color de la neblina: blanco cálido/amarillento, siempre translúcido (alpha <= ~0.65).
+const HAZE_COLOR: Color = Color(1.0, 0.98, 0.9, 0.62)
 ## Alpha inicial de la segunda capa (un toque más cálida, da sensación de borroso).
-const HAZE2_COLOR: Color = Color(1.0, 0.85, 0.55, 0.28)
+const HAZE2_COLOR: Color = Color(1.0, 0.85, 0.55, 0.4)
 
 var _rects: Array[ColorRect] = []
 

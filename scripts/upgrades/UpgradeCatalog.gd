@@ -82,7 +82,7 @@ const CONSUMABLES: Dictionary = {
 	],
 	"Cachaza": [
 		{"name": "Trago doble", "desc": "Vomitas más fuego: +radio y +daño de las llamas.", "cost": 25, "mods": {"flame_radius": 60.0, "flame_range": 50.0, "flame_damage": 10}},
-		{"name": "Aguardiente puro", "desc": "El vómito incendia de verdad: quemadura mucho más fuerte y larga, y la ceguera dura menos.", "cost": 40, "mods": {"flame_burn": 4, "flame_burn_duration": 2.0, "flame_duration": 0.4, "blind_time": -0.2}},
+		{"name": "Aguardiente puro", "desc": "El vómito incendia de verdad: quemadura mucho más fuerte y larga, y la ceguera dura un poco menos.", "cost": 40, "mods": {"flame_burn": 4, "flame_burn_duration": 2.0, "flame_duration": 0.4, "blind_time": -0.2}},
 	],
 }
 
