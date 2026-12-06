@@ -48,9 +48,9 @@ enum Effect { HEAL, BOMB, FLAME_VOMIT }
 ## Segundos entre tic y tic de la quemadura (solo FLAME_VOMIT).
 @export var flame_burn_interval: float = 0.5
 ## Segundos que vive el área visual de llamas y sigue golpeando (solo FLAME_VOMIT).
-@export var flame_duration: float = 0.9
+@export var flame_duration: float = 1.5
 ## Segundos de ceguera/borrosidad que sufre el jugador al vomitar (solo FLAME_VOMIT).
-@export var blind_time: float = 0.5
+@export var blind_time: float = 1.1
 
 var _icon_cache: Texture2D
 

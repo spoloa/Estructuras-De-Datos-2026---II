@@ -82,6 +82,16 @@ func _start() -> void:
 
 
 func _process(delta: float) -> void:
+	# El vómito de fuego sigue al jugador y apunta al mouse mientras el jugador exista.
+	# Si el jugador murió/fue liberado, el fuego termina su vida en el último sitio conocido.
+	if is_instance_valid(_thrower) and _thrower is Node2D:
+		var player_pos: Vector2 = (_thrower as Node2D).global_position
+		var to_mouse: Vector2 = get_global_mouse_position() - player_pos
+		if to_mouse.length() > 0.001:
+			_aim = to_mouse.normalized()
+		# Pequeño desplazamiento "boca" hacia adelante desde el jugador.
+		global_position = player_pos + _aim * (_reach * 0.18)
+		rotation = _aim.angle()
 	_age += delta
 	if _age >= _duration:
 		queue_free()
