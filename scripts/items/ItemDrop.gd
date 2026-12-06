@@ -6,15 +6,17 @@ extends Node
 # Armas y dash ya NO caen de los enemigos: las armas son la recompensa de cada sala y el dash
 # se entrega en las primeras salas (ver CampusRun). Por eso sus probabilidades son 0.
 const _BASE_WEAPON: float = 0.0
-const _BASE_BOMB: float = 0.20
+const _BASE_BOMB: float = 0.16
 const _BASE_DASH: float = 0.0
-const _BASE_HEART: float = 0.25
+const _BASE_HEART: float = 0.18
+const _BASE_CACHAZA: float = 0.12
 
 # --- Probabilidades actuales (pueden cambiar por eventos) ---
 var WEAPON_CHANCE: float = _BASE_WEAPON
 var BOMB_CHANCE: float = _BASE_BOMB
 var DASH_CHANCE: float = _BASE_DASH
 var HEART_CHANCE: float = _BASE_HEART
+var CACHAZA_CHANCE: float = _BASE_CACHAZA
 
 ## Armas que se pueden encontrar en el suelo
 const DROP_WEAPONS := [
@@ -30,6 +32,8 @@ const DROP_BOMB: ConsumableData = preload("res://resources/consumables/BombaObje
 const DROP_DASH: AbilityData = preload("res://resources/abilities/Dash.tres")
 ## Objeto usable que se puede encontrar en el suelo (corazón con cooldown).
 const DROP_CONSUMABLE: ConsumableData = preload("res://resources/consumables/Corazon.tres")
+## Cachaza: al usarla el jugador vomita un área flamígera (ver FLAME_VOMIT).
+const DROP_CACHAZA: ConsumableData = preload("res://resources/consumables/Cachaza.tres")
 
 
 ## Multiplica las probabilidades base (ej. 2.0 para duplicar en "Hora del botín").
@@ -38,6 +42,7 @@ func set_chance_multiplier(mult: float) -> void:
 	BOMB_CHANCE = _BASE_BOMB * mult
 	DASH_CHANCE = _BASE_DASH * mult
 	HEART_CHANCE = _BASE_HEART * mult
+	CACHAZA_CHANCE = _BASE_CACHAZA * mult
 
 ## Restaura las probabilidades a la normalidad.
 func reset_chances() -> void:
@@ -54,6 +59,7 @@ func try_drop(source: Node2D) -> void:
 	var limit_bomb: float = limit_weapon + BOMB_CHANCE
 	var limit_dash: float = limit_bomb + DASH_CHANCE
 	var limit_heart: float = limit_dash + HEART_CHANCE
+	var limit_cachaza: float = limit_heart + CACHAZA_CHANCE
 
 	if roll < limit_weapon:
 		var weapon: WeaponData = _pick_weapon(source)
@@ -81,6 +87,12 @@ func try_drop(source: Node2D) -> void:
 			return
 		item.kind = ItemPickup.Kind.CONSUMABLE
 		item.consumable = DROP_CONSUMABLE
+	elif roll < limit_cachaza:
+		if _stack_full(source, DROP_CACHAZA):
+			item.free()
+			return
+		item.kind = ItemPickup.Kind.CONSUMABLE
+		item.consumable = DROP_CACHAZA
 	else:
 		item.free()
 		return

@@ -23,7 +23,15 @@ extends RefCounted
 ##                poison (daño por tic de la infección/veneno verde en cuerpo a cuerpo),
 ##                poison_duration (segundos que dura la infección),
 ##                poison_interval (segundos entre tic y tic; por defecto 0.5)
-##   objetos:     heal_amount, cooldown, damage, blast_radius
+##   objetos:     heal_amount, cooldown, damage, blast_radius,
+##                flame_damage (daño del golpe inicial del vómito de la Cachaza),
+##                flame_radius (radio del cono de llamas en píxeles),
+##                flame_range (alcance hacia adelante del cono en píxeles),
+##                flame_burn (daño por tic de la quemadura/DoT),
+##                flame_burn_duration (segundos que dura la quemadura),
+##                flame_burn_interval (segundos entre tic y tic de la quemadura),
+##                flame_duration (segundos que vive el área de llamas),
+##                blind_time (segundos de ceguera/borrosidad al vomitar)
 ##   habilidades: cooldown, dash_distance,
 ##                dash_phase (si es mayor que 0 el dash atraviesa balas y enemigos: "bomba de humo")
 ## El nivel 1 (base) es lo que ya está en los .tres y no tiene mods.
@@ -68,6 +76,10 @@ const CONSUMABLES: Dictionary = {
 	"Bomba": [
 		{"name": "Mecha corta", "desc": "Se recarga 6 segundos más rápido.", "cost": 20, "mods": {"cooldown": -6.0}},
 		{"name": "Carga mayor", "desc": "+10 de daño y explosión más grande.", "cost": 40, "mods": {"damage": 10, "blast_radius": 60.0}},
+	],
+	"Cachaza": [
+		{"name": "Trago doble", "desc": "Vomitas más fuego: +radio y +daño de las llamas.", "cost": 25, "mods": {"flame_radius": 60.0, "flame_range": 50.0, "flame_damage": 10}},
+		{"name": "Aguardiente puro", "desc": "El vómito incendia de verdad: quemadura mucho más fuerte y larga, y la ceguera dura menos.", "cost": 40, "mods": {"flame_burn": 4, "flame_burn_duration": 2.0, "flame_duration": 0.4, "blind_time": -0.2}},
 	],
 }
 

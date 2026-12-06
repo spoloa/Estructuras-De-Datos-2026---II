@@ -585,6 +585,7 @@ func _max_out_all_upgrades() -> void:
 	add_ability(ItemDrop.DROP_DASH)
 	add_consumable(ItemDrop.DROP_BOMB, 9) # Da 9 bombas
 	add_consumable(ItemDrop.DROP_CONSUMABLE, 9) # Da 9 corazones
+	add_consumable(ItemDrop.DROP_CACHAZA, 9) # Da 9 cachazas
 	
 	# 3. Desbloquear el árbol de mejoras
 	if UpgradeManager != null and UpgradeManager.has_method("unlock_all_upgrades"):

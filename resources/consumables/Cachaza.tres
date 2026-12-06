@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="ConsumableData" format=3 uid="uid://d4xcachaza0tr"]
+
+[ext_resource type="Script" uid="uid://cpim8jrgqdxo" path="res://scripts/ConsumableData.gd" id="1_script"]
+[ext_resource type="Texture2D" uid="uid://b7kqz3nxcacha" path="res://assets/items/Cachaza.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_script")
+display_name = "Cachaza"
+icon = ExtResource("2_icon")
+effect = 2
+cooldown = 16.0
+flame_damage = 22
+flame_radius = 190.0
+flame_range = 220.0
+flame_burn = 4
+flame_burn_duration = 3.0
+flame_burn_interval = 0.5
+flame_duration = 0.9
+blind_time = 0.5

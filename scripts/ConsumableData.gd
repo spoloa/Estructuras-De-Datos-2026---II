@@ -4,7 +4,9 @@ extends Resource
 ## El cooldown de los objetos es independiente del de las armas.
 
 ## Qué hace el objeto al usarse.
-enum Effect { HEAL, BOMB }
+## FLAME_VOMIT se añade al final para no mover los índices de HEAL=0 y BOMB=1
+## (los .tres existentes guardan effect=1 para la bomba).
+enum Effect { HEAL, BOMB, FLAME_VOMIT }
 
 ## Nombre que se muestra en el HUD.
 @export var display_name: String = "Objeto"
@@ -31,6 +33,24 @@ enum Effect { HEAL, BOMB }
 @export var max_range: float = 450.0
 ## Escena de la bomba (Bomb.tscn, solo BOMB).
 @export var bomb_scene: PackedScene
+
+@export_group("Cachaza")
+## Daño del golpe inicial del vómito flamígero (solo FLAME_VOMIT).
+@export var flame_damage: int = 22
+## Radio/alcance del cono de llamas en píxeles (solo FLAME_VOMIT).
+@export var flame_radius: float = 190.0
+## Distancia hacia adelante que cubre el cono de llamas en píxeles (solo FLAME_VOMIT).
+@export var flame_range: float = 220.0
+## Daño por tic de la quemadura (DoT) que dejan las llamas (solo FLAME_VOMIT).
+@export var flame_burn: int = 4
+## Segundos que dura la quemadura en cada enemigo (solo FLAME_VOMIT).
+@export var flame_burn_duration: float = 3.0
+## Segundos entre tic y tic de la quemadura (solo FLAME_VOMIT).
+@export var flame_burn_interval: float = 0.5
+## Segundos que vive el área visual de llamas y sigue golpeando (solo FLAME_VOMIT).
+@export var flame_duration: float = 0.9
+## Segundos de ceguera/borrosidad que sufre el jugador al vomitar (solo FLAME_VOMIT).
+@export var blind_time: float = 0.5
 
 var _icon_cache: Texture2D
 
