@@ -148,7 +148,7 @@ func _apply_effect(id: String, data: Dictionary) -> void:
 		"curfew":
 			# 1. Oscurecer el mundo con un tinte traslúcido (más oscuro que antes)
 			var dark = CanvasModulate.new()
-			dark.color = Color(0.03, 0.03, 0.06) # <-- Tinte azul casi nocturno (muy oscuro); la linterna mantiene jugable el entorno
+			dark.color = Color(0.06, 0.06, 0.10) # <-- Tinte azul aún más oscuro traslúcido
 			get_tree().current_scene.add_child(dark)
 			_event_nodes[id + "_dark"] = dark
 			

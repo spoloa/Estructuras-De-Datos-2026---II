@@ -50,7 +50,7 @@ enum Effect { HEAL, BOMB, FLAME_VOMIT }
 ## Segundos que vive el área visual de llamas y sigue golpeando (solo FLAME_VOMIT).
 @export var flame_duration: float = 1.5
 ## Segundos de ceguera/borrosidad que sufre el jugador al vomitar (solo FLAME_VOMIT).
-@export var blind_time: float = 3.2
+@export var blind_time: float = 2.2
 
 var _icon_cache: Texture2D
 
