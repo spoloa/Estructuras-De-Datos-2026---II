@@ -34,7 +34,10 @@ extends RefCounted
 ##                blind_time (segundos de ceguera/borrosidad al vomitar)
 ##   habilidades: cooldown, dash_distance,
 ##                dash_phase (si es mayor que 0 el dash atraviesa balas y enemigos: "bomba de humo")
-## El nivel 1 (base) es lo que ya está en los .tres y no tiene mods.
+##   personaje:   max_health (vida máxima, base 5),
+##                hurt_iframes (segundos de invencibilidad total tras recibir daño, base 0)
+## El nivel 1 (base) es lo que ya está en los .tres y no tiene mods. El personaje no tiene
+## recurso ni se recoge: su nivel 1 siempre se posee (ver UpgradeManager._has_item).
 
 const WEAPONS: Dictionary = {
 	"Pistola": [
@@ -90,6 +93,14 @@ const ABILITIES: Dictionary = {
 	],
 }
 
+## Mejoras del propio personaje. El item_key es "Personaje" (siempre poseído en nivel 1).
+const PLAYER: Dictionary = {
+	"Personaje": [
+		{"name": "Mas vida", "desc": "Sube tu vida maxima de 5 a 10.", "cost": 25, "mods": {"max_health": 5}},
+		{"name": "Piel dura", "desc": "Al recibir daño quedas invencible 1 segundo.", "cost": 45, "mods": {"hurt_iframes": 1.0}},
+	],
+}
+
 
 ## Construye el árbol completo. Raíz -> categorías -> objeto base (nivel 1) -> nivel 2 -> nivel 3.
 static func build_tree() -> NaryTree:
@@ -97,6 +108,7 @@ static func build_tree() -> NaryTree:
 	_add_category(tree, "Armas", UpgradeData.Kind.WEAPON, WEAPONS)
 	_add_category(tree, "Objetos", UpgradeData.Kind.CONSUMABLE, CONSUMABLES)
 	_add_category(tree, "Habilidades", UpgradeData.Kind.ABILITY, ABILITIES)
+	_add_category(tree, "Personaje", UpgradeData.Kind.PLAYER, PLAYER)
 	return tree
 
 

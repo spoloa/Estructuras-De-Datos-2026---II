@@ -4,12 +4,14 @@ extends RefCounted
 ##
 ## Hay dos clases de nodos:
 ##   - Estructurales (ROOT, CATEGORY): solo organizan el árbol, no se compran.
-##   - De mejora (WEAPON, CONSUMABLE, ABILITY): uno por nivel.
+##   - De mejora (WEAPON, CONSUMABLE, ABILITY, PLAYER): uno por nivel.
 ##       level 1 = la versión base (la que ya existe en el juego; "se compra" al conseguir el objeto),
 ##       level 2 y 3 = mejoras que se compran con XP.
+##       PLAYER es el propio personaje: siempre se posee en nivel 1 (no hace falta recogerlo),
+##       y sus niveles superiores mejoran al jugador (más vida, invencibilidad tras daño, etc.).
 
-## Qué representa el nodo.
-enum Kind { ROOT, CATEGORY, WEAPON, CONSUMABLE, ABILITY }
+## Qué representa el nodo. PLAYER va al final para no mover los índices previos.
+enum Kind { ROOT, CATEGORY, WEAPON, CONSUMABLE, ABILITY, PLAYER }
 
 ## Identificador único (ej. "pistola_2").
 var id: String = ""
@@ -42,6 +44,6 @@ func _init(p_id: String = "", p_name: String = "", p_kind: Kind = Kind.ROOT, p_k
 	mods = p_mods
 
 
-## true si es una mejora real (arma, objeto o habilidad) y no un nodo estructural.
+## true si es una mejora real (arma, objeto, habilidad o personaje) y no un nodo estructural.
 func is_upgrade() -> bool:
-	return kind == Kind.WEAPON or kind == Kind.CONSUMABLE or kind == Kind.ABILITY
+	return kind == Kind.WEAPON or kind == Kind.CONSUMABLE or kind == Kind.ABILITY or kind == Kind.PLAYER

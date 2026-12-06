@@ -167,6 +167,8 @@ func _has_item(data: UpgradeData) -> bool:
 					return true
 		UpgradeData.Kind.ABILITY:
 			return player.ability != null and player.ability.display_name == data.item_key
+		UpgradeData.Kind.PLAYER:
+			return true  # el personaje siempre se posee en nivel 1 (hay jugador: comprobado arriba)
 	return false
 
 

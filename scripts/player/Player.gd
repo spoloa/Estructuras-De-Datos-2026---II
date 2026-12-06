@@ -27,8 +27,9 @@ signal died
 @export var speed: float = 300.0
 ## Multiplicador temporal de velocidad (1 = normal). Lo baja la granada aturdidora.
 var speed_factor: float = 1.0
-## Vida máxima del jugador.
-@export var max_health: int = 10
+## Vida máxima base del personaje. La mejora "Mas vida" la sube a 10 (ver UpgradeCatalog.PLAYER).
+## El valor efectivo se deriva del árbol de mejoras con _refresh_max_health().
+@export var max_health: int = 5
 ## Escena del proyectil (Bullet.tscn).
 @export var bullet_scene: PackedScene
 ## Armas con las que empieza el jugador (se cargan al inventario en _ready).
@@ -73,6 +74,10 @@ var ability: AbilityData = null
 ## Segundos que le faltan a la habilidad para poder usarse otra vez.
 var _ability_cooldown: float = 0.0
 
+## Segundos de invencibilidad total que quedan tras recibir daño (mejora "Piel dura").
+## Mientras sea mayor que 0, take_damage no resta vida. Se decrementa en _physics_process.
+var _hurt_iframes_left: float = 0.0
+
 ## Nombre de la acción de teclado de la habilidad.
 const ABILITY_ACTION: String = "dash"
 ## Opacidad del jugador mientras hace el dash.
@@ -95,7 +100,13 @@ const SMOKE_ALPHA: float = 0.25
 func _ready() -> void:
 	add_to_group("player")  # para que los drops sepan qué armas y habilidades ya tienes
 	_ensure_ability_action()
+	# La vida máxima sale del árbol de mejoras: 5 de base, 10 con la mejora "Mas vida".
+	# (Al añadir un Player a la escena, UpgradeManager.reset() borra las compras, así que al
+	# iniciar la stat devuelve 5, que es lo correcto para una partida nueva.)
+	_refresh_max_health()
 	health = max_health
+	# Refresca el máximo si se compra la mejora a mitad de partida.
+	UpgradeManager.upgrade_purchased.connect(_on_upgrade_purchased)
 	for w in starting_weapons:
 		inventory.add(w)
 	equip_weapon(0)
@@ -106,6 +117,23 @@ func _ready() -> void:
 	_reload_ui = ReloadIndicator.new()
 	add_child(_reload_ui)
 	_reload_ui.position = Vector2(0, -70)
+	# Avisa al HUD de la vida inicial y su máximo (dibuja la barra correctamente).
+	health_changed.emit(health, max_health)
+
+
+## Recalcula la vida máxima efectiva desde el árbol de mejoras del personaje (base 5).
+func _refresh_max_health() -> void:
+	max_health = roundi(UpgradeManager.stat("Personaje", "max_health", 5))
+
+
+## Al comprar una mejora del personaje, recalcula el máximo. Si subió, cura la diferencia
+## (para que el corazón extra no quede vacío) y avisa al HUD.
+func _on_upgrade_purchased(_data: UpgradeData) -> void:
+	var previous: int = max_health
+	_refresh_max_health()
+	if max_health > previous:
+		health = mini(max_health, health + (max_health - previous))
+		health_changed.emit(health, max_health)
 
 
 func _physics_process(delta: float) -> void:
@@ -135,6 +163,7 @@ func _physics_process(delta: float) -> void:
 			_reload_ui.visible = false
 	_update_item_cooldowns(delta)
 	_ability_cooldown = maxf(0.0, _ability_cooldown - delta)
+	_hurt_iframes_left = maxf(0.0, _hurt_iframes_left - delta)
 	if Input.is_action_pressed("shoot") and _cooldown <= 0.0:
 		_shoot()
 
@@ -364,11 +393,19 @@ func take_damage(amount: int) -> void:
 
 	if _dash_invulnerable and _dash_time_left > 0.0:
 		return  # el dash esquiva el daño mientras dura
-		
+
+	# Invencibilidad total tras recibir daño (mejora "Piel dura"): mientras dura, el daño no entra.
+	if _hurt_iframes_left > 0.0:
+		return
+
 	health = maxi(0, health - amount)
 	health_changed.emit(health, max_health)
 	damaged.emit(amount)
-	GameFeel.player_hurt(sprite)
+	GameFeel.player_hurt(sprite)  # el parpadeo ya sirve de aviso visual de los i-frames
+	# Arranca los i-frames si el personaje tiene la mejora y sigue vivo.
+	var iframes: float = UpgradeManager.stat("Personaje", "hurt_iframes", 0.0)
+	if iframes > 0.0 and health > 0:
+		_hurt_iframes_left = iframes
 	if health == 0:
 		died.emit()
 		set_physics_process(false)

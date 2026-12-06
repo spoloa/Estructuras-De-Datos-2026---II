@@ -352,6 +352,9 @@ func _stats_text(entity: Resource, key: String, kind: UpgradeData.Kind) -> Strin
 			var a: AbilityData = entity
 			parts.append("Recarga %.1fs" % maxf(0.5, UpgradeManager.stat(key, "cooldown", a.cooldown)))
 			parts.append("Distancia %d" % roundi(UpgradeManager.stat(key, "dash_distance", a.dash_distance)))
+		_:
+			# Otros tipos (p. ej. Kind.PLAYER) no se listan en "TUS MEJORAS": sin estadísticas aquí.
+			pass
 	return " · ".join(parts)
 
 

@@ -554,6 +554,15 @@ func _test_upgrade_changes() -> void:
 	um._purchased["machete_3"] = true
 	# Nivel 3 'Machete oxidado': el DoT sube a veneno potenciado (poison y poison_duration mayores que antes).
 	_check(um.stat("Machete", "poison", 0.0) == 2.0 and um.stat("Machete", "poison_duration", 0.0) == 4.0, "Machete nivel 3 (oxidado): el óxido infecta (poison=2, poison_duration=4.0)")
+	# Personaje: nivel 2 'Mas vida' sube la vida máxima de 5 a 10; nivel 3 'Piel dura' da 1s de i-frames.
+	var player_base: NaryNode = tree.find(func(n: NaryNode) -> bool: return (n.value as UpgradeData).id == "personaje_1")
+	um._base_nodes["Personaje"] = player_base
+	_check(um.stat("Personaje", "max_health", 5.0) == 5.0 and um.stat("Personaje", "hurt_iframes", 0.0) == 0.0, "Personaje base: 5 de vida máxima y sin invencibilidad tras daño")
+	um._purchased["personaje_2"] = true
+	_check(um.stat("Personaje", "max_health", 5.0) == 10.0, "Personaje nivel 2 (Mas vida): la vida máxima sube de 5 a 10")
+	_check(um.stat("Personaje", "hurt_iframes", 0.0) == 0.0, "Personaje nivel 2: todavía sin invencibilidad tras daño")
+	um._purchased["personaje_3"] = true
+	_check(um.stat("Personaje", "hurt_iframes", 0.0) == 1.0, "Personaje nivel 3 (Piel dura): 1 segundo de invencibilidad tras daño")
 	um.reset()
 	_check(um.stat("Escopeta", "bullets_per_shot", 5.0) == 5.0 and um.stat("Dash", "dash_phase", 0.0) == 0.0, "reset borra las mejoras compradas")
 	um.free()
