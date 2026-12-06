@@ -255,9 +255,13 @@ func _check_contact() -> void:
 			_can_hit = true
 			return
 
-func take_damage(amount: int,  _pierce_shield: bool = false) -> void:
-	if _dead or _state == State.LEAP:
-		return   # en el aire es intocable
+func take_damage(amount: int, pierce_shield: bool = false) -> void:
+	if _dead:
+		return
+	# En el aire es intocable... salvo un tiro "certero" del sniper mejorado
+	# (pierce_shield), que lo derriba aunque esté saltando.
+	if _state == State.LEAP and not pierce_shield:
+		return
 	health -= amount
 	health_bar.value = health
 	if health <= 0:

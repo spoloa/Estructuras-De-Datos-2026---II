@@ -61,8 +61,8 @@ const WEAPONS: Dictionary = {
 		{"name": "Machete oxidado", "desc": "El óxido infecta la herida: el sangrado se vuelve veneno y pierden mucha más vida con el tiempo.", "cost": 45, "mods": {"poison": 2, "poison_duration": 4.0}},
 	],
 	"Sniper": [
-	# Nivel 2: +15% Daño (de 27 a 31)
-	{"name": "Cañón Pes ado", "desc": "Aumenta el daño en un 15% para tumbar tigres de un tiro.", "cost": 150, "mods": {"damage": 4}},
+	# Nivel 2: +15% Daño (de 27 a 31) y tiro certero que ignora la invulnerabilidad del tigre en el aire
+	{"name": "Cañón Pes ado", "desc": "Dispara tiros certeros: +4 de daño y derriba al tigre de un tiro aunque esté saltando.", "cost": 150, "mods": {"damage": 4, "pierce_shield": 1}},
 	# Nivel 3: Reducción de recarga de 7s a 5s (1/5 = 0.2, 1/7 = 0.1428. La diferencia es 0.057)
 	{"name": "Cargador Rápido", "desc": "Reduce el tiempo de recarga de 7 a 5 segundos.", "cost": 250, "mods": {"fire_rate": 0.0571}},
 	# Nivel 4: Perforación total y penetración de escudos
