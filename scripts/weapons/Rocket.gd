@@ -32,12 +32,13 @@ func setup(dir: Vector2, spd: float, dmg: int, lifetime: float, from: Node, radi
 	blast_radius = radius
 	rotation = dir.angle()
 	# Si no choca con nada, explota al final de su alcance.
-	get_tree().create_timer(lifetime).timeout.connect(_explode)
+	get_tree().create_timer(lifetime * GameFeel.world_speed).timeout.connect(_explode)   # el cohete del jugador no se frena con la Plantita
 
 
 func _physics_process(delta: float) -> void:
-	position += direction * speed * delta
-	_time += delta
+	var comp: float = 1.0 / maxf(GameFeel.world_speed, 0.05)
+	position += direction * speed * delta * comp
+	_time += delta * comp
 	queue_redraw()  # para animar la llama
 
 

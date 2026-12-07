@@ -92,7 +92,7 @@ func _start_resume_ramp() -> void:
 	_resume_tween = create_tween()
 	_resume_tween.set_ignore_time_scale(true)   # la rampa dura lo mismo aunque el juego vaya lento
 	_resume_tween.set_parallel(true)
-	_resume_tween.tween_method(_set_time_scale, RESUME_START_SCALE, 1.0, RESUME_SECONDS) \
+	_resume_tween.tween_method(_set_time_scale, RESUME_START_SCALE, GameFeel.world_speed, RESUME_SECONDS) \
 		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
 	if hud != null:
 		_resume_tween.tween_property(hud, "modulate", Color.WHITE, RESUME_SECONDS) \
@@ -109,7 +109,7 @@ func _cancel_resume() -> void:
 	if _resume_tween != null and _resume_tween.is_valid():
 		_resume_tween.kill()
 	_resume_tween = null
-	Engine.time_scale = 1.0
+	Engine.time_scale = GameFeel.world_speed   # normal (o la cámara lenta de la Plantita si sigue activa)
 	var hud := get_tree().get_first_node_in_group("hud") as CanvasItem
 	if hud != null:
 		hud.modulate = Color.WHITE

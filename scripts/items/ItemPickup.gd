@@ -46,6 +46,45 @@ const WEAPON_SIZE_MULTIPLIERS: Dictionary = {
 }
 
 
+## Segundos que parpadea una habilidad soltada antes de desaparecer.
+const EXPIRE_SECONDS: float = 5.0
+## Segundos después de soltarse durante los que no se puede recoger (para no volver a tomarla al instante).
+const DROP_GRACE: float = 0.7
+## Distancia a la que cae la habilidad soltada, en píxeles.
+const DROP_DISTANCE: float = 110.0
+var _expire_left: float = -1.0   # < 0 = no desaparece
+var _blink: float = 0.0
+
+
+## Suelta una habilidad cerca del jugador: parpadea EXPIRE_SECONDS y luego desaparece.
+## Se puede volver a recoger (eso hace caer la que lleves en ese momento).
+static func drop_ability(player: Player, data: AbilityData, expires: bool = true) -> void:
+	if player == null or not player.is_inside_tree() or data == null:
+		return
+	var scene: Node = player.get_tree().current_scene
+	if scene == null:
+		return
+	var item := ItemPickup.new()
+	item.kind = Kind.ABILITY
+	item.ability = data
+	item._expire_left = EXPIRE_SECONDS if expires else -1.0   # expires=false: no parpadea ni desaparece (truco "op")
+	item.monitoring = false   # no se puede recoger al instante (se reactiva en _ready)
+	register(item)
+	scene.add_child(item)
+	# Primer lado libre (sin pared) alrededor del jugador, empezando por uno al azar.
+	var start: float = randf() * TAU
+	var spot: Vector2 = player.global_position + Vector2.DOWN * DROP_DISTANCE
+	for i in 8:
+		var dir: Vector2 = Vector2.from_angle(start + i * TAU / 8.0)
+		if not player.test_move(player.global_transform, dir * DROP_DISTANCE):
+			spot = player.global_position + dir * DROP_DISTANCE
+			break
+	item.global_position = spot
+	item.get_tree().create_timer(DROP_GRACE, true, false, true).timeout.connect(func() -> void:
+		if is_instance_valid(item):
+			item.monitoring = true)
+
+
 ## Anota un ítem recién creado en la lista del suelo (lo llama ItemDrop).
 static func register(item: ItemPickup) -> void:
 	item._registered_frame = Engine.get_process_frames()
@@ -92,6 +131,16 @@ const GAS_TINT := Color(0.55, 1.0, 0.45, 0.85)
 
 
 func _process(delta: float) -> void:
+	if _expire_left >= 0.0:
+		# Habilidad soltada: parpadea cada vez más rápido y desaparece (tiempo REAL, aunque haya cámara lenta).
+		var real: float = delta / maxf(Engine.time_scale, 0.001)
+		_expire_left -= real
+		if _expire_left <= 0.0:
+			queue_free()
+			return
+		_blink += real * lerpf(3.0, 11.0, 1.0 - _expire_left / EXPIRE_SECONDS)
+		if _sprite != null:
+			_sprite.visible = fmod(_blink, 1.0) < 0.6
 	_gas_check -= delta
 	if _gas_check > 0.0 or _sprite == null:
 		return
@@ -172,8 +221,13 @@ func _on_body_entered(body: Node2D) -> void:
 		Kind.ABILITY:
 			if ability == null or player.ability == ability:
 				return  # no repetir la misma habilidad
+			# Solo se puede llevar UNA habilidad: la que ya tenías se cae al suelo y parpadea
+			# EXPIRE_SECONDS segundos antes de desaparecer (tiempo para decidir cuál prefieres).
+			var previous: AbilityData = player.ability
 			player.add_ability(ability)
 			_remove_duplicates()
+			if previous != null:
+				ItemPickup.drop_ability.call_deferred(player, previous)
 	AudioManager.play("pickup")
 	picked_up.emit(self)
 	queue_free()

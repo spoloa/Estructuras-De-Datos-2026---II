@@ -14,6 +14,14 @@ func _ready() -> void:
 	timeline.event_ended.connect(_on_event_ended)
 	timeline.loot_multiplier_changed.connect(_on_loot_multiplier_changed)
 
+## El HUD de verdad (el del grupo "hud"). La variable "hud" de arriba apunta a un Label de la escena,
+## que no tiene los métodos de los eventos; por eso el panel de eventos no aparecía.
+func _get_game_hud() -> Node:
+	var h: Node = get_tree().get_first_node_in_group("hud")
+	if h != null and h.has_method("add_event_ui"):
+		return h
+	return null
+
 func _on_wave_started(number: int) -> void:
 	timeline.start_wave(_events_for_wave(number))
 
@@ -25,22 +33,21 @@ func _on_event_started(id: String, data: Dictionary) -> void:
 	var nombre = data.get("nombre", "¡EVENTO ESPECIAL!")
 	EventBanner.show_event(get_tree(), nombre, String(data.get("type", "")))   # aviso corto y llamativo
 	
-	if hud != null:
+	var game_hud: Node = _get_game_hud()
+	if game_hud != null:
 		# Calculamos la duración y se la pasamos al HUD
 		var duration = float(data.get("end_sec", 0.0)) - float(data.get("start_sec", 0.0))
-		hud.add_event_ui(id, nombre, duration)
+		game_hud.add_event_ui(id, nombre, duration, String(data.get("type", "")))
 		
 		# NOTA: Quité el hud.show_event_banner(nombre) para que no salga el letrero gigante.
 	print("[Main] Inicia: ", nombre)
 
 func _on_event_ended(id: String, data: Dictionary) -> void:
-	if hud != null:
-		hud.remove_event_ui(id) # Lo borra de la pantalla
+	var game_hud: Node = _get_game_hud()
+	if game_hud != null:
+		game_hud.remove_event_ui(id) # Lo borra de la pantalla
 		
-	var type = data.get("type", "")
-	if type == "loot_hour" or type == "bomb_rain":
-		if has_node("/root/ItemDrop"):
-			get_node("/root/ItemDrop").reset_chances()
+	# Las probabilidades de botín las recalcula el EventTimeline al terminar cada evento.
 
 func _on_loot_multiplier_changed(mult: float) -> void:
 	ItemDrop.set_chance_multiplier(mult)

@@ -19,6 +19,11 @@ const HEALTH_FILL_DARK: Color = Color(0.50, 0.06, 0.09)
 const MARGIN: int = 16
 ## Ancho de la columna izquierda (barra de vida y arma).
 const COLUMN_WIDTH: float = 180.0
+## Ancho FIJO de la columna de arriba a la izquierda (arma, objeto...). Antes se ajustaba al texto
+## y al cambiar de objeto (corazón <-> bomba) el HUD "se movía"; ahora siempre mide lo mismo.
+const LEFT_WIDTH: float = 200.0
+## Ancho fijo de la columna de la derecha (oleada, combo y barras de eventos).
+const RIGHT_WIDTH: float = 200.0
 ## Tamaño del icono de la habilidad (abajo a la izquierda) en píxeles.
 const ABILITY_ICON_SIZE: float = 40.0
 ## Tamaño del icono del objeto (corazón, bomba...) en píxeles.
@@ -26,6 +31,8 @@ const ICON_SIZE: float = 45.0
 
 var _event_container: VBoxContainer
 var _active_events: Dictionary = {}
+## Columna de la derecha (oleada, combo...): ahí van también las barras de "Hora del botín" y XP doble.
+var _right_col: VBoxContainer
 var _health_bar: ProgressBar
 var _health_label: Label
 var _weapon_name: Label
@@ -101,7 +108,7 @@ func _ready() -> void:
 
 	var left := VBoxContainer.new()
 	left.add_theme_constant_override("separation", 10)
-	left.custom_minimum_size = Vector2(COLUMN_WIDTH, 0)
+	left.custom_minimum_size = Vector2(LEFT_WIDTH, 0)
 	row.add_child(left)
 
 	var spacer := Control.new()
@@ -110,6 +117,8 @@ func _ready() -> void:
 
 	var right := VBoxContainer.new()
 	row.add_child(right)
+	_right_col = right
+	right.custom_minimum_size = Vector2(RIGHT_WIDTH, 0)   # ancho fijo: el panel de oleada no se mueve cuando salen eventos
 
 	_build_health(left)
 	_build_weapon(left)
@@ -182,7 +191,16 @@ func _build_weapon(parent: Control) -> void:
 	col.add_theme_constant_override("separation", 4)
 	frame.add_child(col)
 
-	col.add_child(_make_caption("ARMA"))
+	# Encabezado: "ARMA ........ [Q] CAMBIAR" (la tecla arriba, como en el panel de objeto, para que el
+	# panel no se ensanche con las casillas de las armas).
+	var weapon_header := HBoxContainer.new()
+	col.add_child(weapon_header)
+	weapon_header.add_child(_make_caption("ARMA"))
+	var weapon_header_spacer := Control.new()
+	weapon_header_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	weapon_header.add_child(weapon_header_spacer)
+	_weapon_key_caption = _make_caption("")
+	weapon_header.add_child(_weapon_key_caption)
 
 	# Igual que el panel de objeto: miniatura a la izquierda y, a su lado, nombre + casillas.
 	var weapon_row := HBoxContainer.new()
@@ -203,6 +221,7 @@ func _build_weapon(parent: Control) -> void:
 	weapon_row.add_child(weapon_info)
 
 	_weapon_name = Label.new()
+	_weapon_name.clip_text = true   # un nombre largo no ensancha el HUD
 	_weapon_name.add_theme_font_size_override("font_size", 22)
 	_weapon_name.add_theme_color_override("font_color", CREAM)
 	weapon_info.add_child(_weapon_name)
@@ -215,12 +234,6 @@ func _build_weapon(parent: Control) -> void:
 	_weapon_pips.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	bottom.add_child(_weapon_pips)
 
-	var spacer := Control.new()
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bottom.add_child(spacer)
-
-	_weapon_key_caption = _make_caption("")
-	bottom.add_child(_weapon_key_caption)
 
 
 ## Objeto usable (corazón): icono, nombre, barra de recarga y tecla para usarlo.
@@ -258,6 +271,7 @@ func _build_item(parent: Control) -> void:
 	row.add_child(info)
 
 	_item_name = Label.new()
+	_item_name.clip_text = true   # un nombre largo no ensancha el HUD
 	_item_name.add_theme_font_size_override("font_size", 18)
 	_item_name.add_theme_color_override("font_color", CREAM)
 	info.add_child(_item_name)
@@ -277,6 +291,7 @@ func _build_item(parent: Control) -> void:
 	info.add_child(_item_bar)
 
 	_item_status = _make_caption("")
+	_item_status.clip_text = true
 	_item_status.add_theme_font_size_override("font_size", 14)
 	info.add_child(_item_status)
 
@@ -351,7 +366,7 @@ func _process(_delta: float) -> void:
 	# --- ACTUALIZAR TIEMPO DE EVENTOS ---
 	for id in _active_events.keys():
 		var info = _active_events[id]
-		info["time_left"] -= _delta
+		info["time_left"] -= _delta   # mismo reloj que el EventTimeline (así la barra y el evento terminan juntos)
 		if info["time_left"] <= 0:
 			info["frame"].queue_free()
 			_active_events.erase(id)
@@ -436,13 +451,17 @@ func _update_ability_cooldown() -> void:
 		return
 	var left: float = player.get_ability_cooldown_left()
 	var total: float = player.get_ability_cooldown()  # con las mejoras compradas
-	if left > 0.0 and total > 0.0:
+	if player.is_plantita_active():
+		_ability_bar.value = 1.0
+		_ability_status.text = "ACTIVA"
+		_ability_icon.modulate = Color(0.6, 1.0, 0.65)
+	elif left > 0.0 and total > 0.0:
 		_ability_bar.value = 1.0 - minf(left / total, 1.0)
 		_ability_status.text = "%.1fs" % left
 		_ability_icon.modulate = Color(0.45, 0.45, 0.45)  # apagada mientras recarga
 	else:
 		_ability_bar.value = 1.0
-		_ability_status.text = "LISTO [SHIFT]"
+		_ability_status.text = "LISTO [%s]" % SettingsManager.hint("dash")
 		_ability_icon.modulate = Color.WHITE
 
 
@@ -754,7 +773,7 @@ func _on_ability_changed(data: AbilityData) -> void:
 	_ability = data
 	_refresh_ability()
 	if data != null:
-		_show_pickup("¡%s!  [SHIFT] PARA USAR" % data.display_name.to_upper())
+		_show_pickup("¡%s!  [%s] PARA USAR" % [data.display_name.to_upper(), SettingsManager.hint("dash")])
 
 
 ## Cuando empieza una oleada, el WaveManager ya sacó esa oleada de su cola (Queue),
@@ -814,9 +833,14 @@ func _build_event_panel() -> void:
 	box.add_child(_event_container)
 
 ## Agrega un panelito para un evento que acaba de empezar.
-func add_event_ui(event_id: String, event_name: String, duration: float) -> void:
-	var frame := _make_frame()
-	frame.custom_minimum_size = Vector2(190, 0)
+## Los eventos que dan una ventaja (Hora del botín y XP doble) van en la columna derecha, justo debajo
+## del combo, como una barra de tiempo con el nombre del evento. Los demás van abajo a la derecha.
+const BUFF_EVENTS: Array = ["loot_hour", "frenzy"]
+
+func add_event_ui(event_id: String, event_name: String, duration: float, event_type: String = "") -> void:
+	var is_buff: bool = event_type in BUFF_EVENTS and _right_col != null
+	var frame: PanelContainer = _make_bare_frame() if is_buff else _make_frame()
+	frame.custom_minimum_size = Vector2(RIGHT_WIDTH, 0)
 	
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 2)
@@ -827,10 +851,15 @@ func add_event_ui(event_id: String, event_name: String, duration: float) -> void
 	
 	var name_label := Label.new()
 	name_label.text = event_name
+	name_label.clip_text = true
 	name_label.add_theme_font_size_override("font_size", 14)
 	name_label.add_theme_color_override("font_color", GOLD)
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(name_label)
+	var bar_color: Color = GOLD
+	if event_type == "frenzy":
+		bar_color = Color(0.35, 0.85, 1.0)   # XP doble: celeste, para distinguirlo del botín (dorado)
+		name_label.add_theme_color_override("font_color", bar_color)
 	
 	var time_label := Label.new()
 	time_label.text = "%.1fs" % duration
@@ -845,14 +874,17 @@ func add_event_ui(event_id: String, event_name: String, duration: float) -> void
 	bar.max_value = 1.0
 	bar.value = 1.0
 	var fill := StyleBoxFlat.new()
-	fill.bg_color = GOLD
+	fill.bg_color = bar_color
 	var back := StyleBoxFlat.new()
 	back.bg_color = PIP_OFF
 	bar.add_theme_stylebox_override("fill", fill)
 	bar.add_theme_stylebox_override("background", back)
 	col.add_child(bar)
 	
-	_event_container.add_child(frame)
+	if is_buff:
+		_right_col.add_child(frame)   # debajo del combo
+	else:
+		_event_container.add_child(frame)
 	_active_events[event_id] = {
 		"frame": frame, 
 		"time_label": time_label, 

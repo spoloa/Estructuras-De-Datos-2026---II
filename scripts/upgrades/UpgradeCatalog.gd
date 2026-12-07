@@ -87,6 +87,10 @@ const CONSUMABLES: Dictionary = {
 }
 
 const ABILITIES: Dictionary = {
+	"Plantita": [
+		{"name": "Raíz profunda", "desc": "Se recarga 8 segundos más rápido y la cámara lenta dura 3 segundos más.", "cost": 25, "mods": {"cooldown": -8.0, "slow_duration": 3.0}},
+		{"name": "Fumada gruesa", "desc": "Una nube verde te rodea mientras está activa: los enemigos dentro reciben 2 de daño por segundo.", "cost": 45, "mods": {"smoke_damage": 2.0, "smoke_radius": 230.0}},
+	],
 	"Dash": [
 		{"name": "Piernas ligeras", "desc": "Se recarga 1 segundo más rápido.", "cost": 15, "mods": {"cooldown": -1.0}},
 		{"name": "Bomba de humo", "desc": "Te vuelves humo: atraviesas balas y enemigos mientras te mueves.", "cost": 35, "mods": {"dash_phase": 1, "dash_distance": 60.0}},

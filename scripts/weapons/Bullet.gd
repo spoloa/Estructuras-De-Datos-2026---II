@@ -22,6 +22,9 @@ const BOSS_ARENA := Rect2(5800, -1800, 2400, 3600)
 const WALL_GRACE_DISTANCE: float = 60.0
 
 var _start: Vector2 = Vector2.ZERO
+## Alcance máximo (px) = velocidad x vida, y lo recorrido hasta ahora.
+var _max_distance: float = 0.0
+var _traveled: float = 0.0
 ## Cuerpos que ya recibieron daño de esta bala (para no golpear dos veces al mismo mientras la atraviesa).
 var _already_hit: Dictionary = {}
 
@@ -37,11 +40,32 @@ func setup(dir: Vector2, spd: float, dmg: int, lifetime: float, from: Node = nul
 	shooter_is_enemy = from != null and from.is_in_group("enemy")
 	rotation = dir.angle()
 	_start = global_position
-	get_tree().create_timer(lifetime).timeout.connect(queue_free)
+	# El alcance es SIEMPRE velocidad x vida, medido en distancia recorrida (no con un temporizador:
+	# el temporizador corre en otro "reloj" que la física y el alcance variaba unos píxeles según los fps,
+	# sobre todo cuando el jugador se movía). Así cada bala llega exactamente igual de lejos.
+	_max_distance = spd * lifetime
+	# Alcance medido DESDE EL PERSONAJE: la bala vuela siempre con la misma velocidad y en línea recta
+	# (la dispersión queda uniforme), pero se alarga o acorta lo que el jugador se desplaza en la línea del
+	# disparo durante el vuelo. Caminando hacia atrás la bala vuela más lejos y caminando hacia adelante
+	# menos, justo lo necesario para que, vista desde el personaje, siempre llegue igual de lejos.
+	if not shooter_is_enemy and from is CharacterBody2D and spd > 0.0:
+		var bullet_speed: float = spd / maxf(GameFeel.world_speed, 0.05)
+		var along: float = (from as CharacterBody2D).velocity.dot(dir)
+		# Se resuelve: lo que vuela la bala - lo que avanza el jugador en ese tiempo = alcance base.
+		var closing: float = maxf(bullet_speed - along, bullet_speed * 0.5)
+		_max_distance = clampf(_max_distance * bullet_speed / closing, _max_distance * 0.4, _max_distance * 2.0)
 
 
 func _physics_process(delta: float) -> void:
-	position += direction * speed * delta
+	# Las balas del jugador no se frenan con la cámara lenta de la Plantita.
+	var step: float = speed * delta * (1.0 if shooter_is_enemy else 1.0 / maxf(GameFeel.world_speed, 0.05))
+	if _max_distance > 0.0:
+		step = minf(step, _max_distance - _traveled)   # el último paso no se pasa del alcance
+	position += direction * step
+	_traveled += step
+	if _max_distance > 0.0 and _traveled >= _max_distance - 0.01:
+		queue_free()
+		return
 	# Respaldo: si salió del dibujo de la sala (por ejemplo atravesó una pared al disparar pegado a ella)
 	# se borra. El límite se deriva del rectángulo real de la sala (RoomMap.campus_rect) con un margen,
 	# así es un superconjunto estricto de la zona caminable y la bala nunca se destruye donde sí se juega.
@@ -64,11 +88,9 @@ func _on_body_entered(body: Node) -> void:
 			return
 		_already_hit[body] = true
 		
-		# CONTRATO: toda clase golpeable por una Bullet del jugador debe declarar
-		# take_damage(amount: int, pierce_shield: bool = false). El 2º parámetro es
-		# opcional; si una clase lo declara con 1 solo argumento, esta llamada
-		# crashea en runtime (GDScript no admite pasar args de más).
-		body.take_damage(damage, pierce_shield)
+		# --- AQUÍ ESTÁ EL CAMBIO ---
+		body.take_damage(damage, pierce_shield) 
+		# ---------------------------
 		
 		if pierce_left > 0 and body.is_in_group("enemy"):
 			pierce_left -= 1

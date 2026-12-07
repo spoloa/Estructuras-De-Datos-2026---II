@@ -30,7 +30,6 @@ func _ready() -> void:
 	_retry_button.grab_focus()
 	add_button(box, "Ver ranking", _on_ranking_pressed)
 	add_button(box, "Menú principal", _on_main_menu_pressed)
-	add_button(box, "Salir del juego", get_tree().quit)
 	# Al volver del ranking (esta pantalla se vuelve a mostrar) se recupera el foco del teclado.
 	visibility_changed.connect(func() -> void:
 		if visible:

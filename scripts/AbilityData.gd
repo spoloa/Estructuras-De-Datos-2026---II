@@ -1,11 +1,11 @@
 class_name AbilityData
 extends Resource
-## Datos de una habilidad (por ejemplo el dash). A diferencia de los objetos (corazón, bomba),
+## Datos de una habilidad (el dash, la Plantita...). A diferencia de los objetos (corazón, bomba),
 ## la habilidad no se elige con E: se usa con su propia tecla (Shift izquierdo) y tiene su
 ## propio espacio en el HUD, abajo a la izquierda.
 
 ## Qué hace la habilidad al usarse.
-enum Kind { DASH }
+enum Kind { DASH, SLOW }
 
 ## Nombre que se muestra en el HUD.
 @export var display_name: String = "Habilidad"
@@ -23,6 +23,12 @@ enum Kind { DASH }
 @export var dash_duration: float = 0.16
 ## Si es true, el jugador no recibe daño mientras dura el impulso (solo DASH).
 @export var dash_invulnerable: bool = true
+
+@export_group("Plantita")
+## Segundos REALES que dura la cámara lenta (solo SLOW).
+@export var slow_duration: float = 6.0
+## Velocidad del mundo mientras está activa: 0.35 = todo va al 35 % (solo SLOW). El jugador NO se frena.
+@export var slow_factor: float = 0.35
 
 var _icon_cache: Texture2D
 

@@ -12,6 +12,9 @@ var _shake_time_left: float = 0.0
 var _shake_duration: float = 0.0
 var _shake_strength: float = 0.0
 var _stop_id: int = 0
+## Velocidad "de fondo" del juego: 1.0 normal; la Plantita la baja (cámara lenta). Todos los efectos que
+## restauran la velocidad vuelven a este valor, no a 1.0, para no cancelar la cámara lenta de la Plantita.
+var world_speed: float = 1.0
 
 
 func _ready() -> void:
@@ -35,6 +38,8 @@ func _process(delta: float) -> void:
 ## Deja la cámara y la velocidad del juego como estaban (se llama al empezar una partida).
 func reset() -> void:
 	_stop_id += 1
+	world_speed = 1.0
+	AudioServer.playback_speed_scale = 1.0
 	Engine.time_scale = 1.0
 	_shake_time_left = 0.0
 	var camera: Camera2D = get_viewport().get_camera_2d()
@@ -52,7 +57,7 @@ func hit_stop(duration: float) -> void:
 	# Temporizador que ignora la velocidad del juego (si no, nunca terminaría).
 	await get_tree().create_timer(duration, true, false, true).timeout
 	if my_id == _stop_id:  # si empezó otra pausa mientras tanto, esa se encarga de restaurar
-		Engine.time_scale = 1.0
+		Engine.time_scale = world_speed
 
 
 ## Cámara lenta: el juego va a "speed" (0.3 = al 30 %) durante "duration" segundos reales.
@@ -64,7 +69,7 @@ func slow_motion(speed: float, duration: float) -> void:
 	Engine.time_scale = speed
 	await get_tree().create_timer(duration, true, false, true).timeout
 	if my_id == _stop_id:
-		Engine.time_scale = 1.0
+		Engine.time_scale = world_speed
 
 
 ## Sacude la cámara: strength = píxeles de desplazamiento máximo, duration = segundos.

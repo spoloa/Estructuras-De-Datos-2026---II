@@ -30,19 +30,35 @@ const DROP_WEAPONS := [
 const DROP_BOMB: ConsumableData = preload("res://resources/consumables/BombaObjeto.tres")
 ## Habilidad (dash) que se puede encontrar en el suelo.
 const DROP_DASH: AbilityData = preload("res://resources/abilities/Dash.tres")
+## Plantita (habilidad de cámara lenta con tinte verde). Como el dash, NO cae de los enemigos:
+## solo aparece como recompensa de sala (ver CampusRun._ability_reward).
+const DROP_PLANTITA: AbilityData = preload("res://resources/abilities/Plantita.tres")
 ## Objeto usable que se puede encontrar en el suelo (corazón con cooldown).
 const DROP_CONSUMABLE: ConsumableData = preload("res://resources/consumables/Corazon.tres")
 ## Cachaza: al usarla el jugador vomita un área flamígera (ver FLAME_VOMIT).
 const DROP_CACHAZA: ConsumableData = preload("res://resources/consumables/Cachaza.tres")
 
 
-## Multiplica las probabilidades base (ej. 2.0 para duplicar en "Hora del botín").
+## Máxima probabilidad TOTAL de que un enemigo suelte algo durante la "Hora del botín".
+const MAX_TOTAL_CHANCE: float = 0.95
+## true mientras hay un evento de botín activo (los ítems que caen brillan en dorado).
+var loot_boost_active: bool = false
+
+
+## Multiplica las probabilidades base (ej. 2.5 para multiplicar por 2.5 en "Hora del botín").
+## La suma de todas las probabilidades nunca pasa de MAX_TOTAL_CHANCE, y se conserva la proporción
+## entre ellas (antes, con multiplicadores altos, la suma pasaba de 1 y un tipo de ítem "se comía" al otro).
 func set_chance_multiplier(mult: float) -> void:
-	WEAPON_CHANCE = _BASE_WEAPON * mult
-	BOMB_CHANCE = _BASE_BOMB * mult
-	DASH_CHANCE = _BASE_DASH * mult
-	HEART_CHANCE = _BASE_HEART * mult
-	CACHAZA_CHANCE = _BASE_CACHAZA * mult
+	var base_total: float = _BASE_WEAPON + _BASE_BOMB + _BASE_DASH + _BASE_HEART + _BASE_CACHAZA
+	var k: float = mult
+	if base_total * k > MAX_TOTAL_CHANCE:
+		k = MAX_TOTAL_CHANCE / base_total
+	WEAPON_CHANCE = _BASE_WEAPON * k
+	BOMB_CHANCE = _BASE_BOMB * k
+	DASH_CHANCE = _BASE_DASH * k
+	HEART_CHANCE = _BASE_HEART * k
+	CACHAZA_CHANCE = _BASE_CACHAZA * k
+	loot_boost_active = mult > 1.001
 
 ## Restaura las probabilidades a la normalidad.
 func reset_chances() -> void:
@@ -69,11 +85,13 @@ func try_drop(source: Node2D) -> void:
 		item.kind = ItemPickup.Kind.WEAPON
 		item.weapon = weapon
 	elif roll < limit_bomb:
-		if _stack_full(source, DROP_BOMB):
+		# Si ya llevas el máximo de bombas, cae un corazón en su lugar (y si tampoco, nada).
+		var pick: ConsumableData = _first_not_full(source, [DROP_BOMB, DROP_CONSUMABLE])
+		if pick == null:
 			item.free()
 			return
 		item.kind = ItemPickup.Kind.CONSUMABLE
-		item.consumable = DROP_BOMB
+		item.consumable = pick
 	elif roll < limit_dash:
 		var player := _get_player(source)
 		if (player != null and player.ability == DROP_DASH) or ItemPickup.is_on_floor(ItemPickup.Kind.ABILITY, DROP_DASH):
@@ -82,11 +100,12 @@ func try_drop(source: Node2D) -> void:
 		item.kind = ItemPickup.Kind.ABILITY
 		item.ability = DROP_DASH
 	elif roll < limit_heart:
-		if _stack_full(source, DROP_CONSUMABLE):
+		var pick2: ConsumableData = _first_not_full(source, [DROP_CONSUMABLE, DROP_BOMB])
+		if pick2 == null:
 			item.free()
 			return
 		item.kind = ItemPickup.Kind.CONSUMABLE
-		item.consumable = DROP_CONSUMABLE
+		item.consumable = pick2
 	elif roll < limit_cachaza:
 		if _stack_full(source, DROP_CACHAZA):
 			item.free()
@@ -97,6 +116,8 @@ func try_drop(source: Node2D) -> void:
 		item.free()
 		return
 
+	if loot_boost_active:
+		item.add_child(LootGlow.new())   # durante la Hora del botín, lo que cae brilla en dorado
 	var position: Vector2 = source.global_position
 	ItemPickup.register(item)
 	source.get_tree().current_scene.add_child.call_deferred(item)
@@ -128,6 +149,28 @@ func _pick_weapon(source: Node2D) -> WeaponData:
 	if candidates.is_empty():
 		return null
 	return candidates.pick_random()
+
+
+## El primer objeto de la lista del que el jugador todavía no lleva el máximo (null si todos están llenos).
+func _first_not_full(source: Node2D, options: Array) -> ConsumableData:
+	for data in options:
+		if not _stack_full(source, data):
+			return data
+	return null
+
+
+## Aro dorado que late bajo un ítem soltado durante la "Hora del botín".
+class LootGlow extends Node2D:
+	var _time: float = 0.0
+
+	func _process(delta: float) -> void:
+		_time += delta
+		queue_redraw()
+
+	func _draw() -> void:
+		var pulse: float = 0.5 + 0.5 * sin(_time * 6.0)
+		draw_circle(Vector2.ZERO, 34.0 + 5.0 * pulse, Color(1.0, 0.85, 0.2, 0.16 + 0.12 * pulse))
+		draw_arc(Vector2.ZERO, 34.0 + 5.0 * pulse, 0.0, TAU, 40, Color(1.0, 0.9, 0.35, 0.5), 2.0)
 
 
 ## true si el jugador ya lleva el máximo de unidades de ese objeto.

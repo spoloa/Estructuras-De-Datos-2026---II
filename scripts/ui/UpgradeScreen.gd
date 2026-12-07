@@ -351,7 +351,14 @@ func _stats_text(entity: Resource, key: String, kind: UpgradeData.Kind) -> Strin
 		UpgradeData.Kind.ABILITY:
 			var a: AbilityData = entity
 			parts.append("Recarga %.1fs" % maxf(0.5, UpgradeManager.stat(key, "cooldown", a.cooldown)))
-			parts.append("Distancia %d" % roundi(UpgradeManager.stat(key, "dash_distance", a.dash_distance)))
+			if a.kind == AbilityData.Kind.SLOW:
+				parts.append("Dura %.0fs" % UpgradeManager.stat(key, "slow_duration", a.slow_duration))
+				parts.append("Mundo al %d%%" % roundi(UpgradeManager.stat(key, "slow_factor", a.slow_factor) * 100.0))
+				var smoke: float = UpgradeManager.stat(key, "smoke_damage", 0.0)
+				if smoke > 0.0:
+					parts.append("Nube %d/s" % roundi(smoke))
+			else:
+				parts.append("Distancia %d" % roundi(UpgradeManager.stat(key, "dash_distance", a.dash_distance)))
 		_:
 			# Otros tipos (p. ej. Kind.PLAYER) no se listan en "TUS MEJORAS": sin estadísticas aquí.
 			pass

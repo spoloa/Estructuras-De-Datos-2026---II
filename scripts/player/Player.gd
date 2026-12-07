@@ -49,6 +49,8 @@ var _cheat_buffer: String = ""
 const CHEAT_CODE: String = "polohp"
 const CHEAT_BOSS: String = "tanqeta"
 const CHEAT_MAX: String = "op"
+## Truco: salta la fase de los agentes y pelea directo con la tanqueta.
+const CHEAT_TANK: String = "tanqueta"
 # -------------------------------------
 ## Objetos usables que lleva el jugador (ej. corazón con cooldown).
 var consumables: Array[ConsumableData] = []
@@ -77,6 +79,10 @@ var _ability_cooldown: float = 0.0
 ## Segundos de invencibilidad total que quedan tras recibir daño (mejora "Piel dura").
 ## Mientras sea mayor que 0, take_damage no resta vida. Se decrementa en _physics_process.
 var _hurt_iframes_left: float = 0.0
+
+## Efecto de cámara lenta de la Plantita (null si no está activa).
+var _plant_effect: Node = null
+const PLANT_EFFECT := preload("res://scripts/items/PlantaEffect.gd")
 
 ## Nombre de la acción de teclado de la habilidad.
 const ABILITY_ACTION: String = "dash"
@@ -137,8 +143,12 @@ func _on_upgrade_purchased(_data: UpgradeData) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	# Cámara lenta de la Plantita: el mundo va lento pero el jugador NO. Todo lo del jugador (movimiento,
+	# recargas, animación) se compensa con "comp"; con el mundo normal comp vale 1 y no cambia nada.
+	var comp: float = _world_comp()
+	var d: float = delta * comp
 	if _dash_time_left > 0.0:
-		_dash_step(delta)  # durante el dash no se controla el movimiento
+		_dash_step(d)  # durante el dash no se controla el movimiento
 	else:
 		_move()
 	# Solo el arma equipada reduce su tiempo de recarga
@@ -146,7 +156,7 @@ func _physics_process(delta: float) -> void:
 		if not _weapon_cooldowns.has(weapon):
 			_weapon_cooldowns[weapon] = 0.0
 		if _weapon_cooldowns[weapon] > 0.0:
-			_weapon_cooldowns[weapon] = maxf(0.0, _weapon_cooldowns[weapon] - delta)
+			_weapon_cooldowns[weapon] = maxf(0.0, _weapon_cooldowns[weapon] - d)
 		_cooldown = _weapon_cooldowns[weapon]
 	else:
 		_cooldown = 0.0
@@ -161,9 +171,11 @@ func _physics_process(delta: float) -> void:
 				_reload_ui.visible = false
 		else:
 			_reload_ui.visible = false
-	_update_item_cooldowns(delta)
-	_ability_cooldown = maxf(0.0, _ability_cooldown - delta)
-	_hurt_iframes_left = maxf(0.0, _hurt_iframes_left - delta)
+	_update_item_cooldowns(d)
+	_ability_cooldown = maxf(0.0, _ability_cooldown - d)
+	_hurt_iframes_left = maxf(0.0, _hurt_iframes_left - d)
+	if sprite != null:
+		sprite.speed_scale = comp
 	if Input.is_action_pressed("shoot") and _cooldown <= 0.0:
 		_shoot()
 
@@ -182,6 +194,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				_cheat_buffer = ""
 			elif _cheat_buffer.ends_with(CHEAT_BOSS): # <--- NUEVO
 				_jump_to_boss()
+				_cheat_buffer = ""
+			elif _cheat_buffer.ends_with(CHEAT_TANK):
+				_jump_to_tank_phase()
 				_cheat_buffer = ""
 			elif _cheat_buffer.ends_with(CHEAT_MAX): # <--- NUEVO
 				_max_out_all_upgrades()
@@ -313,6 +328,8 @@ func use_ability() -> bool:
 		AbilityData.Kind.DASH:
 			if not _start_dash(ability):
 				return false
+		AbilityData.Kind.SLOW:
+			_start_plantita(ability)
 	_ability_cooldown = get_ability_cooldown()
 	ability_used.emit(ability)
 	return true
@@ -323,6 +340,28 @@ func get_ability_cooldown() -> float:
 	if ability == null:
 		return 0.0
 	return maxf(0.5, UpgradeManager.stat(ability.display_name, "cooldown", ability.cooldown))
+
+
+## Plantita: cámara lenta para todo el mundo (menos el jugador) con tinte verde.
+## Si ya estaba activa, solo reinicia el tiempo.
+func _start_plantita(data: AbilityData) -> void:
+	var duration: float = maxf(1.0, UpgradeManager.stat(data.display_name, "slow_duration", data.slow_duration))
+	var factor: float = clampf(UpgradeManager.stat(data.display_name, "slow_factor", data.slow_factor), 0.1, 0.9)
+	# "Fumada gruesa" (nivel 3): nube de humo con daño por segundo. Sin la mejora, smoke_damage vale 0.
+	var smoke_damage: float = UpgradeManager.stat(data.display_name, "smoke_damage", 0.0)
+	var smoke_radius: float = UpgradeManager.stat(data.display_name, "smoke_radius", 230.0)
+	if _plant_effect != null and is_instance_valid(_plant_effect):
+		_plant_effect.refresh(duration, factor)
+		return
+	_plant_effect = PLANT_EFFECT.new()
+	_plant_effect.setup(duration, factor, self, smoke_damage, smoke_radius)
+	get_tree().current_scene.add_child(_plant_effect)
+	ComboPopup.spawn(get_tree().current_scene, global_position + Vector2(0, -60), "¡PLANTITA!", Color(0.45, 1.0, 0.5), 28)
+
+
+## true mientras la cámara lenta de la Plantita está activa.
+func is_plantita_active() -> bool:
+	return _plant_effect != null and is_instance_valid(_plant_effect)
 
 
 ## Segundos restantes de cooldown de la habilidad (útil para el HUD).
@@ -412,9 +451,14 @@ func take_damage(amount: int, _pierce_shield: bool = false) -> void:
 		died.emit()
 		set_physics_process(false)
 
+## Cuánto hay que compensar al jugador para que no le afecte la cámara lenta (1 = mundo normal).
+func _world_comp() -> float:
+	return 1.0 / maxf(GameFeel.world_speed, 0.05)
+
+
 func _move() -> void:
 	var direction := Input.get_vector("move_left", "move_right", "move_up", "move_down")
-	velocity = direction * speed * speed_factor
+	velocity = direction * speed * speed_factor * _world_comp()
 	move_and_slide()
 	_update_animation(direction)
 
@@ -501,7 +545,7 @@ func _start_dash(data: AbilityData) -> bool:
 ## Avanza el dash un frame. Al terminar, el jugador vuelve a ser controlable.
 func _dash_step(delta: float) -> void:
 	_dash_time_left -= delta
-	velocity = _dash_velocity
+	velocity = _dash_velocity * _world_comp()
 	move_and_slide()
 	if _dash_phasing:
 		_trail_timer -= delta
@@ -640,6 +684,28 @@ func _jump_to_boss() -> void:
 		AudioManager.play("combo", 0.0, 0.0, 1.5)
 		print("[TRUCO] Tanqueta invocada")
 
+## Truco "tanqueta": si el jefe ya salió, se salta a su fase 2 (sin agentes); si no, primero se salta a la
+## oleada del jefe y en cuanto aparece la tanqueta se salta su fase de agentes.
+func _jump_to_tank_phase() -> void:
+	ComboPopup.spawn(get_tree().current_scene, global_position + Vector2(0, -60), "¡DIRECTO A LA TANQUETA!", Color.ORANGE, 30)
+	AudioManager.play("combo", 0.0, 0.0, 1.5)
+	var tank: TankBoss = get_tree().get_first_node_in_group("boss") as TankBoss
+	if tank == null:
+		var wm = get_tree().get_first_node_in_group("wave_manager")
+		if wm != null and wm.has_method("skip_to_boss_wave"):
+			wm.skip_to_boss_wave()
+	# Espera (hasta 30 s) a que la tanqueta esté en escena y en su fase 1
+	for i in 150:
+		tank = get_tree().get_first_node_in_group("boss") as TankBoss
+		if tank != null and tank.phase == 1 and tank.skip_to_phase_two():
+			print("[TRUCO] Fase de agentes saltada")
+			return
+		if tank != null and tank.phase != 1:
+			return
+		await get_tree().create_timer(0.2, false).timeout
+		if not is_inside_tree():
+			return
+
 ## Truco: Da todas las armas, objetos, habilidad y mejoras al máximo.
 func _max_out_all_upgrades() -> void:
 	# 1. Dar todas las armas disponibles en el juego
@@ -649,6 +715,8 @@ func _max_out_all_upgrades() -> void:
 			
 	# 2. Dar habilidad y objetos
 	add_ability(ItemDrop.DROP_DASH)
+	# La Plantita aparece junto al jugador (sin desaparecer) para poder recogerla y probarla.
+	ItemPickup.drop_ability.call_deferred(self, ItemDrop.DROP_PLANTITA, false)
 	add_consumable(ItemDrop.DROP_BOMB, 9) # Da 9 bombas
 	add_consumable(ItemDrop.DROP_CONSUMABLE, 9) # Da 9 corazones
 	add_consumable(ItemDrop.DROP_CACHAZA, 9) # Da 9 cachazas
@@ -665,6 +733,6 @@ func _max_out_all_upgrades() -> void:
 	health_changed.emit(health, max_health)
 
 	# 4. Avisar visualmente
-	ComboPopup.spawn(get_tree().current_scene, global_position + Vector2(0, -60), "¡ITEMS Y MEJORAS MAX!", Color.MAGENTA, 30)
+	ComboPopup.spawn(get_tree().current_scene, global_position + Vector2(0, -60), "¡ITEMS Y MEJORAS MAX! (recoge la Plantita)", Color.MAGENTA, 30)
 	AudioManager.play("victory", 0.0, 0.0)
 	print("[TRUCO] Max items activado")

@@ -20,6 +20,10 @@ signal key_collected(total: int)
 
 ## Cuántas de las primeras salas limpiadas ofrecen el dash (si no se ha recogido).
 const DASH_ROOMS: int = 3
+## Después de esas, cada cuántas salas limpiadas vuelve a ofrecerse una habilidad (4.ª, 7.ª, 10.ª...).
+## Se ofrece la que NO llevas puesta (primero la Plantita, y luego se van alternando), porque solo se
+## puede llevar una habilidad a la vez; la que sueltas parpadea 5 s y desaparece.
+const ABILITY_EVERY: int = 3
 var _rooms_cleared: int = 0
 const KEYS_REQUIRED: int = 5
 const FADE_SECONDS: float = 0.3
@@ -356,13 +360,14 @@ func _spawn_pending_items(room: RoomData) -> void:
 	if room.recompensa_pendiente:
 		# La recompensa de la sala y, si la hay, el pedazo de llave se separan para que no se solapen.
 		var reward_offset := Vector2(-120.0, 0.0) if has_key else Vector2.ZERO
-		if _should_offer_dash():
-			# Cuando el dash es la recompensa, es lo ÚNICO que da la sala. recompensa_pendiente NO
+		var ability_reward: AbilityData = _ability_reward()
+		if ability_reward != null:
+			# Cuando una habilidad es la recompensa, es lo ÚNICO que da la sala. recompensa_pendiente NO
 			# se marca false al aparecer: queda pendiente hasta que el jugador lo recoja (igual que
 			# el arma, vía _on_reward_picked). Así, si sale de la sala sin recogerlo, al volver se
 			# vuelve a ofrecer la recompensa que corresponda (el dash si sigue valiendo
 			# _should_offer_dash, o el arma si para entonces ya tiene el dash) y nunca se pierde.
-			_spawn_dash_reward(room, _free_spot_near(center + reward_offset))
+			_spawn_ability_reward(room, _free_spot_near(center + reward_offset), ability_reward)
 		else:
 			_spawn_weapon_reward(room, _free_spot_near(center + reward_offset))
 	if has_key:
@@ -377,14 +382,26 @@ func _should_offer_dash() -> bool:
 	return _rooms_cleared <= DASH_ROOMS and _player.ability != ItemDrop.DROP_DASH
 
 
-## El dash ya no cae de los enemigos: solo aparece como recompensa única de la sala (ver
-## _should_offer_dash). Construye y coloca el ItemPickup del dash y conecta picked_up a
+## Habilidad que da como recompensa la sala que se acaba de limpiar (null = la recompensa es un arma).
+##   - Salas 1 a DASH_ROOMS: el dash (si todavía no lo llevas).
+##   - Luego, cada ABILITY_EVERY salas (4.ª, 7.ª, 10.ª...): la habilidad que NO llevas puesta.
+## Ya no caen de los enemigos: las habilidades son recompensas de sala.
+func _ability_reward() -> AbilityData:
+	if _should_offer_dash():
+		return ItemDrop.DROP_DASH
+	if _rooms_cleared > DASH_ROOMS and (_rooms_cleared - DASH_ROOMS - 1) % ABILITY_EVERY == 0:
+		return ItemDrop.DROP_PLANTITA if _player.ability != ItemDrop.DROP_PLANTITA else ItemDrop.DROP_DASH
+	return null
+
+
+## Las habilidades (dash, Plantita) no caen de los enemigos: solo aparecen como recompensa única de la
+## sala (ver _ability_reward). Construye y coloca el ItemPickup de la habilidad y conecta picked_up a
 ## _on_reward_picked para marcar la recompensa de la sala como entregada SOLO al recogerlo
 ## (igual que el arma): así el dash nunca se pierde si el jugador sale sin recogerlo.
-func _spawn_dash_reward(room: RoomData, pos: Vector2) -> void:
+func _spawn_ability_reward(room: RoomData, pos: Vector2, ability: AbilityData) -> void:
 	var item := ItemPickup.new()
 	item.kind = ItemPickup.Kind.ABILITY
-	item.ability = ItemDrop.DROP_DASH
+	item.ability = ability
 	item.picked_up.connect(_on_reward_picked.bind(room))
 	item.add_child(RewardGlow.new())
 	ItemPickup.register(item)
@@ -418,6 +435,8 @@ func _on_reward_picked(item: ItemPickup, room: RoomData) -> void:
 		_hud.show_message("¡ARMA: %s!" % item.weapon.weapon_name.to_upper(), Color(0.9, 0.9, 0.5))
 	elif item.ability == ItemDrop.DROP_DASH:
 		_hud.show_message("¡DASH! (Shift para esquivar)", Color(0.6, 0.85, 1.0))
+	elif item.ability == ItemDrop.DROP_PLANTITA:
+		_hud.show_message("¡PLANTITA! (Shift para activar la cámara lenta)", Color(0.45, 1.0, 0.5))
 
 
 func _spawn_key_piece(room: RoomData, pos: Vector2) -> void:

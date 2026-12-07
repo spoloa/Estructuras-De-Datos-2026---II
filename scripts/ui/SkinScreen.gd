@@ -100,3 +100,10 @@ func _on_choose() -> void:
 	_skins.select(String(_skins.SKINS[_index]["id"]))
 	_refresh()
 	AudioManager.play("pickup", -6.0, 0.0, 1.2)
+	# Al elegir personaje se cierra esta pantalla y se vuelve al menú principal (con una pausita
+	# para que se alcance a ver el "ELEGIDO").
+	_choose.disabled = true
+	var timer := get_tree().create_timer(0.35, true, false, true)
+	timer.timeout.connect(func() -> void:
+		if is_inside_tree():
+			ScreenManager.pop_screen())

@@ -33,6 +33,8 @@ const SFX := {
 	"shotgun": "res://assets/sfx/shotgun.wav",
 	"bazooka": "res://assets/sfx/bazooka.wav",
 	"dash": "res://assets/sfx/dash.wav",
+	"plantita": "res://assets/sfx/plantita.wav",
+	"plantita_fin": "res://assets/sfx/plantita_fin.wav",
 	"smoke": "res://assets/sfx/smoke.wav",
 	"heal": "res://assets/sfx/heal.wav",
 	"wave_banner": "res://assets/sfx/wave_banner.wav",

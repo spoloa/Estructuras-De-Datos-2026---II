@@ -66,6 +66,8 @@ var _halted: bool = false
 var _dead: bool = false
 var _vulnerable: bool = false
 var _agents: Array = []
+## Sube cada vez que se salta la fase de los agentes (truco "tanqueta").
+var _skip_id: int = 0
 var _total_agents: int = 0
 var _cleared_agents: int = 0
 var _jets: Array[WaterJet] = []
@@ -202,6 +204,22 @@ func _on_agent_died(agent: Node) -> void:
 
 
 # ------------------------------------------------------------------ FASE 2
+
+## Truco: se salta la fase de los agentes y pasa directo a la tanqueta (fase 2). Solo sirve en la fase 1.
+func skip_to_phase_two() -> bool:
+	if _dead or _halted or phase != 1:
+		return false
+	_skip_id += 1
+	for agent in _agents:
+		if is_instance_valid(agent):
+			agent.queue_free()
+	_agents.clear()
+	hatch.play(&"closed")
+	_cleared_agents = _total_agents
+	armor_progress.emit(_total_agents, _total_agents)
+	_start_phase_two()
+	return true
+
 
 func _start_phase_two() -> void:
 	if _dead or _halted:
@@ -628,8 +646,10 @@ func _death_sequence() -> void:
 
 ## Espera 'seconds' (se pausa con el juego). Devuelve false si el combate ya terminó o se detuvo.
 func _wait(seconds: float) -> bool:
+	var id_at_start: int = _skip_id
 	await get_tree().create_timer(seconds, false).timeout
-	return is_inside_tree() and not _dead and not _halted
+	# si se saltó la fase 1 (truco), las esperas de esa fase se cancelan
+	return is_inside_tree() and not _dead and not _halted and id_at_start == _skip_id
 
 
 func _make_steam() -> CPUParticles2D:

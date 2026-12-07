@@ -50,6 +50,9 @@ static func apply(target: Node, dmg: int, tick_interval: float, total_duration: 
 		return null
 	if not target.has_method("take_damage"):
 		return null
+	# La tanqueta (TankBoss) es una máquina: no se desangra ni se intoxica. Solo admite la quemadura.
+	if target is TankBoss and effect_tint != FIRE_TINT:
+		return null
 	# ¿Ya tiene un DoT activo? -> refrescar en vez de apilar.
 	for child in target.get_children():
 		if child is PoisonEffect:

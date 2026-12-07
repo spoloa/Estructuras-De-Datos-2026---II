@@ -15,6 +15,9 @@ var _active: Dictionary = {}
 var _event_nodes: Dictionary = {} # Separado para evitar errores de objetos
 var _elapsed: float = 0.0
 var _next_tick: float = 0.0
+## Multiplicador de botín de cada evento activo (Hora del botín, Lluvia de bombas). Se usa el MAYOR de los
+## activos, y al terminar uno se recalcula: antes, al acabar uno, el otro quedaba sin efecto.
+var _loot_mults: Dictionary = {}
 var _running: bool = false
 
 ## Textura del cono de la linterna: se crea UNA sola vez al cargar el juego (antes se dibujaba
@@ -45,6 +48,8 @@ func start_wave(events: Array) -> void:
 			end = ev.end_sec
 			id = ev.id
 			data = ev.to_data()
+			data["start_sec"] = start
+			data["end_sec"] = end
 		else:
 			start = float(ev.get("start_sec", 0.0))
 			end = float(ev.get("end_sec", 5.0))
@@ -52,7 +57,11 @@ func start_wave(events: Array) -> void:
 			data = {
 				"type": String(ev.get("effect_type", "")),
 				"nombre": String(ev.get("nombre", id)),
-				"params": ev.get("params", {})
+				"params": ev.get("params", {}),
+				# La duración la necesita el HUD para su barra de tiempo (antes no se guardaba y la barra
+				# del evento aparecía con 0 segundos y se borraba al instante).
+				"start_sec": start,
+				"end_sec": end
 			}
 
 		var overlaps: Array[Dictionary] = tree.query_overlap(start, end)
@@ -77,6 +86,8 @@ func stop() -> void:
 		_cleanup_node(id)
 		
 	_active.clear()
+	_loot_mults.clear()
+	loot_multiplier_changed.emit(1.0)
 	tree.clear()
 	_running = false
 	set_process(false)
@@ -100,6 +111,7 @@ func _update_active(t: float) -> void:
 			event_ended.emit(id, _active[id])
 			_cleanup_node(id)
 			_active.erase(id)
+			_drop_loot_mult(id)
 
 	# 2. Eventos que EMPIEZAN
 	for id in now_ids.keys():
@@ -107,6 +119,19 @@ func _update_active(t: float) -> void:
 			_active[id] = now_ids[id]
 			_apply_effect(id, now_ids[id])
 			event_started.emit(id, now_ids[id])
+
+## Emite el multiplicador de botín actual: el mayor de los eventos activos (1.0 si no hay ninguno).
+func _emit_loot_multiplier() -> void:
+	var best: float = 1.0
+	for m in _loot_mults.values():
+		best = maxf(best, float(m))
+	loot_multiplier_changed.emit(best)
+
+
+func _drop_loot_mult(id: String) -> void:
+	if _loot_mults.erase(id):
+		_emit_loot_multiplier()
+
 
 func _cleanup_node(id: String) -> void:
 	if _event_nodes.has(id):
@@ -133,7 +158,8 @@ func _apply_effect(id: String, data: Dictionary) -> void:
 			print("[Evento] ¡XP Doble Activada!")
 		"loot_hour", "bomb_rain":
 			var mult: float = params.get("chance_mult", params.get("bomb_mult", 2.0))
-			loot_multiplier_changed.emit(mult)
+			_loot_mults[id] = mult
+			_emit_loot_multiplier()
 			print("[Evento] Botín aumentado (x%.2f)" % mult)
 			if effect == "bomb_rain":
 				# Caen bombas del cielo (se ven y se recogen). Ver BombRainEvent.
