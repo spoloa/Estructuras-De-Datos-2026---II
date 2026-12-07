@@ -12,17 +12,21 @@ tools/make_machete_sprite.py (new_canvas/put/_write_png/_outline_silhouette).
 ------------------------------------------------------------------------------
 PERSONAJES
 ------------------------------------------------------------------------------
-BonBonBum gomelo:
+BonBonBum gomelo (version CREEPY):
   Un bombon de fresa: esfera ROJA brillante (varios tonos de rojo + un reflejo
-  blanco arriba-izquierda), con cara arrogante: GAFAS DE SOL oscuras (banda
-  negra con dos lentes y un reflejo blanco diminuto) y boca pequena de "creido".
-  Lleva un SUETER/SACO azul ANUDADO al cuello estilo "gomelo" (las dos mangas
-  cruzadas sobre el pecho rematadas en un nudo). Por debajo sale el PALITO
-  blanco recto del bombon de palo. Contorno oscuro limpio en toda la silueta.
+  blanco arriba-izquierda) con mejor volumen. Cara SINIESTRA: UN SOLO OJO
+  ciclopeo grande y central (esclerotica amarillenta con venas rojas, iris,
+  pupila dilatada y un brillo diminuto) con un parpado caido que lo hace mirar
+  inquietante; sin gafas. Boca pequena y torcida. El SUETER/SACO (tela azul)
+  NO va al cuello: va ANUDADO AL PALITO blanco recto que sale por debajo del
+  bombon (una tela colgando y anudada al palo, con dos colas cayendo).
+  Contorno oscuro limpio en toda la silueta.
 
-Chicle (fase 2):
-  Una gota/bolita ROSADA pequena, pegajosa y traviesa, con cara picara (dos
-  ojitos y una sonrisa ladeada) y un brillo de goma arriba-izquierda. Rebota.
+Chicle (fase 2, version FEA):
+  Una masa pegajosa ROSADA/roja deforme (no una gota limpia: bordes irregulares
+  y chorreones) con MUCHOS OJOS repartidos por el cuerpo, de tamanos distintos
+  y mirando a distintos lados = muy creepy. Tiene un brillo de goma y una boca
+  pequena irregular. Los ojos parpadean/se mueven un poco entre frames.
 
 ------------------------------------------------------------------------------
 LAYOUT DE LAS HOJAS (lo lee FEAT-002 para armar las regiones Rect2)
@@ -53,6 +57,7 @@ animations/BonBonBum/chicle_sheet.png
 
 Uso: python3 tools/make_bombombun_sprite.py
 """
+import math
 import os
 import struct
 import zlib
@@ -81,19 +86,25 @@ RED_LIGHT = (228, 70, 78, 255)       # zona iluminada.
 RED_HI = (248, 150, 150, 255)        # brillo arriba-izquierda.
 RED_GLINT = (255, 245, 240, 255)     # punto de reflejo mas intenso.
 
-# Gafas de sol oscuras.
-SHADE_FRAME = (18, 14, 22, 255)      # montura/banda negra.
-SHADE_GLASS = (36, 40, 58, 255)      # vidrio oscuro de las lentes.
-SHADE_GLINT = (210, 224, 240, 255)   # destello blanco diminuto en la lente.
+# Ojo ciclopeo creepy.
+EYE_WHITE = (226, 220, 176, 255)     # esclerotica amarillenta/enfermiza.
+EYE_SHADOW = (176, 168, 120, 255)    # sombra de la esclerotica (abajo-der).
+EYE_VEIN = (182, 36, 40, 255)        # venas rojas en el blanco del ojo.
+IRIS_OUT = (120, 70, 24, 255)        # iris, borde exterior.
+IRIS_IN = (178, 120, 40, 255)        # iris, interior mas claro.
+PUPIL = (12, 8, 12, 255)             # pupila dilatada negra.
+EYE_GLINT = (255, 252, 240, 255)     # brillo diminuto del ojo.
+LID = (150, 20, 32, 255)             # parpado caido (del color del dulce, oscuro).
+LID_SHADE = (104, 12, 22, 255)       # sombra bajo el parpado.
 
-# Boca arrogante.
-MOUTH = (96, 14, 24, 255)
+# Boca torcida.
+MOUTH = (74, 10, 18, 255)
 
-# Sueter/saco azul anudado al cuello (gomelo).
-SWEATER_DARK = (26, 52, 110, 255)
+# Sueter/trapo azul anudado al palito (gomelo).
+SWEATER_DARK = (24, 48, 104, 255)
 SWEATER_BODY = (44, 86, 170, 255)
-SWEATER_LIGHT = (84, 132, 220, 255)
-KNOT = (62, 108, 196, 255)           # nudo central (un poco mas claro).
+SWEATER_LIGHT = (86, 134, 222, 255)
+KNOT = (64, 112, 200, 255)           # nudo central (un poco mas claro).
 
 # Palito blanco del bombon.
 STICK_DARK = (196, 178, 140, 255)
@@ -104,13 +115,16 @@ STICK_HI = (255, 250, 236, 255)
 # Paleta Chicle.
 # ---------------------------------------------------------------------------
 CH_OUTLINE = (74, 18, 52, 255)
-PINK_SHADE = (196, 54, 120, 255)
-PINK_BODY = (244, 96, 160, 255)
-PINK_LIGHT = (252, 150, 196, 255)
+PINK_SHADE = (190, 46, 108, 255)
+PINK_BODY = (240, 88, 150, 255)
+PINK_LIGHT = (252, 146, 192, 255)
 PINK_HI = (255, 222, 236, 255)       # brillo de goma.
-CH_EYE = (34, 20, 30, 255)
-CH_EYE_HI = (255, 255, 255, 255)
-CH_MOUTH = (150, 24, 70, 255)
+PINK_DRIP = (210, 60, 124, 255)      # chorreones pegajosos del borde.
+CH_WHITE = (238, 232, 206, 255)      # blanco enfermizo de los muchos ojos.
+CH_IRIS = (120, 60, 30, 255)         # iris de los ojos pequenos.
+CH_EYE = (20, 12, 18, 255)           # pupila.
+CH_EYE_HI = (255, 255, 255, 255)     # brillo del ojo.
+CH_MOUTH = (140, 20, 64, 255)
 
 
 def new_canvas(w, h):
@@ -225,8 +239,8 @@ def _draw_bombombun(px, col, row, phase, step):
 
     _draw_stick(cell, cx, sphere_cy, ry, lean)
     _draw_sphere(cell, cx, sphere_cy, rx, ry)
-    _draw_sweater(cell, cx, sphere_cy, rx, ry, lean)
-    _draw_glasses(cell, cx, sphere_cy, rx, ry, glint_boost, lean)
+    _draw_sweater_on_stick(cell, cx, sphere_cy, ry, lean, phase, step)
+    _draw_eye(cell, cx, sphere_cy, rx, ry, glint_boost, lean, phase, step)
     _draw_mouth(cell, cx, sphere_cy, ry, phase)
 
     _outline_silhouette(cell, OUTLINE)
@@ -279,109 +293,173 @@ def _draw_stick(cell, cx, cy, ry, lean):
             put(cell, x, y, c)
 
 
-def _draw_sweater(cell, cx, cy, rx, ry, lean):
-    """Suéter azul anudado al cuello: banda bajo la esfera + mangas cruzadas
-    sobre el pecho rematadas en un nudo central (estilo 'gomelo')."""
-    neck_y = cy + int(ry * 0.52)
-    # Banda del cuello (hombros del saco) siguiendo la curva de la esfera.
-    for y in range(neck_y, neck_y + 4):
-        span = int(rx * 0.92)
-        for x in range(cx - span, cx + span + 1):
-            dx = (x - cx) / float(rx)
-            dy = (y - cy) / float(ry)
-            if dx * dx + dy * dy > 1.05:
+def _draw_sweater_on_stick(cell, cx, cy, ry, lean, phase, step):
+    """Tela/sueter azul ANUDADA AL PALITO (no al cuello).
+
+    El palito baja desde top = cy + ry - 2 hasta BB_FRAME - 4, con un leve
+    desfase horizontal segun 'lean'. La tela se amarra a mitad del palo: un
+    nudo compacto abrazando el palo y dos colas de tela cayendo a los lados,
+    de modo que se lea claramente como un trapo anudado al palo.
+    """
+    stick_top = cy + ry - 2
+    stick_bottom = BB_FRAME - 4
+
+    # Posicion del nudo: a media altura del palo visible (debajo de la esfera).
+    knot_y = stick_top + 6
+    # Un bamboleo diminuto de las colas para que acompanen la animacion.
+    tail_sway = 0
+    if phase == "walk":
+        tail_sway = (-1, 0, 1, 0)[step]
+    elif phase == "charge":
+        tail_sway = (1, 1, -1)[step]
+
+    def stick_x(y):
+        shift = int(round(lean * (y - stick_top) /
+                          float(max(1, stick_bottom - stick_top))))
+        return cx + shift
+
+    # --- Nudo: bloque redondeado abrazando el palo ---
+    nx = stick_x(knot_y)
+    for yy in range(knot_y - 2, knot_y + 3):
+        for xx in range(nx - 4, nx + 5):
+            rel_x = (xx - nx) / 4.0
+            rel_y = (yy - knot_y) / 3.0
+            if rel_x * rel_x + rel_y * rel_y > 1.0:
                 continue
-            rel = (x - cx) / float(max(1, span))
-            if rel <= -0.4:
+            if rel_x <= -0.35:
                 c = SWEATER_LIGHT
-            elif rel <= 0.45:
+            elif rel_x <= 0.35:
                 c = SWEATER_BODY
             else:
                 c = SWEATER_DARK
-            put(cell, x, y, c)
-
-    # Mangas cruzadas: dos diagonales que bajan desde los hombros hacia el
-    # centro del pecho formando una "V" invertida que se cruza en el nudo.
-    knot_x = cx + lean
-    knot_y = neck_y + 5
-    for i in range(7):
-        # Manga izquierda (de arriba-izq hacia el nudo).
-        lx = cx - int(rx * 0.74) + i
-        ly = neck_y + 1 + i
-        put(cell, lx, ly, SWEATER_BODY)
-        put(cell, lx, ly + 1, SWEATER_DARK)
-        # Manga derecha (de arriba-der hacia el nudo).
-        rxp = cx + int(rx * 0.74) - i
-        ry2 = neck_y + 1 + i
-        put(cell, rxp, ry2, SWEATER_LIGHT)
-        put(cell, rxp, ry2 + 1, SWEATER_BODY)
-
-    # Nudo central (bloque con brillo) donde se cruzan las mangas.
-    for yy in range(knot_y - 1, knot_y + 3):
-        for xx in range(knot_x - 2, knot_x + 3):
-            rel = (xx - knot_x) / 2.0
-            if yy == knot_y - 1 and abs(rel) >= 0.9:
-                continue  # redondear las esquinas superiores del nudo.
-            c = KNOT if rel <= 0.0 else SWEATER_BODY
             put(cell, xx, yy, c)
-    # Dos colas del nudo cayendo.
-    put(cell, knot_x - 1, knot_y + 3, SWEATER_DARK)
-    put(cell, knot_x + 1, knot_y + 3, SWEATER_DARK)
-    put(cell, knot_x - 1, knot_y + 4, SWEATER_DARK)
-    put(cell, knot_x + 1, knot_y + 4, SWEATER_DARK)
+    # Pliegue central del nudo (donde se aprieta la tela sobre el palo).
+    for yy in range(knot_y - 1, knot_y + 2):
+        put(cell, nx, yy, KNOT)
+    put(cell, nx - 1, knot_y, SWEATER_DARK)
+    put(cell, nx + 1, knot_y, SWEATER_LIGHT)
+
+    # --- Dos colas de tela cayendo a los lados del palo ---
+    # Cola izquierda: sale del nudo y baja abriendose un poco.
+    for i in range(6):
+        ty = knot_y + 2 + i
+        base = stick_x(ty)
+        off = 2 + (i // 2) + (tail_sway if i >= 2 else 0)
+        lx = base - off
+        put(cell, lx, ty, SWEATER_BODY)
+        put(cell, lx + 1, ty, SWEATER_DARK)
+        if i >= 3:
+            put(cell, lx - 1, ty, SWEATER_DARK)  # fleco del trapo.
+    # Cola derecha: un poco mas corta y clara.
+    for i in range(5):
+        ty = knot_y + 2 + i
+        base = stick_x(ty)
+        off = 2 + (i // 2) + (tail_sway if i >= 2 else 0)
+        rxp = base + off
+        put(cell, rxp, ty, SWEATER_LIGHT)
+        put(cell, rxp - 1, ty, SWEATER_BODY)
+        if i >= 3:
+            put(cell, rxp + 1, ty, SWEATER_DARK)
 
 
-def _draw_glasses(cell, cx, cy, rx, ry, glint_boost, lean):
-    """Gafas de sol: banda negra horizontal con dos lentes y un reflejo diminuto."""
-    gy = cy - int(ry * 0.08)
-    span = int(rx * 0.82)
-    bx = cx + int(lean * 0.5)
-    # Banda/montura (linea gruesa que cruza la cara).
-    for x in range(bx - span, bx + span + 1):
-        dx = (x - bx) / float(rx)
-        dy = (gy - cy) / float(ry)
-        if dx * dx + dy * dy > 0.98:
-            continue
-        put(cell, x, gy - 1, SHADE_FRAME)
-        put(cell, x, gy, SHADE_FRAME)
+def _draw_eye(cell, cx, cy, rx, ry, glint_boost, lean, phase, step):
+    """UN SOLO OJO ciclopeo grande y central, muy creepy.
 
-    # Dos lentes (rectangulos redondeados de vidrio oscuro).
-    lens_w = max(3, int(rx * 0.34))
-    lens_h = 4
-    for side in (-1, 1):
-        lcx = bx + side * int(rx * 0.4)
-        for yy in range(gy, gy + lens_h):
-            for xx in range(lcx - lens_w // 2, lcx - lens_w // 2 + lens_w):
-                dx = (xx - cx) / float(rx)
-                dy = (yy - cy) / float(ry)
-                if dx * dx + dy * dy > 1.0:
-                    continue
-                # Esquinas superiores exteriores recortadas (lente ovalada).
-                if yy == gy and (xx == lcx - lens_w // 2 or
-                                 xx == lcx - lens_w // 2 + lens_w - 1):
-                    continue
-                put(cell, xx, yy, SHADE_GLASS)
-        # Reflejo blanco diminuto en la parte alta-izquierda de cada lente.
-        put(cell, lcx - lens_w // 2 + 1, gy, SHADE_GLINT)
-        if glint_boost:
-            put(cell, lcx - lens_w // 2 + 2, gy, SHADE_GLINT)
-            put(cell, lcx - lens_w // 2 + 1, gy + 1, SHADE_GLINT)
+    Capas (de fuera hacia dentro): esclerotica amarillenta ovalada con sombra
+    abajo-derecha y un par de venas rojas; iris marron; pupila negra dilatada;
+    un brillo diminuto. Encima, un PARPADO CAIDO (banda del color del dulce)
+    cubre el borde superior del ojo para la mirada inquietante. La pupila se
+    mueve un poco entre frames y en 'charge' se dilata (mas siniestro)."""
+    ex = cx + int(round(lean * 0.4))
+    ey = cy - int(ry * 0.04)
+    # Radios del ojo (ovalo ancho).
+    erx = max(5, int(rx * 0.56))
+    ery = max(4, int(ry * 0.46))
+
+    # Esclerotica (blanco enfermizo) con sombreado.
+    for yy in range(ey - ery, ey + ery + 1):
+        for xx in range(ex - erx, ex + erx + 1):
+            dx = (xx - ex) / float(erx)
+            dy = (yy - ey) / float(ery)
+            if dx * dx + dy * dy > 1.0:
+                continue
+            put(cell, xx, yy, EYE_SHADOW if (dx + dy) > 0.5 else EYE_WHITE)
+
+    # Venas rojas que entran desde las esquinas del ojo.
+    for i in range(erx - 1):
+        vy = ey + int(round(i * 0.35)) - 1
+        put(cell, ex - erx + 1 + i, vy, EYE_VEIN)
+    for i in range(erx - 2):
+        vy = ey - int(round(i * 0.3)) + 1
+        put(cell, ex + erx - 1 - i, vy, EYE_VEIN)
+
+    # Desplazamiento de la mirada (pupila) por frame, para inquietar.
+    look = {
+        "idle": [(0, 0), (0, 0), (1, 0), (0, 1)],
+        "walk": [(-1, 0), (0, 0), (1, 0), (0, 0)],
+        "charge": [(1, 0), (1, 1), (-1, -1)],
+    }[phase][step]
+    ix = ex + look[0]
+    iy = ey + look[1]
+
+    # Iris marron.
+    irx = max(3, int(erx * 0.6))
+    iry = max(3, int(ery * 0.72))
+    for yy in range(iy - iry, iy + iry + 1):
+        for xx in range(ix - irx, ix + irx + 1):
+            dx = (xx - ix) / float(irx)
+            dy = (yy - iy) / float(iry)
+            dd = dx * dx + dy * dy
+            if dd > 1.0:
+                continue
+            put(cell, xx, yy, IRIS_IN if dd < 0.45 else IRIS_OUT)
+
+    # Pupila dilatada (mas grande al embestir).
+    pr = max(1, int(irx * (0.72 if phase == "charge" else 0.55)))
+    pry = max(1, int(iry * (0.72 if phase == "charge" else 0.55)))
+    for yy in range(iy - pry, iy + pry + 1):
+        for xx in range(ix - pr, ix + pr + 1):
+            dx = (xx - ix) / float(pr)
+            dy = (yy - iy) / float(pry)
+            if dx * dx + dy * dy <= 1.0:
+                put(cell, xx, yy, PUPIL)
+
+    # Brillo diminuto arriba-izquierda de la pupila.
+    put(cell, ix - max(1, pr // 2), iy - max(1, pry // 2), EYE_GLINT)
+    if glint_boost:
+        put(cell, ix - max(1, pr // 2) + 1, iy - max(1, pry // 2), EYE_GLINT)
+
+    # Parpado caido: banda del color del dulce que tapa el borde superior del
+    # ojo (cubre mas en 'charge' = mirada mas cerrada y amenazante).
+    droop = ery + (1 if phase == "charge" else 0)
+    for yy in range(ey - ery - 1, ey - ery + droop):
+        for xx in range(ex - erx - 1, ex + erx + 2):
+            dx = (xx - ex) / float(erx + 1)
+            dy = (yy - ey) / float(ery + 1)
+            if dx * dx + dy * dy > 1.05:
+                continue
+            # Linea inferior del parpado mas oscura (pliegue).
+            below = (ey - ery + droop - 1)
+            put(cell, xx, yy, LID_SHADE if yy >= below - 0 else LID)
 
 
 def _draw_mouth(cell, cx, cy, ry, phase):
-    """Boca pequena y arrogante bajo las gafas."""
-    my = cy + int(ry * 0.3)
+    """Boca pequena y torcida bajo el ojo, siniestra."""
+    my = cy + int(ry * 0.62)
     if phase == "charge":
-        # Boca apretada/gruñona durante la embestida.
+        # Boca abierta/gruñona durante la embestida (pequeno ovalo oscuro).
         for x in range(cx - 2, cx + 3):
             put(cell, x, my, MOUTH)
+        for x in range(cx - 1, cx + 2):
+            put(cell, x, my + 1, MOUTH)
     else:
-        # Media sonrisa de creido (ladeada).
+        # Mueca torcida (linea quebrada ladeada), inquietante.
+        put(cell, cx - 3, my - 1, MOUTH)
         put(cell, cx - 2, my, MOUTH)
-        put(cell, cx - 1, my + 1, MOUTH)
+        put(cell, cx - 1, my, MOUTH)
         put(cell, cx, my + 1, MOUTH)
-        put(cell, cx + 1, my, MOUTH)
-        put(cell, cx + 2, my - 1, MOUTH)
+        put(cell, cx + 1, my + 1, MOUTH)
+        put(cell, cx + 2, my, MOUTH)
 
 
 # ===========================================================================
@@ -412,15 +490,22 @@ def _draw_chicle(px, col, row, phase, step):
     rx = int(round(base_r / squash))
     ry = int(round(base_r * squash))
 
-    # Gota/bolita rosada (una esfera con "cola" plana abajo tipo gota).
-    for y in range(cy - ry, cy + ry + 2):
-        for x in range(cx - rx, cx + rx + 1):
+    # Masa pegajosa DEFORME: esfera base cuyo radio efectivo ondula con el
+    # angulo (funcion fija = mismo contorno irregular en cada ejecucion, PNG
+    # determinista). No es una gota limpia: tiene bultos y chorreones.
+    for y in range(cy - ry - 1, cy + ry + 3):
+        for x in range(cx - rx - 1, cx + rx + 1):
             dx = (x - cx) / float(rx)
             dy = (y - cy) / float(ry)
-            if dx * dx + dy * dy > 1.0:
-                # Base pegajosa: una fila extra achatada abajo.
-                if y == cy + ry and abs(dx) <= 0.6:
-                    cell[y][x] = PINK_SHADE
+            dist = math.sqrt(dx * dx + dy * dy)
+            ang = math.atan2(dy, dx)
+            # Borde irregular: el radio efectivo ondula con el angulo.
+            wobble = 0.12 * math.sin(ang * 3.0) + 0.08 * math.sin(ang * 5.0 + 1.3)
+            edge = 1.0 + wobble
+            if dist > edge:
+                # Chorreones pegajosos colgando abajo.
+                if y >= cy + ry and abs(dx) <= 0.75 and dist <= edge + 0.35:
+                    cell[y][x] = PINK_DRIP
                 continue
             d = dx * 0.7 + dy * 0.7
             if d <= -0.6:
@@ -436,19 +521,60 @@ def _draw_chicle(px, col, row, phase, step):
     put(cell, cx - int(rx * 0.4), cy - int(ry * 0.5), PINK_HI)
     put(cell, cx - int(rx * 0.4) + 1, cy - int(ry * 0.5), PINK_HI)
 
-    # Cara picara: dos ojitos y sonrisa ladeada.
-    ey = cy - 1
-    put(cell, cx - 3, ey, CH_EYE)
-    put(cell, cx - 3, ey - 1, CH_EYE)
-    put(cell, cx + 2, ey, CH_EYE)
-    put(cell, cx + 2, ey - 1, CH_EYE)
-    put(cell, cx - 3, ey - 1, CH_EYE_HI if phase == "move" else CH_EYE)
-    # Sonrisa picara (curva corta ladeada).
-    sm = cy + 3
+    # MUCHOS OJOS repartidos por el cuerpo, tamanos distintos, mirando a
+    # distintos lados. Posiciones relativas (dx, dy en fraccion del radio),
+    # radio del ojo en px, y direccion de mirada. Parpadean segun el frame.
+    eyes = [
+        (-0.35, -0.40, 2, (1, 0)),
+        (0.40, -0.20, 2, (-1, 0)),
+        (-0.10, 0.15, 3, (0, 1)),
+        (0.25, 0.45, 1, (0, -1)),
+        (-0.50, 0.30, 1, (1, 1)),
+        (0.55, 0.30, 2, (-1, 0)),
+        (0.05, -0.55, 1, (0, 1)),
+    ]
+    # Que ojo esta "parpadeando" en este frame (cerrado = solo una raya).
+    blink_idx = -1
+    if phase == "idle":
+        blink_idx = (-1, 2, 5)[step]
+    elif phase == "move":
+        blink_idx = (-1, 0, -1, 3)[step]
+
+    for i, (fx, fy, er, look) in enumerate(eyes):
+        exx = cx + int(round(fx * rx))
+        eyy = cy + int(round(fy * ry))
+        if i == blink_idx:
+            # Ojo cerrado: una rayita oscura.
+            for xx in range(exx - er, exx + er + 1):
+                put(cell, xx, eyy, CH_EYE)
+            continue
+        # Blanco enfermizo del ojo (circulo).
+        for yy in range(eyy - er, eyy + er + 1):
+            for xx in range(exx - er, exx + er + 1):
+                if (xx - exx) ** 2 + (yy - eyy) ** 2 <= er * er:
+                    put(cell, xx, yy, CH_WHITE)
+        # Pupila desplazada en la direccion de mirada.
+        prx = exx + look[0] * max(1, er - 1)
+        pry = eyy + look[1] * max(1, er - 1)
+        if er >= 2:
+            # Ojos grandes: iris + pupila.
+            put(cell, prx, pry, CH_EYE)
+            put(cell, prx - 1, pry, CH_IRIS)
+            put(cell, prx + 1, pry, CH_IRIS)
+            put(cell, prx, pry - 1, CH_IRIS)
+            put(cell, prx, pry + 1, CH_IRIS)
+            put(cell, prx, pry, CH_EYE)
+        else:
+            put(cell, prx, pry, CH_EYE)
+        # Brillo diminuto.
+        put(cell, exx - er + 1, eyy - er + 1 if er > 1 else eyy, CH_EYE_HI)
+
+    # Boca pequena irregular (torcida), para rematar lo asqueroso.
+    sm = cy + ry - 1
     put(cell, cx - 2, sm, CH_MOUTH)
     put(cell, cx - 1, sm + 1, CH_MOUTH)
-    put(cell, cx, sm + 1, CH_MOUTH)
-    put(cell, cx + 1, sm, CH_MOUTH)
+    put(cell, cx, sm, CH_MOUTH)
+    put(cell, cx + 1, sm + 1, CH_MOUTH)
 
     _outline_silhouette(cell, CH_OUTLINE)
     _blit(px, cell, ox, oy)
