@@ -548,7 +548,11 @@ func _push_player(impulse: Vector2) -> void:
 
 # ------------------------------------------------------------------ daño
 
-func take_damage(amount: int) -> void:
+# Contrato: toda clase golpeable por Bullet.gd debe declarar
+# take_damage(amount: int, pierce_shield: bool = false). El jefe no usa
+# pierce_shield (su invulnerabilidad es por fase, no un escudo perforable),
+# pero acepta el parámetro opcional para que las balas no crasheen al golpearlo.
+func take_damage(amount: int, _pierce_shield: bool = false) -> void:
 	if _dead:
 		return
 	if not _vulnerable:

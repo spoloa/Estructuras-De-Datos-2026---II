@@ -224,12 +224,28 @@ func _fire_grenade() -> void:
 
 # ------------------------------------------------------------------ daño
 
-func take_damage(amount: int) -> void:
+# Contrato: toda clase golpeable por Bullet.gd debe declarar
+# take_damage(amount: int, pierce_shield: bool = false).
+# EsmadAgent tiene el mismo escudo que EsirfAgent, así que replica su lógica:
+# el tiro certero del sniper (pierce_shield) atraviesa el escudo a mitad de daño.
+func take_damage(amount: int, pierce_shield: bool = false) -> void:
 	if _dead:
 		return
 	if shield_up:
-		_block(amount)
-		return
+		if pierce_shield:
+			# ¡Bala perforante! El escudo no lo detiene del todo
+			var reduced_dmg: int = maxi(1, int(amount * 0.5)) # Mitad del daño (50%)
+			health -= reduced_dmg
+			health_bar.value = health
+			GameFeel.burst(global_position + Vector2(0, -10), BLOCK_SPARK, 8, 200.0, 5.0) # Efecto visual de penetración
+			if health <= 0:
+				_die()
+			else:
+				GameFeel.enemy_hit(sprite)
+			return
+		else:
+			_block(amount)
+			return
 	health -= amount
 	health_bar.value = health
 	if health <= 0:

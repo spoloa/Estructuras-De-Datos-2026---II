@@ -377,7 +377,9 @@ func equip_weapon(slot: int) -> void:
 
 
 ## Resta vida. Si llega a 0, el jugador muere.
-func take_damage(amount: int) -> void:
+## El 2º parámetro opcional mantiene la firma uniforme con el resto de
+## receptores de daño; el jugador no usa pierce_shield.
+func take_damage(amount: int, _pierce_shield: bool = false) -> void:
 	if health <= 0:
 		return
 		

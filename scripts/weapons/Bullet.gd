@@ -64,9 +64,11 @@ func _on_body_entered(body: Node) -> void:
 			return
 		_already_hit[body] = true
 		
-		# --- AQUÍ ESTÁ EL CAMBIO ---
-		body.take_damage(damage, pierce_shield) 
-		# ---------------------------
+		# CONTRATO: toda clase golpeable por una Bullet del jugador debe declarar
+		# take_damage(amount: int, pierce_shield: bool = false). El 2º parámetro es
+		# opcional; si una clase lo declara con 1 solo argumento, esta llamada
+		# crashea en runtime (GDScript no admite pasar args de más).
+		body.take_damage(damage, pierce_shield)
 		
 		if pierce_left > 0 and body.is_in_group("enemy"):
 			pierce_left -= 1
