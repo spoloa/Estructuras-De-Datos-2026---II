@@ -1,0 +1,107 @@
+[gd_scene load_steps=14 format=3 uid="uid://bchiclescn01c"]
+
+[ext_resource type="Script" uid="uid://bchiclescr01d" path="res://scripts/enemy/chicle.gd" id="1_chi"]
+[ext_resource type="Texture2D" uid="uid://dchicle7sht02x" path="res://animations/BonBonBum/chicle_sheet.png" id="2_chi"]
+
+[sub_resource type="AtlasTexture" id="C_idle0"]
+atlas = ExtResource("2_chi")
+region = Rect2(0, 0, 32, 32)
+
+[sub_resource type="AtlasTexture" id="C_idle1"]
+atlas = ExtResource("2_chi")
+region = Rect2(32, 0, 32, 32)
+
+[sub_resource type="AtlasTexture" id="C_idle2"]
+atlas = ExtResource("2_chi")
+region = Rect2(64, 0, 32, 32)
+
+[sub_resource type="AtlasTexture" id="C_move0"]
+atlas = ExtResource("2_chi")
+region = Rect2(0, 32, 32, 32)
+
+[sub_resource type="AtlasTexture" id="C_move1"]
+atlas = ExtResource("2_chi")
+region = Rect2(32, 32, 32, 32)
+
+[sub_resource type="AtlasTexture" id="C_move2"]
+atlas = ExtResource("2_chi")
+region = Rect2(64, 32, 32, 32)
+
+[sub_resource type="AtlasTexture" id="C_move3"]
+atlas = ExtResource("2_chi")
+region = Rect2(96, 32, 32, 32)
+
+[sub_resource type="SpriteFrames" id="C_SF"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("C_idle0")
+}, {
+"duration": 1.0,
+"texture": SubResource("C_idle1")
+}, {
+"duration": 1.0,
+"texture": SubResource("C_idle2")
+}],
+"loop": true,
+"name": &"idle",
+"speed": 6.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("C_move0")
+}, {
+"duration": 1.0,
+"texture": SubResource("C_move1")
+}, {
+"duration": 1.0,
+"texture": SubResource("C_move2")
+}, {
+"duration": 1.0,
+"texture": SubResource("C_move3")
+}],
+"loop": true,
+"name": &"move",
+"speed": 12.0
+}]
+
+[sub_resource type="RectangleShape2D" id="C_Body"]
+size = Vector2(20, 20)
+
+[sub_resource type="CircleShape2D" id="C_Det"]
+radius = 460.0
+
+[sub_resource type="CircleShape2D" id="C_Contact"]
+radius = 16.0
+
+[node name="Chicle" type="CharacterBody2D"]
+collision_layer = 2
+collision_mask = 7
+script = ExtResource("1_chi")
+sprite_faces_left = false
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="."]
+texture_filter = 1
+scale = Vector2(1.2, 1.2)
+sprite_frames = SubResource("C_SF")
+animation = &"idle"
+autoplay = "idle"
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("C_Body")
+
+[node name="DetectionArea" type="Area2D" parent="."]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="DetectionArea"]
+shape = SubResource("C_Det")
+
+[node name="ContactArea" type="Area2D" parent="."]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="ContactArea"]
+shape = SubResource("C_Contact")
+
+[node name="HealthBar" type="ProgressBar" parent="."]
+offset_left = -20.0
+offset_top = -44.0
+offset_right = 20.0
+offset_bottom = -36.0
