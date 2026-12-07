@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dbonbon7sht01x"
-path="res://.godot/imported/bombombun_sheet.png-bb1a2c3d4e5f60718293a4b5c6d7e8f9.ctex"
+uid="uid://c61oc7b8slac2"
+path="res://.godot/imported/bombombun_sheet.png-bd6bed1ff50057ecf180430512c9f730.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://animations/BonBonBum/bombombun_sheet.png"
-dest_files=["res://.godot/imported/bombombun_sheet.png-bb1a2c3d4e5f60718293a4b5c6d7e8f9.ctex"]
+dest_files=["res://.godot/imported/bombombun_sheet.png-bd6bed1ff50057ecf180430512c9f730.ctex"]
 
 [params]
 

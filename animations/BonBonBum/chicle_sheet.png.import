@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dchicle7sht02x"
-path="res://.godot/imported/chicle_sheet.png-cc9b8a7d6e5f40312213a4b5c6d7e8fa.ctex"
+uid="uid://dyvo8xb8slad2"
+path="res://.godot/imported/chicle_sheet.png-d86410de1825f07f6f59f2dd7fb6c622.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://animations/BonBonBum/chicle_sheet.png"
-dest_files=["res://.godot/imported/chicle_sheet.png-cc9b8a7d6e5f40312213a4b5c6d7e8fa.ctex"]
+dest_files=["res://.godot/imported/chicle_sheet.png-d86410de1825f07f6f59f2dd7fb6c622.ctex"]
 
 [params]
 
