@@ -42,9 +42,16 @@ static func composition(dificultad: int, key_room: bool = false) -> Dictionary:
 	var chasers: int = 3 + roundi(d * 0.6) + (2 if key_room else 0)
 	var shooters: int = 1 + roundi(d * 0.7) + (1 if key_room else 0)
 	var tigers: int = maxi(0, roundi((d - 3) * 0.85))
+	# El BonBonBum "gomelo" (embestida + fase 2 con el chicle) solo aparece en salas de
+	# dificultad media/alta: a d<=4 da 0, así que NO sale en la dificultad 1 ni compite con la
+	# aserción de tigres de test_graph.gd. Como solo se suma en dificultad alta, el total
+	# difícil sigue siendo mayor que el fácil (hard_total > easy_total se mantiene).
+	var bombombuns: int = maxi(0, roundi((d - 4) * 0.5))
 	var wave: Dictionary = {"chaser": chasers, "shooter": shooters}
 	if tigers > 0:
 		wave["tiger"] = tigers
+	if bombombuns > 0:
+		wave["bombombun"] = bombombuns
 	wave["interval"] = maxf(0.45, 1.1 - 0.06 * d)
 	return wave
 

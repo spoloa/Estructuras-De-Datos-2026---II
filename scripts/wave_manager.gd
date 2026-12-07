@@ -12,6 +12,7 @@ signal all_waves_completed
 @export var shooter_scene: PackedScene
 @export var chaser_scene: PackedScene
 @export var tiger_scene: PackedScene
+@export var bombombun_scene: PackedScene
 ## Puntos fijos opcionales (se siguen usando como respaldo y como un punto más de variedad).
 @export var spawn_points: Array[Marker2D] = []
 ## Zona jugable donde pueden aparecer enemigos (coordenadas globales, borde interior de las paredes).
@@ -28,7 +29,9 @@ signal all_waves_completed
 @export var spawn_interval: float = 1.5
 
 ## Prioridad de aparición por tipo: mayor número = sale antes.
-const PRIORITY := {"chaser": 2, "shooter": 1, "tiger": 0}
+## El "chicle" NO está aquí: no se spawnea desde una oleada (nace al morir un BonBonBum y
+## se registra con register_spawned_enemy), así que no necesita prioridad de aparición.
+const PRIORITY := {"chaser": 2, "shooter": 1, "tiger": 0, "bombombun": 2}
 
 ## Anti-atascos: cada STUCK_CHECK_INTERVAL segundos se revisa si algún enemigo lleva
 ## STUCK_SECONDS casi sin moverse estando lejos del jugador (atorado en una pared, por ejemplo).
@@ -179,6 +182,8 @@ func _spawn_enemy(type: String) -> void:
 		scene = chaser_scene
 	elif type == "tiger":
 		scene = tiger_scene
+	elif type == "bombombun":
+		scene = bombombun_scene
 	if scene == null:
 		push_warning("WaveManager: falta una escena de enemigo")
 		return
@@ -332,6 +337,26 @@ func _on_enemy_died(enemy: Node) -> void:
 	_track.erase(enemy)
 	enemy_killed.emit(type)
 	_check_wave_finished()
+
+
+## Registra un enemigo que NACE a mitad de oleada (el "chicle" que suelta un BonBonBum al
+## morir; ver scripts/enemy/bombombun.gd._spawn_chicle). Lo llama ese enemigo a través del
+## grupo "wave_manager".
+##
+## Efecto: el chicle entra en _enemies como una entrada NUEVA e independiente, así que la
+## oleada/sala NO se considera terminada (y la puerta NO se abre) mientras siga vivo; al
+## morir, su 'died' dispara _on_enemy_died, que emite enemy_killed(type) para el puntaje.
+##
+## A propósito NO toca _pending ni el total pre-contado de la oleada: el BonBonBum ya contó
+## su propia muerte (_on_enemy_died lo borró de _enemies antes de que el chicle se registre),
+## y el chicle es un enemigo aparte, no uno de los que PriorityQueue encoló al empezar la
+## oleada. Por eso el "total" de la oleada no se descuadra: la oleada simplemente espera
+## también a los chicles que queden vivos.
+func register_spawned_enemy(enemy: Node, type: String) -> void:
+	if enemy == null or not is_instance_valid(enemy):
+		return
+	_enemies[enemy] = type
+	enemy.died.connect(_on_enemy_died.bind(enemy))
 
 
 func _check_wave_finished() -> void:

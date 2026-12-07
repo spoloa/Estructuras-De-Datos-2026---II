@@ -146,6 +146,7 @@ func _test_enemy_scaler() -> void:
 	var hard_total: int = int(hard["chaser"]) + int(hard["shooter"]) + int(hard.get("tiger", 0))
 	_check(hard_total > easy_total, "más enemigos en las salas difíciles (%d vs %d)" % [easy_total, hard_total])
 	_check(not easy.has("tiger") and hard.has("tiger"), "los tigres aparecen solo lejos del inicio")
+	_check(not easy.has("bombombun") and hard.has("bombombun"), "el BonBonBum sale en salas difíciles, no en la dificultad 1")
 	_check(EnemyScaler.tier_for(5, 3) > EnemyScaler.tier_for(5, 0), "las llaves suben el nivel de bufeo")
 	var low := EnemyScaler.buffs_for(0)
 	var high := EnemyScaler.buffs_for(14)
