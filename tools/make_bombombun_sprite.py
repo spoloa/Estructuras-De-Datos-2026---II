@@ -17,9 +17,11 @@ BonBonBum gomelo (version CREEPY):
   blanco arriba-izquierda) con mejor volumen. Cara SINIESTRA: UN SOLO OJO
   ciclopeo grande y central (esclerotica amarillenta con venas rojas, iris,
   pupila dilatada y un brillo diminuto) con un parpado caido que lo hace mirar
-  inquietante; sin gafas. Boca pequena y torcida. El SUETER/SACO (tela azul)
-  NO va al cuello: va ANUDADO AL PALITO blanco recto que sale por debajo del
-  bombon (una tela colgando y anudada al palo, con dos colas cayendo).
+  inquietante; SIN gafas y SIN BOCA: la cara es solo el ojo, que domina el
+  bombon y lo hace mas perturbador. El SUETER/SACO (tela azul) NO va al cuello:
+  va ANUDADO AL PALITO blanco recto que sale por debajo del bombon, dibujado
+  como un trapo claro con nudo visible y dos colas de tela colgando con
+  pliegues y sombras, para que se lea sin dudas como tela anudada al palo.
   Contorno oscuro limpio en toda la silueta.
 
 Chicle (fase 2, version FEA):
@@ -97,14 +99,13 @@ EYE_GLINT = (255, 252, 240, 255)     # brillo diminuto del ojo.
 LID = (150, 20, 32, 255)             # parpado caido (del color del dulce, oscuro).
 LID_SHADE = (104, 12, 22, 255)       # sombra bajo el parpado.
 
-# Boca torcida.
-MOUTH = (74, 10, 18, 255)
-
-# Sueter/trapo azul anudado al palito (gomelo).
-SWEATER_DARK = (24, 48, 104, 255)
-SWEATER_BODY = (44, 86, 170, 255)
-SWEATER_LIGHT = (86, 134, 222, 255)
-KNOT = (64, 112, 200, 255)           # nudo central (un poco mas claro).
+# Sueter/trapo azul anudado al palito (gomelo). Mas contraste para que la tela
+# se lea con claridad contra el palito blanco.
+SWEATER_DARK = (18, 38, 92, 255)     # pliegues/sombra profunda de la tela.
+SWEATER_BODY = (44, 86, 170, 255)    # azul base de la tela.
+SWEATER_LIGHT = (96, 148, 236, 255)  # cara iluminada de la tela.
+KNOT = (72, 124, 214, 255)           # nudo central (un poco mas claro).
+KNOT_HI = (150, 192, 250, 255)       # realce del nudo (brillo de la tela).
 
 # Palito blanco del bombon.
 STICK_DARK = (196, 178, 140, 255)
@@ -240,8 +241,8 @@ def _draw_bombombun(px, col, row, phase, step):
     _draw_stick(cell, cx, sphere_cy, ry, lean)
     _draw_sphere(cell, cx, sphere_cy, rx, ry)
     _draw_sweater_on_stick(cell, cx, sphere_cy, ry, lean, phase, step)
+    # SIN BOCA: la cara es SOLO el ojo ciclopeo (mas creepy y protagonista).
     _draw_eye(cell, cx, sphere_cy, rx, ry, glint_boost, lean, phase, step)
-    _draw_mouth(cell, cx, sphere_cy, ry, phase)
 
     _outline_silhouette(cell, OUTLINE)
     _blit(px, cell, ox, oy)
@@ -294,12 +295,19 @@ def _draw_stick(cell, cx, cy, ry, lean):
 
 
 def _draw_sweater_on_stick(cell, cx, cy, ry, lean, phase, step):
-    """Tela/sueter azul ANUDADA AL PALITO (no al cuello).
+    """Tela/trapo azul ANUDADA AL PALITO (no al cuello), BIEN LEGIBLE.
 
     El palito baja desde top = cy + ry - 2 hasta BB_FRAME - 4, con un leve
-    desfase horizontal segun 'lean'. La tela se amarra a mitad del palo: un
-    nudo compacto abrazando el palo y dos colas de tela cayendo a los lados,
-    de modo que se lea claramente como un trapo anudado al palo.
+    desfase horizontal segun 'lean'. La tela se amarra a mitad del palo. Se
+    dibuja para que se lea sin dudas como un trapo anudado:
+      - un NUDO ancho y abultado que abraza el palo, con realce arriba y
+        sombra abajo (volumen de tela apretada);
+      - DOS COLAS de tela colgando a los lados, mas anchas que antes, con una
+        columna iluminada, una de cuerpo y un pliegue oscuro al borde, y un
+        fleco deshilachado en la punta;
+      - alto contraste contra el palito blanco (bordes de tela en SWEATER_DARK).
+    Todo queda dentro de la celda de 64px con 1-2px de margen (el contorno se
+    anade despues por celda y no sangra a frames vecinos).
     """
     stick_top = cy + ry - 2
     stick_bottom = BB_FRAME - 4
@@ -318,48 +326,73 @@ def _draw_sweater_on_stick(cell, cx, cy, ry, lean, phase, step):
                           float(max(1, stick_bottom - stick_top))))
         return cx + shift
 
-    # --- Nudo: bloque redondeado abrazando el palo ---
+    def put_clip(xx, yy, c):
+        """Pinta dejando 1px de margen en los 4 bordes de la celda."""
+        if 1 <= xx < BB_FRAME - 1 and 1 <= yy < BB_FRAME - 1:
+            put(cell, xx, yy, c)
+
+    # --- Nudo: bloque abultado y ancho abrazando el palo ---
     nx = stick_x(knot_y)
-    for yy in range(knot_y - 2, knot_y + 3):
-        for xx in range(nx - 4, nx + 5):
-            rel_x = (xx - nx) / 4.0
-            rel_y = (yy - knot_y) / 3.0
+    nrx, nry = 5, 3
+    for yy in range(knot_y - nry, knot_y + nry + 1):
+        for xx in range(nx - nrx, nx + nrx + 1):
+            rel_x = (xx - nx) / float(nrx)
+            rel_y = (yy - knot_y) / float(nry)
             if rel_x * rel_x + rel_y * rel_y > 1.0:
                 continue
-            if rel_x <= -0.35:
+            # Volumen del nudo: luz arriba-izquierda, sombra abajo-derecha.
+            d = rel_x * 0.7 + rel_y * 0.7
+            if d <= -0.45:
+                c = KNOT_HI
+            elif d <= -0.05:
                 c = SWEATER_LIGHT
-            elif rel_x <= 0.35:
+            elif d <= 0.5:
                 c = SWEATER_BODY
             else:
                 c = SWEATER_DARK
-            put(cell, xx, yy, c)
-    # Pliegue central del nudo (donde se aprieta la tela sobre el palo).
-    for yy in range(knot_y - 1, knot_y + 2):
-        put(cell, nx, yy, KNOT)
-    put(cell, nx - 1, knot_y, SWEATER_DARK)
-    put(cell, nx + 1, knot_y, SWEATER_LIGHT)
+            put_clip(xx, yy, c)
+    # Pliegue central donde se aprieta la tela sobre el palo (surco vertical).
+    for yy in range(knot_y - 2, knot_y + 3):
+        put_clip(nx, yy, KNOT)
+    put_clip(nx - 1, knot_y, SWEATER_DARK)   # sombra del surco.
+    put_clip(nx + 2, knot_y - 1, KNOT_HI)    # brillo de la tela apretada.
+    # Borde inferior del nudo mas oscuro para separarlo de las colas.
+    for xx in range(nx - nrx + 1, nx + nrx):
+        put_clip(xx, knot_y + nry, SWEATER_DARK)
 
-    # --- Dos colas de tela cayendo a los lados del palo ---
-    # Cola izquierda: sale del nudo y baja abriendose un poco.
-    for i in range(6):
-        ty = knot_y + 2 + i
+    # --- Dos colas de tela colgando (anchas, con pliegue y fleco) ---
+    tail_top = knot_y + nry
+    # Cola izquierda: 3px de ancho que se va abriendo y alargando.
+    for i in range(8):
+        ty = tail_top + i
+        if ty >= BB_FRAME - 2:
+            break
         base = stick_x(ty)
-        off = 2 + (i // 2) + (tail_sway if i >= 2 else 0)
+        off = 3 + (i // 3) + (tail_sway if i >= 2 else 0)
         lx = base - off
-        put(cell, lx, ty, SWEATER_BODY)
-        put(cell, lx + 1, ty, SWEATER_DARK)
-        if i >= 3:
-            put(cell, lx - 1, ty, SWEATER_DARK)  # fleco del trapo.
-    # Cola derecha: un poco mas corta y clara.
-    for i in range(5):
-        ty = knot_y + 2 + i
+        put_clip(lx - 1, ty, SWEATER_DARK)   # pliegue/sombra del borde.
+        put_clip(lx, ty, SWEATER_BODY)
+        put_clip(lx + 1, ty, SWEATER_LIGHT)  # cara iluminada hacia el palo.
+        if i % 2 == 0 and i < 6:
+            put_clip(lx, ty, SWEATER_LIGHT)  # pliegue claro intermitente.
+            put_clip(lx + 1, ty, SWEATER_BODY)
+        if i >= 6:
+            put_clip(lx - 2, ty, SWEATER_DARK)  # fleco deshilachado.
+    # Cola derecha: un poco mas corta, cara clara hacia afuera.
+    for i in range(7):
+        ty = tail_top + i
+        if ty >= BB_FRAME - 2:
+            break
         base = stick_x(ty)
-        off = 2 + (i // 2) + (tail_sway if i >= 2 else 0)
+        off = 3 + (i // 3) + (tail_sway if i >= 2 else 0)
         rxp = base + off
-        put(cell, rxp, ty, SWEATER_LIGHT)
-        put(cell, rxp - 1, ty, SWEATER_BODY)
-        if i >= 3:
-            put(cell, rxp + 1, ty, SWEATER_DARK)
+        put_clip(rxp - 1, ty, SWEATER_BODY)
+        put_clip(rxp, ty, SWEATER_LIGHT)
+        put_clip(rxp + 1, ty, SWEATER_DARK)  # pliegue/sombra del borde exterior.
+        if i % 2 == 1 and i < 6:
+            put_clip(rxp, ty, SWEATER_BODY)   # pliegue mas oscuro intermitente.
+        if i >= 5:
+            put_clip(rxp + 2, ty, SWEATER_DARK)  # fleco deshilachado.
 
 
 def _draw_eye(cell, cx, cy, rx, ry, glint_boost, lean, phase, step):
@@ -371,10 +404,12 @@ def _draw_eye(cell, cx, cy, rx, ry, glint_boost, lean, phase, step):
     cubre el borde superior del ojo para la mirada inquietante. La pupila se
     mueve un poco entre frames y en 'charge' se dilata (mas siniestro)."""
     ex = cx + int(round(lean * 0.4))
-    ey = cy - int(ry * 0.04)
-    # Radios del ojo (ovalo ancho).
-    erx = max(5, int(rx * 0.56))
-    ery = max(4, int(ry * 0.46))
+    ey = cy - int(ry * 0.08)
+    # Radios del ojo (ovalo ancho y GRANDE): el ojo es el protagonista de la
+    # cara, mucho mayor que antes pero dentro de la esfera (deja margen al
+    # borde para que no toque el contorno del bombon).
+    erx = max(7, int(rx * 0.72))
+    ery = max(6, int(ry * 0.60))
 
     # Esclerotica (blanco enfermizo) con sombreado.
     for yy in range(ey - ery, ey + ery + 1):
@@ -443,25 +478,6 @@ def _draw_eye(cell, cx, cy, rx, ry, glint_boost, lean, phase, step):
             put(cell, xx, yy, LID_SHADE if yy >= below - 0 else LID)
 
 
-def _draw_mouth(cell, cx, cy, ry, phase):
-    """Boca pequena y torcida bajo el ojo, siniestra."""
-    my = cy + int(ry * 0.62)
-    if phase == "charge":
-        # Boca abierta/gruñona durante la embestida (pequeno ovalo oscuro).
-        for x in range(cx - 2, cx + 3):
-            put(cell, x, my, MOUTH)
-        for x in range(cx - 1, cx + 2):
-            put(cell, x, my + 1, MOUTH)
-    else:
-        # Mueca torcida (linea quebrada ladeada), inquietante.
-        put(cell, cx - 3, my - 1, MOUTH)
-        put(cell, cx - 2, my, MOUTH)
-        put(cell, cx - 1, my, MOUTH)
-        put(cell, cx, my + 1, MOUTH)
-        put(cell, cx + 1, my + 1, MOUTH)
-        put(cell, cx + 2, my, MOUTH)
-
-
 # ===========================================================================
 # CHICLE
 # ===========================================================================
@@ -471,22 +487,34 @@ def _draw_chicle(px, col, row, phase, step):
     oy = row * CH_FRAME
     cell = new_canvas(CH_FRAME, CH_FRAME)
 
+    # NOTA: la figura se agranda para que OCUPE MAS del frame de 32px (y se
+    # entienda mejor que son ojos), pero TODO se pinta via put_clip() dejando
+    # 2px de margen en los 4 bordes. Asi, aunque el contorno se anada despues,
+    # la masa nunca toca el borde ni sangra a la celda vecina. El tamano de la
+    # hoja (128x64) y del frame (32) NO cambian.
+    MARGIN = 2
+
+    def put_clip(xx, yy, c):
+        if MARGIN <= xx < CH_FRAME - MARGIN and MARGIN <= yy < CH_FRAME - MARGIN:
+            put(cell, xx, yy, c)
+
     squash = 1.0
     bob = 0
     sway = 0
     if phase == "idle":
         # Pulsacion pegajosa.
-        squash = (1.0, 0.92, 1.06)[step]
+        squash = (1.0, 0.94, 1.05)[step]
         bob = (0, 1, 0)[step]
     elif phase == "move":
-        # Rebote saltarin: estira en el aire, aplasta al tocar suelo.
-        squash = (1.12, 0.9, 1.12, 0.96)[step]
-        bob = (-2, 2, -2, 1)[step]
+        # Rebote saltarin: estira en el aire, aplasta al tocar suelo. Bob mas
+        # contenido para que, siendo mas grande, siga dentro del margen.
+        squash = (1.1, 0.92, 1.1, 0.97)[step]
+        bob = (-1, 1, -1, 1)[step]
         sway = (-1, 0, 1, 0)[step]
 
     cx = CH_FRAME // 2 + sway
-    cy = 18 + bob
-    base_r = 9
+    cy = CH_FRAME // 2 + bob       # centrado en el frame (antes 18, ahora 16).
+    base_r = 11                    # mas grande que antes (era 9): ocupa mas.
     rx = int(round(base_r / squash))
     ry = int(round(base_r * squash))
 
@@ -505,7 +533,7 @@ def _draw_chicle(px, col, row, phase, step):
             if dist > edge:
                 # Chorreones pegajosos colgando abajo.
                 if y >= cy + ry and abs(dx) <= 0.75 and dist <= edge + 0.35:
-                    cell[y][x] = PINK_DRIP
+                    put_clip(x, y, PINK_DRIP)
                 continue
             d = dx * 0.7 + dy * 0.7
             if d <= -0.6:
@@ -516,22 +544,24 @@ def _draw_chicle(px, col, row, phase, step):
                 c = PINK_BODY
             else:
                 c = PINK_SHADE
-            cell[y][x] = c
+            put_clip(x, y, c)
     # Brillo de goma arriba-izquierda.
-    put(cell, cx - int(rx * 0.4), cy - int(ry * 0.5), PINK_HI)
-    put(cell, cx - int(rx * 0.4) + 1, cy - int(ry * 0.5), PINK_HI)
+    put_clip(cx - int(rx * 0.4), cy - int(ry * 0.5), PINK_HI)
+    put_clip(cx - int(rx * 0.4) + 1, cy - int(ry * 0.5), PINK_HI)
 
-    # MUCHOS OJOS repartidos por el cuerpo, tamanos distintos, mirando a
-    # distintos lados. Posiciones relativas (dx, dy en fraccion del radio),
-    # radio del ojo en px, y direccion de mirada. Parpadean segun el frame.
+    # MUCHOS OJOS repartidos por el cuerpo, mas GRANDES y claros para que se
+    # lean sin dudas como ojos (esclerotica + iris + pupila bien definidos),
+    # de tamanos distintos y mirando a distintos lados. Posiciones relativas
+    # (dx, dy en fraccion del radio), radio del ojo en px, y mirada. Parpadean
+    # segun el frame.
     eyes = [
-        (-0.35, -0.40, 2, (1, 0)),
-        (0.40, -0.20, 2, (-1, 0)),
-        (-0.10, 0.15, 3, (0, 1)),
-        (0.25, 0.45, 1, (0, -1)),
-        (-0.50, 0.30, 1, (1, 1)),
-        (0.55, 0.30, 2, (-1, 0)),
-        (0.05, -0.55, 1, (0, 1)),
+        (-0.34, -0.40, 3, (1, 0)),
+        (0.40, -0.22, 3, (-1, 0)),
+        (-0.08, 0.18, 4, (0, 1)),
+        (0.30, 0.48, 2, (0, -1)),
+        (-0.52, 0.28, 2, (1, 1)),
+        (0.56, 0.32, 2, (-1, 0)),
+        (0.04, -0.56, 2, (0, 1)),
     ]
     # Que ojo esta "parpadeando" en este frame (cerrado = solo una raya).
     blink_idx = -1
@@ -546,35 +576,42 @@ def _draw_chicle(px, col, row, phase, step):
         if i == blink_idx:
             # Ojo cerrado: una rayita oscura.
             for xx in range(exx - er, exx + er + 1):
-                put(cell, xx, eyy, CH_EYE)
+                put_clip(xx, eyy, CH_EYE)
             continue
-        # Blanco enfermizo del ojo (circulo).
+        # Blanco enfermizo del ojo (circulo relleno).
         for yy in range(eyy - er, eyy + er + 1):
             for xx in range(exx - er, exx + er + 1):
                 if (xx - exx) ** 2 + (yy - eyy) ** 2 <= er * er:
-                    put(cell, xx, yy, CH_WHITE)
+                    put_clip(xx, yy, CH_WHITE)
         # Pupila desplazada en la direccion de mirada.
         prx = exx + look[0] * max(1, er - 1)
         pry = eyy + look[1] * max(1, er - 1)
-        if er >= 2:
-            # Ojos grandes: iris + pupila.
-            put(cell, prx, pry, CH_EYE)
-            put(cell, prx - 1, pry, CH_IRIS)
-            put(cell, prx + 1, pry, CH_IRIS)
-            put(cell, prx, pry - 1, CH_IRIS)
-            put(cell, prx, pry + 1, CH_IRIS)
-            put(cell, prx, pry, CH_EYE)
+        if er >= 3:
+            # Ojos grandes: iris ancho + pupila bien definida (muy legible).
+            for yy in range(pry - 1, pry + 2):
+                for xx in range(prx - 1, prx + 2):
+                    if (xx - prx) ** 2 + (yy - pry) ** 2 <= 2:
+                        put_clip(xx, yy, CH_IRIS)
+            put_clip(prx, pry, CH_EYE)
+            put_clip(prx + look[0], pry + look[1], CH_EYE)
+        elif er >= 2:
+            # Ojos medianos: iris en cruz + pupila.
+            put_clip(prx - 1, pry, CH_IRIS)
+            put_clip(prx + 1, pry, CH_IRIS)
+            put_clip(prx, pry - 1, CH_IRIS)
+            put_clip(prx, pry + 1, CH_IRIS)
+            put_clip(prx, pry, CH_EYE)
         else:
-            put(cell, prx, pry, CH_EYE)
-        # Brillo diminuto.
-        put(cell, exx - er + 1, eyy - er + 1 if er > 1 else eyy, CH_EYE_HI)
+            put_clip(prx, pry, CH_EYE)
+        # Brillo diminuto arriba-izquierda del ojo.
+        put_clip(exx - er + 1, (eyy - er + 1) if er > 1 else eyy, CH_EYE_HI)
 
     # Boca pequena irregular (torcida), para rematar lo asqueroso.
     sm = cy + ry - 1
-    put(cell, cx - 2, sm, CH_MOUTH)
-    put(cell, cx - 1, sm + 1, CH_MOUTH)
-    put(cell, cx, sm, CH_MOUTH)
-    put(cell, cx + 1, sm + 1, CH_MOUTH)
+    put_clip(cx - 2, sm, CH_MOUTH)
+    put_clip(cx - 1, sm + 1, CH_MOUTH)
+    put_clip(cx, sm, CH_MOUTH)
+    put_clip(cx + 1, sm + 1, CH_MOUTH)
 
     _outline_silhouette(cell, CH_OUTLINE)
     _blit(px, cell, ox, oy)
