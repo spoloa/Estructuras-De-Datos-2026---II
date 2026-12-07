@@ -211,10 +211,17 @@ func take_damage(amount: int, _pierce_shield: bool = false) -> void:
 	if health <= 0:
 		_dead = true
 		GameFeel.enemy_died(global_position)
+		# ORDEN IMPORTANTE: el chicle se instancia y se REGISTRA en la oleada ANTES de
+		# died.emit(). died.emit() ejecuta síncronamente WaveManager._on_enemy_died, que
+		# borra al BonBonBum de _enemies y llama _check_wave_finished; si el BonBonBum era
+		# el último enemigo vivo, la oleada se marcaría completada (y la puerta se abriría)
+		# antes de que el chicle existiera. Al registrar el chicle primero, _enemies ya
+		# contiene la entrada del chicle cuando se procesa la muerte del BonBonBum, así que
+		# la oleada sigue esperando al chicle y la puerta no se abre antes de tiempo.
+		_spawn_chicle()   # fase 2: de su interior sale un chiclesito pegajoso
 		died.emit()
 		UpgradeManager.drop_xp(self, xp_min, xp_max)
 		ItemDrop.try_drop(self)
-		_spawn_chicle()   # fase 2: de su interior sale un chiclesito pegajoso
 		queue_free()
 	else:
 		GameFeel.enemy_hit(sprite)

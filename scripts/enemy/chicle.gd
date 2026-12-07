@@ -35,8 +35,13 @@ var _can_hit := true
 ## Jugador con el que ya se ignoran las colisiones físicas (ver _ignore_player_collisions).
 var _ignored_player: Player = null
 ## Tween que restaura la velocidad del jugador; se re-crea en cada toque para no apilar
-## varios peleándose entre sí (mismo patrón que _slow_tween en StunFlash.gd).
+## varios peleándose entre sí (mismo patrón que _slow_tween en StunFlash.gd). Se liga al
+## ÁRBOL de escena (get_tree().create_tween()), no al chicle, para que sobreviva aunque el
+## chicle muera a mitad de la restauración y así nunca deje la velocidad bloqueada.
 var _slow_tween: Tween
+## Jugador al que este chicle ralentizó (para poder restaurarle la velocidad si el chicle
+## muere a mitad). Null si todavía no ralentizó a nadie.
+var _slowed_player: Player = null
 
 @onready var health_bar: ProgressBar = $HealthBar
 @onready var contact_area: Area2D = $ContactArea
@@ -111,14 +116,40 @@ func _check_contact() -> void:
 
 ## Deja al jugador "pegado": le baja la velocidad y la restaura poco a poco con un tween.
 ## Se mata el tween anterior antes de crear uno nuevo para que no se apilen (igual que
-## StunFlash.gd), de modo que varios toques seguidos no dejan la velocidad bloqueada y, si
-## el chicle muere, el tween ya en curso devuelve el factor a 1.0.
+## StunFlash.gd), de modo que varios toques seguidos no dejan la velocidad bloqueada.
+##
+## CLAVE: el tween se liga al ÁRBOL de escena con get_tree().create_tween(), NO al chicle
+## con create_tween(). Un tween ligado al chicle muere cuando el chicle hace queue_free(),
+## dejando speed_factor <1.0 para siempre. Ligado al árbol, el tween sigue vivo y restaura
+## la velocidad aunque el chicle haya muerto a mitad. Además _restore_player_speed() cubre
+## el caso defensivo (ver take_damage y _exit_tree): pase lo que pase, nunca queda permanente.
 func _apply_sticky_slow(target: Player) -> void:
 	if _slow_tween != null:
 		_slow_tween.kill()
 	target.speed_factor = slow_factor
-	_slow_tween = create_tween()
+	_slowed_player = target
+	_slow_tween = get_tree().create_tween()
 	_slow_tween.tween_property(target, "speed_factor", 1.0, slow_recover_time)
+	# Al terminar la restauración ya no queda ralentización pendiente que "arreglar".
+	_slow_tween.tween_callback(func() -> void: _slowed_player = null)
+
+
+## Garantía dura: devuelve la velocidad del jugador a 1.0 si este chicle lo había
+## ralentizado y la restauración quedó a medias (el chicle murió antes de terminar el
+## tween). Mata el tween en curso para que no vuelva a pelear por el valor.
+func _restore_player_speed() -> void:
+	if _slow_tween != null:
+		_slow_tween.kill()
+		_slow_tween = null
+	if _slowed_player != null and is_instance_valid(_slowed_player):
+		_slowed_player.speed_factor = 1.0
+	_slowed_player = null
+
+
+## Red de seguridad extra: si el chicle sale del árbol por cualquier vía (no solo por
+## take_damage), igual se restaura la velocidad del jugador.
+func _exit_tree() -> void:
+	_restore_player_speed()
 
 
 func take_damage(amount: int, _pierce_shield: bool = false) -> void:
@@ -129,6 +160,9 @@ func take_damage(amount: int, _pierce_shield: bool = false) -> void:
 	if health <= 0:
 		_dead = true
 		GameFeel.enemy_died(global_position)
+		# Antes de desaparecer, garantiza que el jugador recupere su velocidad: si el chicle
+		# muere a mitad de la ralentización, speed_factor no debe quedar <1.0 nunca.
+		_restore_player_speed()
 		died.emit()
 		UpgradeManager.drop_xp(self, xp_min, xp_max)
 		ItemDrop.try_drop(self)
