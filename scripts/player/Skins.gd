@@ -15,40 +15,45 @@ const SKINS: Array[Dictionary] = [
 		"sheet": "res://animations/sprites_jugador/player1.png",
 	},
 	{
+		"id": "parcera",
+		"name": "LA PARCERA",
+		"desc": "Cabello castaño con lazo rosado, aretes dorados, camiseta negra, chaqueta blanca y pantalón beige. La pareja del Parcero.",
+		"sheet": "res://animations/sprites_jugador/player_parcera.png",
+	},
+	{
 		"id": "capucho",
+		"ability": "MOLOTOV: sus bombas se convierten en molotovs, con el mismo alcance, radio y mejoras que la bomba, y además dejan fuego en el suelo que quema a los enemigos 5 segundos.",
 		"name": "EL CAPUCHO",
 		"desc": "Primera línea: todo de negro, capucha, gafas y mascarilla. Totalmente anónimo.",
 		"sheet": "res://animations/sprites_jugador/player_capucho.png",
 	},
 	{
 		"id": "primera_linea",
+		"ability": "ESCUDO DE CANECA: las primeras 4 balas que reciba en cada sala no le hacen daño, vengan de donde vengan. Se recarga al entrar a una sala nueva.",
 		"name": "PRIMERA LÍNEA",
 		"desc": "Casco amarillo, gafas, pañuelo y un escudo hecho con una tapa de caneca.",
 		"sheet": "res://animations/sprites_jugador/player_primera_linea.png",
 	},
 	{
 		"id": "medicina",
+		"ability": "MÉDICO: el doble de probabilidad de que los enemigos suelten corazones.",
 		"name": "ESTUDIANTE DE MEDICINA",
 		"desc": "Bata blanca, uniforme verde azulado y estetoscopio. Lista para atender heridos.",
 		"sheet": "res://animations/sprites_jugador/player_medicina.png",
 	},
 	{
 		"id": "hacker",
+		"ability": "BALAS RÁPIDAS: las balas de todas sus armas van un 40 % más rápidas.",
 		"name": "EL HACKER",
 		"desc": "Audífonos gigantes, gafas verdes y un portátil bajo el brazo. Entra a cualquier sistema.",
 		"sheet": "res://animations/sprites_jugador/player_hacker.png",
 	},
 	{
 		"id": "profesor",
+		"ability": "SABIO: los enemigos sueltan el doble de XP.",
 		"name": "EL PROFE DE LA UNAL",
 		"desc": "Saco de tweed con parches, corbata verde, barba blanca y su maletín de siempre.",
 		"sheet": "res://animations/sprites_jugador/player_profesor.png",
-	},
-	{
-		"id": "estudiante",
-		"name": "ESTUDIANTE DE LA UNAL",
-		"desc": "Chaqueta verde UNAL, morral de tela con libros y mucho estilo para ir a clase.",
-		"sheet": "res://animations/sprites_jugador/player_estudiante.png",
 	},
 ]
 
@@ -74,10 +79,17 @@ static func selected_id() -> String:
 	if cfg.load(SAVE_PATH) != OK:
 		return SKINS[0]["id"]
 	var id: String = String(cfg.get_value("skins", _profile_key(), SKINS[0]["id"]))
-	return id if index_of(id) >= 0 and SKINS[index_of(id)]["id"] == id else String(SKINS[0]["id"])
+	if index_of(id) < 0 or SKINS[index_of(id)]["id"] != id:
+		return String(SKINS[0]["id"])
+	# Un personaje bloqueado (misión sin cumplir) no se puede usar: se vuelve al Parcero.
+	if not preload("res://scripts/player/SkinUnlocks.gd").is_unlocked(id):
+		return String(SKINS[0]["id"])
+	return id
 
 
 static func select(id: String) -> void:
+	if not preload("res://scripts/player/SkinUnlocks.gd").is_unlocked(id):
+		return   # bloqueado
 	var cfg := ConfigFile.new()
 	cfg.load(SAVE_PATH)   # si no existe todavía, empieza vacío
 	cfg.set_value("skins", _profile_key(), id)

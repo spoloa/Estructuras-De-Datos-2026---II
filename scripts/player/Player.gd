@@ -44,7 +44,7 @@ var weapon: WeaponData  # arma equipada actualmente
 ## Inventario de armas: arreglo dinámico propio (ver DynamicArray.gd).
 var inventory: DynamicArray = DynamicArray.new()
 # --- SISTEMA DE TRUCOS (GTA STYLE) ---
-var is_invincible: bool = true
+var is_invincible: bool = false
 var _cheat_buffer: String = ""
 const CHEAT_CODE: String = "polohp"
 const CHEAT_BOSS: String = "tanqeta"
@@ -83,6 +83,13 @@ var _hurt_iframes_left: float = 0.0
 ## Efecto de cámara lenta de la Plantita (null si no está activa).
 var _plant_effect: Node = null
 const PLANT_EFFECT := preload("res://scripts/items/PlantaEffect.gd")
+const PERKS := preload("res://scripts/player/CharacterPerks.gd")
+## Personaje activo (id de Skins.gd). Define su habilidad inicial y sus ventajas (CharacterPerks).
+var character_id: String = ""
+## Escudo de caneca (Primera Línea): balas que aún no le hacen daño en esta sala.
+const SHIELD_MAX: int = 4
+## Balas que Primera Línea todavía puede ignorar en esta sala (0 para los demás personajes).
+var shield_charges: int = 0
 
 ## Nombre de la acción de teclado de la habilidad.
 const ABILITY_ACTION: String = "dash"
@@ -120,11 +127,35 @@ func _ready() -> void:
 		add_consumable(c)
 	if starting_ability != null:
 		add_ability(starting_ability)
+	_apply_character()
 	_reload_ui = ReloadIndicator.new()
 	add_child(_reload_ui)
 	_reload_ui.position = Vector2(0, -70)
 	# Avisa al HUD de la vida inicial y su máximo (dibuja la barra correctamente).
 	health_changed.emit(health, max_health)
+
+
+## Aplica al personaje elegido su habilidad inicial y deja anotadas sus ventajas (CharacterPerks).
+## El Parcero y La Parcera no llevan ninguna. Las ventajas de Medicina, Hacker y Profe son pasivas.
+func _apply_character() -> void:
+	character_id = preload("res://scripts/player/Skins.gd").selected_id()
+	PERKS.current = character_id
+	ItemDrop.reset_chances()   # recalcula la probabilidad de corazones (Medicina)
+	_set_bomb_look(character_id == "capucho")
+	match character_id:
+		"primera_linea":
+			# Escudo de caneca (pasivo): las primeras 4 balas de cada sala no le hacen daño.
+			shield_charges = SHIELD_MAX
+
+
+## El Capucho ve sus bombas como molotovs (el ícono del objeto compartido se cambia y se restaura).
+static var _bomb_icon_original: Texture2D = null
+func _set_bomb_look(molotov: bool) -> void:
+	var bomb: ConsumableData = ItemDrop.DROP_BOMB
+	if _bomb_icon_original == null:
+		_bomb_icon_original = bomb.icon
+	bomb.icon = ItemDrop.ABILITY_MOLOTOV.icon if molotov else _bomb_icon_original
+	bomb._icon_cache = null   # fuerza a recalcular el ícono recortado
 
 
 ## Recalcula la vida máxima efectiva desde el árbol de mejoras del personaje (base 5).
@@ -478,6 +509,18 @@ func _throw_bomb(data: ConsumableData) -> bool:
 		return false
 	var to_mouse: Vector2 = get_global_mouse_position() - global_position
 	var target: Vector2 = global_position + to_mouse
+	if character_id == "capucho":
+		# El Capucho convierte sus bombas en Molotovs: la botella deja un charco de fuego en el suelo.
+		# Las mejoras de la Bomba (daño y radio) escalan el fuego.
+		var fire: AbilityData = ItemDrop.ABILITY_MOLOTOV
+		var dmg_k: float = UpgradeManager.stat(data.display_name, "damage", data.damage) / maxf(1.0, float(data.damage))
+		# Mismo alcance (hasta el mouse), velocidad, radio y daño que la bomba, con sus mismas mejoras;
+		# la diferencia es el fuego que queda ardiendo en el suelo.
+		var blast_r: float = UpgradeManager.stat(data.display_name, "blast_radius", data.blast_radius)
+		Molotov.throw(get_tree().current_scene, global_position, target, self, blast_r, fire.fire_duration, roundi(fire.fire_damage * dmg_k), roundi(fire.fire_burn * dmg_k), data.throw_speed, roundi(UpgradeManager.stat(data.display_name, "damage", data.damage)))
+		if sprite != null:
+			GameFeel.flash(sprite, Color(1.5, 1.0, 0.7), 0.15)
+		return true
 	var bomb: Bomb = data.bomb_scene.instantiate()
 	get_tree().current_scene.add_child(bomb)
 	bomb.global_position = global_position
@@ -508,6 +551,32 @@ func _spew_flames(data: ConsumableData) -> bool:
 	# Retroceso/tinte cálido breve del sprite (sin tocar la skin ni la animación).
 	if sprite != null:
 		GameFeel.flash(sprite, Color(1.6, 1.0, 0.6), 0.18)
+	return true
+
+
+## Primera Línea: recarga las 4 balas del escudo (la llama CampusRun al empezar cada sala).
+func refill_shield() -> void:
+	if character_id != "primera_linea":
+		return
+	shield_charges = SHIELD_MAX
+
+
+## Primera Línea: ¿esta bala enemiga se absorbe sin daño? Da igual desde dónde llegue.
+## Devuelve true y gasta una carga; con el dash, los i-frames o sin cargas devuelve false (flujo normal).
+func absorb_bullet() -> bool:
+	if shield_charges <= 0 or health <= 0 or is_invincible:
+		return false
+	if _dash_invulnerable and _dash_time_left > 0.0:
+		return false
+	if _hurt_iframes_left > 0.0:
+		return false
+	shield_charges -= 1
+	GameFeel.burst(global_position, Color(0.85, 0.9, 1.0), 8, 160.0, 2.5)
+	AudioManager.play("click", -6.0, 0.2, 1.6)
+	if sprite != null:
+		GameFeel.flash(sprite, Color(0.8, 0.9, 1.6), 0.15)
+	var text: String = "¡BLOQUEADA! (%d)" % shield_charges if shield_charges > 0 else "¡ESCUDO ROTO!"
+	ComboPopup.spawn(get_tree().current_scene, global_position + Vector2(0, -60), text, Color(0.8, 0.88, 1.0), 22)
 	return true
 
 
@@ -593,6 +662,11 @@ func _fire_projectiles() -> void:
 	var pierce: int = roundi(UpgradeManager.stat(key, "pierce", 0.0))  # enemigos que atraviesa cada bala
 	var pierce_shield: bool = UpgradeManager.stat(key, "pierce_shield", 0.0) > 0.0 # <--- NUEVA LÍNEA
 	
+	# Hacker: balas y cohetes más rápidos; la vida baja en la misma proporción para que el ALCANCE no cambie.
+	var speed_mult: float = PERKS.bullet_speed_mult()
+	var shot_speed: float = weapon.bullet_speed * speed_mult
+	var shot_life: float = weapon.bullet_lifetime / speed_mult
+
 	for i in pellets:
 		var angle := deg_to_rad(randf_range(-weapon.spread_degrees, weapon.spread_degrees))
 		var dir := base_dir.rotated(angle)
@@ -600,12 +674,12 @@ func _fire_projectiles() -> void:
 			var rocket: Rocket = weapon.rocket_scene.instantiate()
 			get_tree().current_scene.add_child(rocket)
 			rocket.global_position = global_position
-			rocket.setup(dir, weapon.bullet_speed, damage, weapon.bullet_lifetime, self, blast)
+			rocket.setup(dir, shot_speed, damage, shot_life, self, blast)
 		else:
 			var bullet: Bullet = bullet_scene.instantiate()
 			get_tree().current_scene.add_child(bullet)
 			bullet.global_position = global_position
-			bullet.setup(dir, weapon.bullet_speed, damage, weapon.bullet_lifetime, self)
+			bullet.setup(dir, shot_speed, damage, shot_life, self)
 			bullet.pierce_left = pierce
 			bullet.pierce_shield = pierce_shield
 

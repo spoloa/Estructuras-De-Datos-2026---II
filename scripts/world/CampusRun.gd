@@ -84,9 +84,50 @@ func setup(main: Node, wave_manager: WaveManager, player: Player, boss: BossEnco
 	_hud = CampusHUD.new()
 	add_child(_hud)
 	_hud.bind(graph)
+	_setup_skin_missions()
 	_hud.set_keys(0, KEYS_REQUIRED)
 	# diferido: GameFlow ya pidió las paredes del mapa inicial y se agregan "diferidas"
 	call_deferred("_start_run")
+
+
+# ------------------------------------------------------------------ misiones de desbloqueo de personajes
+
+const SKIN_UNLOCKS := preload("res://scripts/player/SkinUnlocks.gd")
+var _streak_no_damage: int = 0   # salas seguidas limpiadas sin recibir daño
+var _xp_earned: int = 0          # XP ganada en esta partida (aunque luego se gaste en mejoras)
+var _xp_last: int = 0
+
+
+func _setup_skin_missions() -> void:
+	_player.damaged.connect(func(_amount: int) -> void: _streak_no_damage = 0)
+	room_cleared.connect(func(_room: RoomData) -> void:
+		_streak_no_damage += 1
+		_report_mission("rooms_no_damage", _streak_no_damage))
+	_player.consumable_used.connect(func(data: ConsumableData) -> void:
+		if data != null and data.effect == ConsumableData.Effect.HEAL:
+			_report_mission("hearts_used", 1))
+	_player.ability_used.connect(func(data: AbilityData) -> void:
+		if data != null and data.kind == AbilityData.Kind.DASH:
+			_report_mission("dashes_used", 1))
+	key_collected.connect(func(_total: int) -> void: _report_mission("keys_collected", 1))
+	_xp_last = UpgradeManager.xp
+	UpgradeManager.xp_changed.connect(_on_xp_changed_for_missions)
+
+
+func _on_xp_changed_for_missions(new_xp: int) -> void:
+	if new_xp > _xp_last:
+		_xp_earned += new_xp - _xp_last
+		_report_mission("xp_run", _xp_earned)
+	_xp_last = new_xp
+
+
+## Avisa del avance de una misión y, si desbloquea un personaje, lo anuncia en pantalla.
+func _report_mission(stat: String, value: int) -> void:
+	var skins: GDScript = load("res://scripts/player/Skins.gd") as GDScript
+	for id in SKIN_UNLOCKS.report(stat, value):
+		var skin_name: String = String(skins.SKINS[skins.index_of(id)]["name"])
+		_hud.show_message("¡PERSONAJE DESBLOQUEADO: %s!" % skin_name, Color(1.0, 0.85, 0.3))
+		AudioManager.play("victory", -4.0)
 
 
 func _start_run() -> void:
@@ -129,6 +170,7 @@ func _enter_room(id: int, came_through: Vector2i) -> void:
 	_place_player(came_through)
 	_hud.set_room(room)
 	room_entered.emit(room)
+	_player.refill_shield()   # Primera Línea: el escudo de caneca vuelve a aguantar 4 balas
 
 	if _needs_fight(room):
 		_encounter_active = true
@@ -360,16 +402,23 @@ func _spawn_pending_items(room: RoomData) -> void:
 	if room.recompensa_pendiente:
 		# La recompensa de la sala y, si la hay, el pedazo de llave se separan para que no se solapen.
 		var reward_offset := Vector2(-120.0, 0.0) if has_key else Vector2.ZERO
-		var ability_reward: AbilityData = _ability_reward()
-		if ability_reward != null:
-			# Cuando una habilidad es la recompensa, es lo ÚNICO que da la sala. recompensa_pendiente NO
-			# se marca false al aparecer: queda pendiente hasta que el jugador lo recoja (igual que
-			# el arma, vía _on_reward_picked). Así, si sale de la sala sin recogerlo, al volver se
-			# vuelve a ofrecer la recompensa que corresponda (el dash si sigue valiendo
-			# _should_offer_dash, o el arma si para entonces ya tiene el dash) y nunca se pierde.
-			_spawn_ability_reward(room, _free_spot_near(center + reward_offset), ability_reward)
+		# La recompensa se decide UNA vez y se guarda en la sala (recompensa_arma / recompensa_habilidad):
+		# si el jugador sale sin recogerla, al volver sigue ahí tal cual (el mismo objeto).
+		# Solo se vuelve a sortear si ya no tiene sentido (por ejemplo, ya consiguió esa arma en otra sala).
+		_validate_saved_reward(room)
+		if room.recompensa_arma == null and room.recompensa_habilidad == null:
+			var ability_reward: AbilityData = _ability_reward()
+			if ability_reward != null:
+				room.recompensa_habilidad = ability_reward
+			else:
+				room.recompensa_arma = ItemDrop.pick_reward_weapon(_player)
+		var spot: Vector2 = _free_spot_near(center + reward_offset)
+		if room.recompensa_habilidad != null:
+			_spawn_ability_reward(room, spot, room.recompensa_habilidad)
+		elif room.recompensa_arma != null:
+			_spawn_weapon_reward(room, spot, room.recompensa_arma)
 		else:
-			_spawn_weapon_reward(room, _free_spot_near(center + reward_offset))
+			room.recompensa_pendiente = false   # no queda nada que ofrecer (ya tiene todas las armas)
 	if has_key:
 		var key_offset := Vector2(120.0, 0.0) if reward_spawned else Vector2.ZERO
 		_spawn_key_piece(room, _free_spot_near(center + key_offset))
@@ -409,11 +458,15 @@ func _spawn_ability_reward(room: RoomData, pos: Vector2, ability: AbilityData) -
 	_main.add_child.call_deferred(item)
 
 
-func _spawn_weapon_reward(room: RoomData, pos: Vector2) -> void:
-	var weapon: WeaponData = ItemDrop.pick_reward_weapon(_player)
-	if weapon == null:
-		room.recompensa_pendiente = false
-		return
+## Descarta la recompensa guardada de la sala si el jugador ya la tiene (así no se ofrece algo inútil).
+func _validate_saved_reward(room: RoomData) -> void:
+	if room.recompensa_arma != null and _player.inventory.contains(room.recompensa_arma):
+		room.recompensa_arma = null
+	if room.recompensa_habilidad != null and _player.ability == room.recompensa_habilidad:
+		room.recompensa_habilidad = null
+
+
+func _spawn_weapon_reward(room: RoomData, pos: Vector2, weapon: WeaponData) -> void:
 	var item := ItemPickup.new()
 	item.kind = ItemPickup.Kind.WEAPON
 	item.weapon = weapon
@@ -431,6 +484,8 @@ func _spawn_weapon_reward(room: RoomData, pos: Vector2) -> void:
 ## queda pendiente y la vuelve a ofrecer al re-entrar, así que nunca se pierde.
 func _on_reward_picked(item: ItemPickup, room: RoomData) -> void:
 	room.recompensa_pendiente = false
+	room.recompensa_arma = null
+	room.recompensa_habilidad = null
 	if item.weapon != null:
 		_hud.show_message("¡ARMA: %s!" % item.weapon.weapon_name.to_upper(), Color(0.9, 0.9, 0.5))
 	elif item.ability == ItemDrop.DROP_DASH:

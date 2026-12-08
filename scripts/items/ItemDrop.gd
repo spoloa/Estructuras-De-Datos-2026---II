@@ -33,6 +33,9 @@ const DROP_DASH: AbilityData = preload("res://resources/abilities/Dash.tres")
 ## Plantita (habilidad de cámara lenta con tinte verde). Como el dash, NO cae de los enemigos:
 ## solo aparece como recompensa de sala (ver CampusRun._ability_reward).
 const DROP_PLANTITA: AbilityData = preload("res://resources/abilities/Plantita.tres")
+## Parámetros del fuego de la Molotov del Capucho (sus bombas se convierten en molotovs).
+const ABILITY_MOLOTOV: AbilityData = preload("res://resources/abilities/Molotov.tres")
+const PERKS := preload("res://scripts/player/CharacterPerks.gd")
 ## Objeto usable que se puede encontrar en el suelo (corazón con cooldown).
 const DROP_CONSUMABLE: ConsumableData = preload("res://resources/consumables/Corazon.tres")
 ## Cachaza: al usarla el jugador vomita un área flamígera (ver FLAME_VOMIT).
@@ -49,14 +52,15 @@ var loot_boost_active: bool = false
 ## La suma de todas las probabilidades nunca pasa de MAX_TOTAL_CHANCE, y se conserva la proporción
 ## entre ellas (antes, con multiplicadores altos, la suma pasaba de 1 y un tipo de ítem "se comía" al otro).
 func set_chance_multiplier(mult: float) -> void:
-	var base_total: float = _BASE_WEAPON + _BASE_BOMB + _BASE_DASH + _BASE_HEART + _BASE_CACHAZA
+	var heart_base: float = _BASE_HEART * PERKS.heart_drop_mult()   # Medicina: más corazones
+	var base_total: float = _BASE_WEAPON + _BASE_BOMB + _BASE_DASH + heart_base + _BASE_CACHAZA
 	var k: float = mult
 	if base_total * k > MAX_TOTAL_CHANCE:
 		k = MAX_TOTAL_CHANCE / base_total
 	WEAPON_CHANCE = _BASE_WEAPON * k
 	BOMB_CHANCE = _BASE_BOMB * k
 	DASH_CHANCE = _BASE_DASH * k
-	HEART_CHANCE = _BASE_HEART * k
+	HEART_CHANCE = heart_base * k
 	CACHAZA_CHANCE = _BASE_CACHAZA * k
 	loot_boost_active = mult > 1.001
 

@@ -5,7 +5,7 @@ signal xp_changed(new_xp: int)
 signal upgrade_purchased(data: UpgradeData)
 
 const OPEN_ACTION: String = "open_upgrades"
-const OPEN_KEY: Key = KEY_U
+const OPEN_KEY: Key = KEY_F
 
 enum Status { OWNED, AVAILABLE, NO_XP, LOCKED }
 
@@ -74,6 +74,7 @@ func add_xp(amount: int) -> void:
 ## Un enemigo muerto suelta una cantidad al azar.
 func drop_xp(source: Node2D, xp_min: int, xp_max: int) -> int:
 	var base_amount: int = randi_range(mini(xp_min, xp_max), maxi(xp_min, xp_max))
+	base_amount = roundi(base_amount * preload("res://scripts/player/CharacterPerks.gd").xp_drop_mult())   # Profe: doble XP
 	# Calculamos el monto final para mostrarlo correctamente en el texto flotante
 	var final_amount: int = int(base_amount * xp_multiplier)
 	

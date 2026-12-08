@@ -1,4 +1,5 @@
 extends Label
+const PERKS := preload("res://scripts/player/CharacterPerks.gd")
 
 ## Nodo Player (de él se lee la vida y las armas).
 @export var player: Player
@@ -314,7 +315,7 @@ func _refresh_item() -> void:
 		_item_status.text = "---"
 		return
 	_item_icon.texture = _item.get_icon()
-	_item_name.text = "%s  x%d" % [_item.display_name.to_upper(), player.get_consumable_count(_item)]
+	_item_name.text = "%s  x%d" % [PERKS.item_label(_item.display_name).to_upper(), player.get_consumable_count(_item)]
 	_item_name.modulate = Color.WHITE
 	_update_item_cooldown()
 
@@ -499,7 +500,7 @@ func _build_wave(parent: Control) -> void:
 	_score_value.add_theme_color_override("font_color", GOLD)
 	col.add_child(_score_value)
 
-	# XP para comprar mejoras (la gasta la pantalla de mejoras, tecla U).
+	# XP para comprar mejoras (la gasta la pantalla de mejoras, tecla F).
 	var xp_caption := _make_caption("XP")
 	xp_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(xp_caption)
@@ -745,7 +746,7 @@ func _on_weapon_changed(weapon: WeaponData, slot: int, total: int) -> void:
 ## Al recoger un objeto usable se muestra en el panel y se avisa con el banner.
 func _on_consumable_added(data: ConsumableData) -> void:
 	_refresh_item()
-	var text: String = "¡%s!" % data.display_name.to_upper()
+	var text: String = "¡%s!" % PERKS.item_label(data.display_name).to_upper()
 	# Cada consejo sale UNA sola vez: "clic derecho" al recoger el primer objeto, y "[E] cambiar"
 	# la primera vez que se tienen dos objetos distintos. Después solo sale el nombre del objeto.
 	if not _use_hint_done:

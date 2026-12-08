@@ -7,6 +7,8 @@ extends MenuScreen
 ## El nombre se guarda en PlayerProfile y queda para las próximas veces.
 
 var _first_time: bool
+## ScreenManager: si es true, Esc no cierra esta pantalla (la primera vez es obligatoria).
+var blocks_cancel: bool = false
 var _name_field: LineEdit
 var _hint: Label
 
@@ -14,6 +16,7 @@ var _hint: Label
 ## first_time = true cuando todavía no hay nickname (no deja cancelar).
 func _init(first_time: bool = false) -> void:
 	_first_time = first_time
+	blocks_cancel = first_time
 
 
 func _ready() -> void:

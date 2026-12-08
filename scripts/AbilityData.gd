@@ -5,7 +5,7 @@ extends Resource
 ## propio espacio en el HUD, abajo a la izquierda.
 
 ## Qué hace la habilidad al usarse.
-enum Kind { DASH, SLOW }
+enum Kind { DASH, SLOW, MOLOTOV, SHIELD }
 
 ## Nombre que se muestra en el HUD.
 @export var display_name: String = "Habilidad"
@@ -29,6 +29,20 @@ enum Kind { DASH, SLOW }
 @export var slow_duration: float = 6.0
 ## Velocidad del mundo mientras está activa: 0.35 = todo va al 35 % (solo SLOW). El jugador NO se frena.
 @export var slow_factor: float = 0.35
+
+@export_group("Molotov")
+## Radio del charco de fuego en píxeles (solo MOLOTOV).
+@export var fire_radius: float = 95.0
+## Segundos que arde el charco (solo MOLOTOV).
+@export var fire_duration: float = 5.0
+## Daño por tic (cada 0,5 s) a los enemigos dentro del charco (solo MOLOTOV).
+@export var fire_damage: int = 3
+## Daño por tic de la quemadura que les queda encima (solo MOLOTOV).
+@export var fire_burn: int = 2
+
+@export_group("Escudo")
+## Segundos que dura el escudo de frente (solo SHIELD).
+@export var shield_duration: float = 4.0
 
 var _icon_cache: Texture2D
 

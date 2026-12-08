@@ -9,6 +9,7 @@ var damage: int = 1
 
 
 func _ready() -> void:
+	add_to_group("enemy_bullet")   # el Escudo de caneca busca las balas por este grupo
 	body_entered.connect(_on_body_entered)
 
 
@@ -27,7 +28,8 @@ func _physics_process(delta: float) -> void:
 
 func _on_body_entered(body: Node) -> void:
 	if body is Player:
-		body.take_damage(damage)
+		if not body.absorb_bullet():   # Primera Línea: las primeras 4 balas de la sala no hacen daño
+			body.take_damage(damage)
 		queue_free()
 	elif not body.has_method("take_damage"):
 		queue_free()  # chocó con una pared u obstáculo

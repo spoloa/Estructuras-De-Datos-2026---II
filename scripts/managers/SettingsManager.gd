@@ -109,7 +109,7 @@ func default_event(action: String) -> InputEvent:
 		"switch_weapon": return _key(KEY_Q)
 		"switch_item": return _key(KEY_E)
 		"dash": return _key(KEY_SHIFT, KEY_LOCATION_LEFT)
-		"open_upgrades": return _key(KEY_U)
+		"open_upgrades": return _key(KEY_F)
 		"toggle_map": return _key(KEY_M)
 	return null
 

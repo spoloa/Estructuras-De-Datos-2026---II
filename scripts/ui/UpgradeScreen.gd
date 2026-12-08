@@ -1,5 +1,6 @@
 class_name UpgradeScreen
 extends MenuScreen
+const PERKS := preload("res://scripts/player/CharacterPerks.gd")
 ## Pantalla de mejoras: dos mini ventanas lado a lado.
 ##   Ventana 1 "TUS MEJORAS": las armas, objetos y habilidades que tienes (al estilo The
 ##             Binding of Isaac), con su nivel y sus estadísticas actuales.
@@ -7,7 +8,7 @@ extends MenuScreen
 ##             de UpgradeManager. Se compran con clic usando la XP.
 ##
 ## Se apila con ScreenManager (igual que la pausa y el ranking) y se abre/cierra con la
-## tecla U (ver UpgradeManager.gd). Esc o "Cerrar" también la cierran.
+## tecla F (ver UpgradeManager.gd). Esc o "Cerrar" también la cierran.
 
 ## Tamaño de cada casilla de la ventana 1 en píxeles.
 const SLOT_SIZE: float = 64.0
@@ -159,7 +160,7 @@ func _fill_owned() -> void:
 		var tex: Texture2D = w.icon if w.icon != null else ItemPickup.WEAPON_TEXTURE
 		_add_slot(w, w.weapon_name, UpgradeData.Kind.WEAPON, tex)
 	for c in player.consumables:
-		_add_slot(c, c.display_name, UpgradeData.Kind.CONSUMABLE, c.get_icon(), player.get_consumable_count(c))
+		_add_slot(c, PERKS.item_label(c.display_name), UpgradeData.Kind.CONSUMABLE, c.get_icon(), player.get_consumable_count(c))
 	if player.ability != null:
 		_add_slot(player.ability, player.ability.display_name, UpgradeData.Kind.ABILITY, player.ability.get_icon())
 	if _slots_grid.get_child_count() == 0:
@@ -216,7 +217,7 @@ func _add_slot(entity: Resource, key: String, kind: UpgradeData.Kind, texture: T
 func _fill_tree() -> void:
 	for category in UpgradeManager.tree.root.children:
 		var header := Label.new()
-		header.text = (category.value as UpgradeData).display_name.to_upper()
+		header.text = PERKS.item_label((category.value as UpgradeData).display_name).to_upper()
 		header.add_theme_color_override("font_color", COLOR_ACCENT)
 		_tree_box.add_child(header)
 		for item in category.children:
@@ -229,7 +230,7 @@ func _add_item_row(item: NaryNode) -> void:
 	_tree_box.add_child(row)
 
 	var name_label := Label.new()
-	name_label.text = (item.value as UpgradeData).display_name
+	name_label.text = PERKS.item_label((item.value as UpgradeData).display_name)
 	name_label.custom_minimum_size = Vector2(96, 0)
 	name_label.add_theme_color_override("font_color", COLOR_CREAM if UpgradeManager.is_owned(item) else COLOR_DIM)
 	row.add_child(name_label)
@@ -282,7 +283,7 @@ func _add_node_button(row: HBoxContainer, node: NaryNode) -> void:
 
 	var button := Button.new()
 	button.custom_minimum_size = Vector2(NODE_WIDTH, NODE_HEIGHT)
-	button.text = "Nivel 1\n%s" % line2 if data.level == 1 else "%s\n%s" % [data.display_name, line2]
+	button.text = "Nivel 1\n%s" % line2 if data.level == 1 else "%s\n%s" % [PERKS.item_label(data.display_name), line2]
 	button.clip_text = true
 	button.add_theme_font_size_override("font_size", 13)
 	button.disabled = not UpgradeManager.can_buy(node)
@@ -299,9 +300,9 @@ func _add_node_button(row: HBoxContainer, node: NaryNode) -> void:
 func _on_node_pressed(node: NaryNode) -> void:
 	var data: UpgradeData = node.value
 	if UpgradeManager.buy(node):
-		_message = "¡Compraste «%s»! %s" % [data.display_name, data.description]
+		_message = "¡Compraste «%s»! %s" % [PERKS.item_label(data.display_name), PERKS.item_label((data.description))]
 	else:
-		_message = "No se pudo comprar «%s»." % data.display_name
+		_message = "No se pudo comprar «%s»." % PERKS.item_label(data.display_name)
 	_refresh()
 
 
@@ -321,7 +322,7 @@ func _owned_text(entity: Resource, key: String, kind: UpgradeData.Kind) -> Strin
 		for node in UpgradeManager.tree.preorder(base):
 			var data: UpgradeData = node.value
 			if data.level >= 2 and UpgradeManager.is_owned(node):
-				lines.append("• %s" % data.display_name)
+				lines.append("• %s" % PERKS.item_label(data.display_name))
 	return "\n".join(lines)
 
 
@@ -357,6 +358,11 @@ func _stats_text(entity: Resource, key: String, kind: UpgradeData.Kind) -> Strin
 				var smoke: float = UpgradeManager.stat(key, "smoke_damage", 0.0)
 				if smoke > 0.0:
 					parts.append("Nube %d/s" % roundi(smoke))
+			elif a.kind == AbilityData.Kind.MOLOTOV:
+				parts.append("Fuego %ds" % roundi(a.fire_duration))
+				parts.append("Radio %d" % roundi(a.fire_radius))
+			elif a.kind == AbilityData.Kind.SHIELD:
+				parts.append("Dura %ds" % roundi(a.shield_duration))
 			else:
 				parts.append("Distancia %d" % roundi(UpgradeManager.stat(key, "dash_distance", a.dash_distance)))
 		_:
@@ -368,17 +374,17 @@ func _stats_text(entity: Resource, key: String, kind: UpgradeData.Kind) -> Strin
 ## Detalle de un nodo del árbol: qué hace, cuánto cuesta y por qué no se puede comprar.
 func _node_text(node: NaryNode) -> String:
 	var data: UpgradeData = node.value
-	var title: String = "%s  (nivel %d)" % [data.display_name, data.level]
+	var title: String = "%s  (nivel %d)" % [PERKS.item_label(data.display_name), data.level]
 	match UpgradeManager.get_status(node):
 		UpgradeManager.Status.OWNED:
-			return "%s\n%s\nYa la tienes." % [title, data.description]
+			return "%s\n%s\nYa la tienes." % [title, PERKS.item_label(data.description)]
 		UpgradeManager.Status.AVAILABLE:
-			return "%s\n%s\nCosto: %d XP. Clic para comprarla." % [title, data.description, data.cost]
+			return "%s\n%s\nCosto: %d XP. Clic para comprarla." % [title, PERKS.item_label(data.description), data.cost]
 		UpgradeManager.Status.NO_XP:
-			return "%s\n%s\nTe faltan %d XP." % [title, data.description, data.cost - UpgradeManager.xp]
+			return "%s\n%s\nTe faltan %d XP." % [title, PERKS.item_label(data.description), data.cost - UpgradeManager.xp]
 	var parent: UpgradeData = node.parent.value
-	var need: String = "Primero consigue %s." % parent.item_key if parent.level == 1 else "Primero compra «%s»." % parent.display_name
-	return "%s\n%s\nBloqueada. %s" % [title, data.description, need]
+	var need: String = "Primero consigue %s." % PERKS.item_label(parent.item_key) if parent.level == 1 else "Primero compra «%s»." % parent.display_name
+	return "%s\n%s\nBloqueada. %s" % [title, PERKS.item_label(data.description), need]
 
 
 func _flat(bg: Color, border: Color) -> StyleBoxFlat:

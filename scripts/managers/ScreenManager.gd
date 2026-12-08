@@ -47,6 +47,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		if pause_enabled:
 			push_screen(PauseMenu.new())
 	else:
+		var top: Control = _stack.peek()
+		if top != null and top.get("blocks_cancel") == true:
+			get_viewport().set_input_as_handled()   # pantalla obligatoria (nombre, personaje): Esc no la cierra
+			return
 		pop_screen()  # Esc siempre "vuelve atrás" un nivel
 	get_viewport().set_input_as_handled()
 

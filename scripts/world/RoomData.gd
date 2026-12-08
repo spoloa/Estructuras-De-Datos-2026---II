@@ -23,6 +23,10 @@ var tiene_pedazo_llave: bool = false
 var pedazo_recogido: bool = false
 ## true si ya se limpió la sala y el arma de recompensa todavía está sin recoger.
 var recompensa_pendiente: bool = false
+## Recompensa que se le ofreció al jugador en esta sala (arma o habilidad). Se guarda para que, si sale sin
+## recogerla y vuelve más tarde, encuentre EXACTAMENTE la misma y no una distinta sorteada otra vez.
+var recompensa_arma: WeaponData = null
+var recompensa_habilidad: AbilityData = null
 
 
 func tipo_texto() -> String:

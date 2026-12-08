@@ -21,6 +21,11 @@ const BOSS_ARENA := Rect2(5800, -1800, 2400, 3600)
 ## Si dispara pegado a la pared, la bala nace tocándola y antes se destruía al instante.
 const WALL_GRACE_DISTANCE: float = 60.0
 
+## false = SIEMPRE la misma forma de disparar: cada bala vuela a la misma velocidad y llega exactamente
+## a _max_distance px del punto donde nació, sin importar si el jugador se mueve. true = además alarga o
+## acorta el vuelo según el movimiento del jugador (se nota raro: cambia la distancia real del tiro).
+const COMPENSAR_MOVIMIENTO_JUGADOR: bool = false
+
 var _start: Vector2 = Vector2.ZERO
 ## Alcance máximo (px) = velocidad x vida, y lo recorrido hasta ahora.
 var _max_distance: float = 0.0
@@ -48,7 +53,7 @@ func setup(dir: Vector2, spd: float, dmg: int, lifetime: float, from: Node = nul
 	# (la dispersión queda uniforme), pero se alarga o acorta lo que el jugador se desplaza en la línea del
 	# disparo durante el vuelo. Caminando hacia atrás la bala vuela más lejos y caminando hacia adelante
 	# menos, justo lo necesario para que, vista desde el personaje, siempre llegue igual de lejos.
-	if not shooter_is_enemy and from is CharacterBody2D and spd > 0.0:
+	if COMPENSAR_MOVIMIENTO_JUGADOR and not shooter_is_enemy and from is CharacterBody2D and spd > 0.0:
 		var bullet_speed: float = spd / maxf(GameFeel.world_speed, 0.05)
 		var along: float = (from as CharacterBody2D).velocity.dot(dir)
 		# Se resuelve: lo que vuela la bala - lo que avanza el jugador en ese tiempo = alcance base.
