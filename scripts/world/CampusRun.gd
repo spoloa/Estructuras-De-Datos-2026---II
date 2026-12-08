@@ -192,8 +192,13 @@ func _begin_encounter(room: RoomData) -> void:
 	await get_tree().create_timer(ENCOUNTER_DELAY, false).timeout
 	if not is_inside_tree() or current != room or not _encounter_active or _boss_started:
 		return
-	var wave: Dictionary = EnemyScaler.composition(room.dificultad, room.tiene_pedazo_llave)
-	var buffs: Dictionary = EnemyScaler.buffs_for(EnemyScaler.tier_for(room.dificultad, keys))
+	# Semilla estable por sala: deriva de la semilla del mapa y del id de la sala, así cada sala
+	# tiene siempre el mismo arquetipo/mezcla (variedad entre salas, estable dentro de la partida).
+	var room_seed: int = int(graph.metadata.get("seed", 0)) * 1000003 + room.id * 97 + 1
+	var wave: Dictionary = EnemyScaler.composition(room.dificultad, room.tiene_pedazo_llave, room_seed)
+	# Las salas-llave son picos de dificultad también en el bufeo: un tier extra.
+	var eff_tier: int = EnemyScaler.tier_for(room.dificultad, keys) + (1 if room.tiene_pedazo_llave else 0)
+	var buffs: Dictionary = EnemyScaler.buffs_for(eff_tier)
 	_wave_manager.start_room_wave(wave, buffs)
 
 

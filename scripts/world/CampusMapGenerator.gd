@@ -22,6 +22,8 @@ const LOOP_CHANCE: float = 0.45
 const MAX_ATTEMPTS: int = 80
 ## Mínimo de distancia (en puertas) entre dos pedazos de llave, si el mapa lo permite.
 const MIN_KEY_SEPARATION: int = 2
+## Exponente de la curva de dificultad por distancia (>1 = las salas lejanas suben más rápido).
+const DIFFICULTY_CURVE: float = 1.6
 
 
 ## Genera un grafo válido. seed_value = 0 => semilla aleatoria. El grafo trae RoomData en cada nodo.
@@ -175,7 +177,13 @@ static func _assign_metrics(graph: Graph) -> void:
 	for id in graph.node_ids():
 		var room: RoomData = graph.get_payload(id)
 		room.distancia_inicio = int(dist.get(id, 0))
-		room.dificultad = clampi(1 + roundi(9.0 * float(room.distancia_inicio) / float(max_dist)), 1, 10)
+		# Curva empinada: se eleva la fracción de distancia a una potencia > 1 (DIFFICULTY_CURVE)
+		# para que las salas lejanas sean notablemente más duras mientras las cercanas siguen
+		# asequibles. La fracción es 0 en el inicio (dist 0 => dificultad 1) y 1 en la sala más
+		# lejana (dist == max_dist => dificultad 10), y es monótona creciente con la distancia
+		# porque pow() con exponente positivo preserva el orden.
+		var t: float = pow(float(room.distancia_inicio) / float(max_dist), DIFFICULTY_CURVE)
+		room.dificultad = clampi(1 + roundi(9.0 * t), 1, 10)
 	graph.metadata["max_distance"] = max_dist
 
 
@@ -201,12 +209,17 @@ static func _place_keys(graph: Graph, rng: RandomNumberGenerator) -> void:
 			var from_start: float = float(dist.get(id, 0))
 			var score: float
 			if chosen.is_empty():
-				score = from_start * 3.0
+				# El primer pedazo va lo más lejos posible del inicio (sala más difícil).
+				score = from_start * 4.0
 			else:
 				var nearest: int = 99
 				for d in chosen_dist:
 					nearest = mini(nearest, int(d.get(id, 99)))
-				score = float(nearest) * 2.0 + from_start
+				# Se sube el peso de 'from_start' (1.0 -> 2.5) para que las llaves caigan en las
+				# salas MÁS lejanas (que ahora son también las más difíciles por la curva empinada)
+				# y así obligar al jugador a recorrer casi todo el mapa; se mantiene el peso de la
+				# separación entre llaves y el premio por rama nueva.
+				score = float(nearest) * 2.0 + from_start * 2.5
 				if not used_branches.has(branch.get(id, -1)):
 					score += 3.0
 				if nearest < MIN_KEY_SEPARATION:

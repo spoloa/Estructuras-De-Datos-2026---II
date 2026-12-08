@@ -69,6 +69,9 @@ var _skip_id: int = 0
 var _completed: bool = false
 ## Para detectar enemigos atascados: {enemigo: {"pos": última posición, "still": segundos quieto}}.
 var _track: Dictionary = {}
+## RNG propio del WaveManager para dar prioridades ALEATORIAS a la PriorityQueue de aparición
+## (Frente 5b). Es propio (no randi() global) para no afectar la generación del mapa ni nada más.
+var _spawn_rng := RandomNumberGenerator.new()
 var _check_timer: float = 0.0
 ## Apariciones con aviso en curso: la oleada no termina mientras haya alguna pendiente.
 var _pending: int = 0
@@ -86,6 +89,7 @@ const WALL_MASK: int = 1
 
 func _ready() -> void:
 	add_to_group("wave_manager")
+	_spawn_rng.randomize()   # el orden de aparición dentro de cada oleada varía en cada partida
 	# Cada oleada: cuántos enemigos de cada tipo. Edita estos números a gusto.
 	# "interval" (opcional) = segundos entre cada aparición en esa oleada; si no está se usa spawn_interval.
 	waves.enqueue({"chaser": 4, "shooter": 2})                      # 1: 6 enemigos
@@ -156,13 +160,17 @@ func _run_wave(wave: Dictionary, my_skip: int) -> void:
 	current_fast_time = enemy_count * wave.get("interval", spawn_interval) + spawn_warning_time
 	wave_started.emit(_wave_number)
 
-	# PriorityQueue: ordena los enemigos de esta oleada por prioridad
+	# PriorityQueue (estructura del trabajo académico): ordena los enemigos de esta oleada por
+	# prioridad. Antes PRIORITY[type] era fija, así que siempre salía el mismo tipo primero. Ahora
+	# se usa un pequeño sesgo por tipo (PRIORITY como referencia) más un JITTER aleatorio grande del
+	# RNG propio, de modo que el orden de aparición varíe en cada oleada sin cambiar el conteo.
 	var orders := PriorityQueue.new()
 	for type in wave:
 		if type == "interval":
 			continue  # no es un tipo de enemigo
 		for i in wave[type]:
-			orders.enqueue(type, PRIORITY[type])
+			var priority: int = PRIORITY.get(type, 0) + _spawn_rng.randi_range(0, 500)
+			orders.enqueue(type, priority)
 
 	var interval: float = wave.get("interval", spawn_interval)
 	_spawning = true

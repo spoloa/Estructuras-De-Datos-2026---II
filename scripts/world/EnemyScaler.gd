@@ -38,21 +38,95 @@ static func buffs_for(tier: int) -> Dictionary:
 	}
 
 
+## Umbrales de dificultad a partir de los cuales cada enemigo "especial" puede aparecer.
+## (Igual que el diseño original: tigres a media/alta, BonBonBum a alta.) Esto mantiene
+## test_graph.gd verde: composition(1) nunca tiene tiger ni bombombun.
+const TIGER_MIN_DIFFICULTY: int = 4
+const BOMBOMBUN_MIN_DIFFICULTY: int = 5
+## A partir de esta dificultad una sala siempre usa el arquetipo 'total' (todos los tipos),
+## igual que las salas-llave (key_room). Así la dificultad 10 incluye tigre y BonBonBum.
+const TOTAL_ARCHETYPE_MIN_DIFFICULTY: int = 9
+
+
 ## Qué enemigos salen en una sala de esa dificultad (formato de las oleadas de WaveManager).
-static func composition(dificultad: int, key_room: bool = false) -> Dictionary:
+##
+## Frente 5a: la MEZCLA varía por sala según un "arquetipo" elegido con una semilla estable
+## (room_seed). El TOTAL de enemigos sigue atado a la dificultad (no cambia el ritmo global,
+## solo el reparto entre tipos) y el 'interval' se conserva igual (maxf(0.45, 1.1-0.06*d)).
+##
+## Arquetipos:
+##   - 'enjambre'        : casi todo perseguidores (muchos), pocos tiradores.
+##   - 'francotiradores' : mayoría tiradores, algunos perseguidores.
+##   - 'caceria'         : tigres (si la dificultad los permite) + algunos perseguidores.
+##   - 'dulce'           : BonBonBumes (si la dificultad los permite) + algo de relleno.
+##   - 'total'           : todos los tipos disponibles a esa dificultad (salas duras y key_room).
+##
+## Reglas clave (para no romper test_graph.gd, que llama composition(1) y composition(10) SIN
+## room_seed, es decir con room_seed=0):
+##   - La dificultad 1 SIEMPRE usa 'enjambre' (sin tigres ni BonBonBum).
+##   - Las salas de dificultad muy alta (>= TOTAL_ARCHETYPE_MIN_DIFFICULTY) y las key_room
+##     SIEMPRE usan 'total' (con tigre y BonBonBum porque la dificultad lo permite).
+##   - Tigres solo desde TIGER_MIN_DIFFICULTY y BonBonBum solo desde BOMBOMBUN_MIN_DIFFICULTY.
+static func composition(dificultad: int, key_room: bool = false, room_seed: int = 0) -> Dictionary:
 	var d: int = clampi(dificultad, 1, 10)
-	# Subida moderada de la cantidad por sala (perseguidores 0.6 -> 0.7, tiradores 0.7 -> 0.8)
-	# para que el juego deje de sentirse fácil, sin disparar el total.
-	var chasers: int = 3 + roundi(d * 0.7) + (2 if key_room else 0)
-	var shooters: int = 1 + roundi(d * 0.8) + (1 if key_room else 0)
-	var tigers: int = maxi(0, roundi((d - 3) * 0.85))
-	# El BonBonBum "gomelo" (embestida + fase 2 con el chicle) solo aparece en salas de
-	# dificultad media/alta: a d<=4 da 0, así que NO sale en la dificultad 1 ni compite con la
-	# aserción de tigres de test_graph.gd. Como solo se suma en dificultad alta, el total
-	# difícil sigue siendo mayor que el fácil (hard_total > easy_total se mantiene).
-	# NO se sube su coeficiente (0.5): ahora cada BonBonBum suelta 3 chicles al morir (FEAT-001),
-	# así que subirlo multiplicaría demasiado la presión en pantalla.
-	var bombombuns: int = maxi(0, roundi((d - 4) * 0.5))
+	var rng := RandomNumberGenerator.new()
+	if room_seed == 0:
+		rng.seed = d   # determinista por defecto (test_graph depende de ello)
+	else:
+		rng.seed = room_seed
+
+	# Total base de enemigos por sala, coherente con la dificultad (misma escala que el diseño
+	# anterior: chasers 3+0.7d, shooters 1+0.8d, y el extra de key_room). El arquetipo reparte
+	# ESTE total entre los tipos; no infla el ritmo global.
+	var base_chasers: int = 3 + roundi(d * 0.7)
+	var base_shooters: int = 1 + roundi(d * 0.8)
+	var key_extra: int = 3 if key_room else 0
+	var total: int = base_chasers + base_shooters + key_extra
+
+	var allow_tiger: bool = d >= TIGER_MIN_DIFFICULTY
+	var allow_bombombun: bool = d >= BOMBOMBUN_MIN_DIFFICULTY
+
+	# Elegir arquetipo.
+	var archetype: String
+	if d <= 1:
+		archetype = "enjambre"   # dificultad mínima: solo perseguidores (sin tigre/BonBonBum)
+	elif key_room or d >= TOTAL_ARCHETYPE_MIN_DIFFICULTY:
+		archetype = "total"      # pico de dificultad: todos los tipos disponibles
+	else:
+		var options: Array[String] = ["enjambre", "francotiradores"]
+		if allow_tiger:
+			options.append("caceria")
+		if allow_bombombun:
+			options.append("dulce")
+		options.append("total")
+		archetype = options[rng.randi_range(0, options.size() - 1)]
+
+	var chasers: int = 0
+	var shooters: int = 0
+	var tigers: int = 0
+	var bombombuns: int = 0
+
+	match archetype:
+		"enjambre":
+			shooters = maxi(0, roundi(total * 0.15))
+			chasers = maxi(1, total - shooters)
+		"francotiradores":
+			chasers = maxi(1, roundi(total * 0.3))
+			shooters = maxi(1, total - chasers)
+		"caceria":
+			tigers = maxi(1, roundi((d - TIGER_MIN_DIFFICULTY + 1) * 0.85)) if allow_tiger else 0
+			shooters = maxi(0, roundi(total * 0.2))
+			chasers = maxi(1, total - shooters - tigers)
+		"dulce":
+			bombombuns = maxi(1, roundi((d - BOMBOMBUN_MIN_DIFFICULTY + 1) * 0.5)) if allow_bombombun else 0
+			shooters = maxi(0, roundi(total * 0.25))
+			chasers = maxi(1, total - shooters - bombombuns)
+		_:  # "total": todos los tipos permitidos a esta dificultad
+			tigers = maxi(1, roundi((d - TIGER_MIN_DIFFICULTY + 1) * 0.85)) if allow_tiger else 0
+			bombombuns = maxi(1, roundi((d - BOMBOMBUN_MIN_DIFFICULTY + 1) * 0.5)) if allow_bombombun else 0
+			shooters = maxi(1, roundi((total - tigers - bombombuns) * 0.45))
+			chasers = maxi(1, total - shooters - tigers - bombombuns)
+
 	var wave: Dictionary = {"chaser": chasers, "shooter": shooters}
 	if tigers > 0:
 		wave["tiger"] = tigers
