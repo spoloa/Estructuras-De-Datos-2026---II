@@ -1,0 +1,176 @@
+[gd_scene format=3 uid="uid://fphase3hbscene03"]
+
+[ext_resource type="Script" uid="uid://dphase3hbscript01" path="res://scripts/boss/HelicopterBoss.gd" id="1_heli"]
+[ext_resource type="Texture2D" uid="uid://bphase3heli99x1" path="res://animations/Esirf/helicoptero_tigre.png" id="2_sheet"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_fly0"]
+atlas = ExtResource("2_sheet")
+region = Rect2(0, 0, 96, 96)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_fly1"]
+atlas = ExtResource("2_sheet")
+region = Rect2(96, 0, 96, 96)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_fly2"]
+atlas = ExtResource("2_sheet")
+region = Rect2(192, 0, 96, 96)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_fly3"]
+atlas = ExtResource("2_sheet")
+region = Rect2(288, 0, 96, 96)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_desc0"]
+atlas = ExtResource("2_sheet")
+region = Rect2(0, 96, 96, 96)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_desc1"]
+atlas = ExtResource("2_sheet")
+region = Rect2(96, 96, 96, 96)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_desc2"]
+atlas = ExtResource("2_sheet")
+region = Rect2(192, 96, 96, 96)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_desc3"]
+atlas = ExtResource("2_sheet")
+region = Rect2(288, 96, 96, 96)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_air0"]
+atlas = ExtResource("2_sheet")
+region = Rect2(0, 192, 96, 96)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_air1"]
+atlas = ExtResource("2_sheet")
+region = Rect2(96, 192, 96, 96)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_air2"]
+atlas = ExtResource("2_sheet")
+region = Rect2(192, 192, 96, 96)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_slam0"]
+atlas = ExtResource("2_sheet")
+region = Rect2(0, 288, 96, 96)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_slam1"]
+atlas = ExtResource("2_sheet")
+region = Rect2(96, 288, 96, 96)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_slam2"]
+atlas = ExtResource("2_sheet")
+region = Rect2(192, 288, 96, 96)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_slam3"]
+atlas = ExtResource("2_sheet")
+region = Rect2(288, 288, 96, 96)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_throw0"]
+atlas = ExtResource("2_sheet")
+region = Rect2(0, 384, 96, 96)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_throw1"]
+atlas = ExtResource("2_sheet")
+region = Rect2(96, 384, 96, 96)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_throw2"]
+atlas = ExtResource("2_sheet")
+region = Rect2(192, 384, 96, 96)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_heli"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_fly0")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_fly1")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_fly2")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_fly3")
+}],
+"loop": 1,
+"name": &"fly",
+"speed": 16.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_desc0")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_desc1")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_desc2")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_desc3")
+}],
+"loop": 0,
+"name": &"descend",
+"speed": 10.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_air0")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_air1")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_air2")
+}],
+"loop": 0,
+"name": &"air_shoot",
+"speed": 12.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_slam0")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_slam1")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_slam2")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_slam3")
+}],
+"loop": 0,
+"name": &"slam",
+"speed": 11.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_throw0")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_throw1")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_throw2")
+}],
+"loop": 0,
+"name": &"throw",
+"speed": 11.0
+}]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_body"]
+size = Vector2(320, 240)
+
+[node name="HelicopterBoss" type="CharacterBody2D"]
+collision_layer = 3
+collision_mask = 1
+script = ExtResource("1_heli")
+
+[node name="Body" type="AnimatedSprite2D" parent="."]
+texture_filter = 1
+scale = Vector2(4, 4)
+sprite_frames = SubResource("SpriteFrames_heli")
+animation = &"fly"
+autoplay = "fly"
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("RectangleShape2D_body")
