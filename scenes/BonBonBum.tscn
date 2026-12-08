@@ -1,4 +1,4 @@
-[gd_scene load_steps=19 format=3 uid="uid://bbonbonscn01a"]
+[gd_scene load_steps=23 format=3 uid="uid://bbonbonscn01a"]
 
 [ext_resource type="Script" uid="uid://bbonbonscr01b" path="res://scripts/enemy/bombombun.gd" id="1_bbb"]
 [ext_resource type="Texture2D" uid="uid://dbonbon7sht01x" path="res://animations/BonBonBum/bombombun_sheet.png" id="2_bbb"]
@@ -47,6 +47,22 @@ region = Rect2(64, 128, 64, 64)
 [sub_resource type="AtlasTexture" id="B_chg2"]
 atlas = ExtResource("2_bbb")
 region = Rect2(128, 128, 64, 64)
+
+[sub_resource type="AtlasTexture" id="B_slam0"]
+atlas = ExtResource("2_bbb")
+region = Rect2(0, 192, 64, 64)
+
+[sub_resource type="AtlasTexture" id="B_slam1"]
+atlas = ExtResource("2_bbb")
+region = Rect2(64, 192, 64, 64)
+
+[sub_resource type="AtlasTexture" id="B_slam2"]
+atlas = ExtResource("2_bbb")
+region = Rect2(128, 192, 64, 64)
+
+[sub_resource type="AtlasTexture" id="B_slam3"]
+atlas = ExtResource("2_bbb")
+region = Rect2(192, 192, 64, 64)
 
 [sub_resource type="SpriteFrames" id="B_SF"]
 animations = [{
@@ -97,6 +113,23 @@ animations = [{
 "loop": false,
 "name": &"charge",
 "speed": 7.5
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("B_slam0")
+}, {
+"duration": 1.0,
+"texture": SubResource("B_slam1")
+}, {
+"duration": 1.0,
+"texture": SubResource("B_slam2")
+}, {
+"duration": 1.0,
+"texture": SubResource("B_slam3")
+}],
+"loop": false,
+"name": &"slam",
+"speed": 12.0
 }]
 
 [sub_resource type="RectangleShape2D" id="B_Body"]

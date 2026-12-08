@@ -39,15 +39,18 @@ La region del frame (col, fila) es:
     Rect2(col * FRAME, fila * FRAME, FRAME, FRAME)
 
 animations/BonBonBum/bombombun_sheet.png
-  FRAME = 64 px, 4 columnas x 3 filas  ->  imagen 256 x 192.
+  FRAME = 64 px, 4 columnas x 4 filas  ->  imagen 256 x 256.
     Fila 0 "idle"  : 4 frames (cols 0..3)  respiracion/squash-stretch suave.
     Fila 1 "walk"  : 4 frames (cols 0..3)  bamboleo lateral sobre el palito.
     Fila 2 "charge": 3 frames (cols 0..2)  anticipacion de embestida; la col 3
                      queda TRANSPARENTE (relleno de rejilla, no es un frame).
+    Fila 3 "slam"  : 4 frames (cols 0..3)  cabezazo giratorio: el bombon gira y
+                     embiste con la cabeza (tilt/lunge que lee como giro).
   Orden de animaciones por indice de frame global (fila*4 + col):
     idle   -> 0,1,2,3
     walk   -> 4,5,6,7
     charge -> 8,9,10   (el frame 11 esta vacio a proposito).
+    slam   -> 12,13,14,15
 
 animations/BonBonBum/chicle_sheet.png
   FRAME = 32 px, 4 columnas x 2 filas  ->  imagen 128 x 64.
@@ -69,7 +72,7 @@ TRANSPARENT = (0, 0, 0, 0)
 # --- Layout de la hoja del BonBonBum ---
 BB_FRAME = 64
 BB_COLS = 4
-BB_ROWS = 3
+BB_ROWS = 4
 
 # --- Layout de la hoja del Chicle ---
 CH_FRAME = 32
@@ -169,6 +172,9 @@ def main():
     # Fila 2: charge (3 frames de anticipacion de embestida); col 3 vacia.
     for col in range(3):
         _draw_bombombun(bb, col, 2, phase="charge", step=col)
+    # Fila 3: slam (4 frames del cabezazo giratorio).
+    for col in range(4):
+        _draw_bombombun(bb, col, 3, phase="slam", step=col)
     bb_path = os.path.join(out_dir, "bombombun_sheet.png")
     _write_png(bb_path, bb)
     print("bombombun_sheet.png -> {}x{} ({} cols x {} filas de {}px)".format(
@@ -229,6 +235,14 @@ def _draw_bombombun(px, col, row, phase, step):
         sway = (3, 4, -4)[step]           # retrocede y luego embiste a la izq.
         lean = (2, 3, -3)[step]
         glint_boost = (step == 2)         # gafas destellan al embestir.
+    elif phase == "slam":
+        # Cabezazo giratorio: se inclina y lanza la cabeza a cada lado para que
+        # la secuencia lea como un giro, con un aplaston de impacto al rematar.
+        lean = (-3, 0, 3, 1)[step]        # barrido lateral = sensacion de giro.
+        sway = (-2, 2, -2, 0)[step]       # vaiven del cuerpo acompanando el giro.
+        squash = (1.06, 0.9, 1.06, 0.86)[step]  # comprimido en los frames de golpe.
+        bob = (0, 1, 0, 2)[step]          # se hunde un poco al impactar.
+        glint_boost = (step == 3)         # destello en el frame de impacto.
 
     # Geometria base del bombon dentro de la celda de 64px.
     # Centro de la esfera, radio, y posicion del palito.
@@ -433,6 +447,7 @@ def _draw_eye(cell, cx, cy, rx, ry, glint_boost, lean, phase, step):
         "idle": [(0, 0), (0, 0), (1, 0), (0, 1)],
         "walk": [(-1, 0), (0, 0), (1, 0), (0, 0)],
         "charge": [(1, 0), (1, 1), (-1, -1)],
+        "slam": [(-1, 1), (1, 1), (-1, 1), (0, 2)],
     }[phase][step]
     ix = ex + look[0]
     iy = ey + look[1]
