@@ -13,10 +13,11 @@ var pierce_shield: bool = false
 ## Margen (px) que se agrega al rectángulo del campus para que la bala solo se borre
 ## cuando de verdad salió del dibujo de la sala, nunca dentro de la zona caminable.
 const CAMPUS_MARGIN: float = 300.0
-## La arena del jefe está en otro lugar del mundo (centro x = 7000) y mide 1600 x 2560 (BossArena.tscn):
-## ocupa x 6200..7800, y -1280..1280. Este rectángulo la cubre entera con margen para que las balas
-## no se borren dentro de la pelea (antes cortaba la parte de arriba, y=-1000, donde aparece el jefe).
-const BOSS_ARENA := Rect2(5800, -1800, 2400, 3600)
+## La arena del jefe está en otro lugar del mundo (centro x = 7000) y mide 2000 x 3200 (BossArena.tscn,
+## agrandada en el frente 4 desde 1600 x 2560): ocupa x 6000..8000, y -1600..1600. Este rectángulo la
+## cubre entera con margen (antes 5800,-1800,2400,3600, para la arena vieja) para que las balas no se
+## borren dentro de la pelea más grande (antes cortaba la parte de arriba, donde aparece el jefe).
+const BOSS_ARENA := Rect2(5600, -2200, 2800, 4400)
 ## Una pared solo destruye la bala si ya se alejó esta distancia (px) del punto de disparo.
 ## Si dispara pegado a la pared, la bala nace tocándola y antes se destruía al instante.
 const WALL_GRACE_DISTANCE: float = 60.0

@@ -17,17 +17,19 @@ signal enraged
 signal agent_defeated(type: String)
 signal defeated
 
-## Vida de la fase 2 (300 -> 420: jefe más duro pero aún vencible).
-@export var max_health: int = 420
+## Vida de la fase 2 (300 -> 420 -> 650 en el frente 4: jefe bastante más duro pero aún vencible
+## con hasta 10 vidas, i-frames y armas nivel 5).
+@export var max_health: int = 650
 @export var agent_shield_scene: PackedScene
 @export var agent_gas_scene: PackedScene
 
 ## Escuadrones de la fase 1: cuántos agentes de cada tipo salen en cada uno. Edita a gusto.
+## Frente 4: más agentes por escuadrón (antes 3/3, 4/4, 5/4, 6/5) para que la fase 1 sea más dura.
 const SQUADS: Array[Dictionary] = [
-	{"shield": 3, "gas": 3},
-	{"shield": 4, "gas": 4},
+	{"shield": 4, "gas": 3},
 	{"shield": 5, "gas": 4},
 	{"shield": 6, "gas": 5},
+	{"shield": 7, "gas": 6},
 ]
 ## Segundos entre un agente y el siguiente al salir de la puerta.
 const AGENT_INTERVAL: float = 0.7
@@ -105,6 +107,8 @@ func _ready() -> void:
 		cannons[i].visible = false          # en la fase 1 los cañones están guardados
 		cannons[i].scale = Vector2.ZERO
 		var jet := WaterJet.new()
+		jet.damage = 2          # frente 4: los chorros pegan 2 (antes 1, el default de WaterJet.gd)
+		jet.hit_interval = 0.5  # frente 4: y golpean un poco más seguido (antes 0.6)
 		add_child(jet)
 		jet.z_index = 6
 		_jets.append(jet)
@@ -395,7 +399,9 @@ const TRACK_RATE_ENRAGED: float = 52.0
 
 
 func _telegraph_time() -> float:
-	var t: float = 0.7 if enraged_mode else 0.95
+	# frente 4: aviso un poco más corto (antes 0.7 / 0.95) para que dispare más seguido, pero sigue
+	# dando margen para esquivar (se mantiene el extra de TRACK).
+	var t: float = 0.6 if enraged_mode else 0.85
 	return t + (0.35 if _pattern == Pattern.TRACK else 0.0)
 
 
@@ -448,7 +454,7 @@ func _tick_fire(delta: float) -> void:
 
 func _tick_recover() -> void:
 	_roam()
-	var wait: float = 0.7 if enraged_mode else 1.2
+	var wait: float = 0.5 if enraged_mode else 0.9   # frente 4: recuperación más corta (antes 0.7 / 1.2): ataca más seguido
 	if _state_time >= wait:
 		_go_drive()
 
@@ -496,7 +502,7 @@ func _tick_charge(_delta: float) -> void:
 	# daña con TODA el área del sprite; si sigue encima, vuelve a pegar cada 0.7 s
 	if _charge_hit_time <= 0.0 and _player_in_sprite_rect(0.0):
 		_charge_hit_time = 0.7
-		_player.take_damage(3)
+		_player.take_damage(4)   # frente 4: embestida 3 -> 4
 		_push_player(_charge_dir * 420.0)
 	if _state_time >= 0.9 or get_slide_collision_count() > 0 and _state_time > 0.15:
 		velocity = Vector2.ZERO
@@ -509,7 +515,7 @@ func _tick_charge(_delta: float) -> void:
 
 func _tick_stun() -> void:
 	velocity = Vector2.ZERO
-	if _state_time >= 1.7:
+	if _state_time >= 1.4:   # frente 4: aturdimiento tras embestir más corto (antes 1.7): vuelve a atacar antes
 		_steam.emitting = false
 		# COMBO: tras embestir, a veces dispara chorros de inmediato
 		if randf() < COMBO_CHARGE_TO_JETS:
@@ -553,7 +559,7 @@ func _check_contact() -> void:
 		return
 	if _player_in_body_rect(34.0):
 		_contact_cooldown = 1.1
-		_player.take_damage(1)
+		_player.take_damage(2)   # frente 4: contacto 1 -> 2 (es frecuente; sube con medida, cooldown 1.1 s intacto)
 		var away: Vector2 = (_player.global_position - global_position).normalized()
 		_push_player(away * 300.0)
 

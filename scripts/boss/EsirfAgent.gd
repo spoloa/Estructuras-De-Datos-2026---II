@@ -207,6 +207,7 @@ func _fire_grenade() -> void:
 	if is_instance_valid(player):
 		target += player.velocity * 0.45
 	var grenade: GasGrenade = StunGrenade.new() if randf() < stun_chance else GasGrenade.new()
+	grenade.cloud_damage = 2   # frente 4: la nube de gas del jefe hace 2 de daño por golpe (antes 1)
 	get_tree().current_scene.add_child(grenade)
 	var muzzle: Vector2 = global_position + Vector2((60.0 if not sprite.flip_h else -60.0), -20.0)
 	grenade.launch(muzzle, target, grenade_speed, cloud_radius, cloud_time)

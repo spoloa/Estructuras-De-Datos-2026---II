@@ -10,14 +10,14 @@ collision_layer = 2
 collision_mask = 3
 script = ExtResource("1_agent")
 role = 1
-max_health = 16
+max_health = 26
 move_speed = 135.0
 shield_up_time = 2.0
 shield_down_time = 2.4
 grenade_speed = 580.0
 cloud_radius = 170.0
 cloud_time = 6.0
-grenade_cooldown = 2.6
+grenade_cooldown = 1.9
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="."]
 scale = Vector2(3, 3)

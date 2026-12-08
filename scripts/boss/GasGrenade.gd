@@ -17,6 +17,9 @@ var _time: float = 0.0
 var _flight: float = 1.0
 var _cloud_radius: float = 150.0
 var _cloud_time: float = 5.0
+## Daño por golpe de la nube que suelta esta granada. Por defecto 1 (= GasCloud.damage), lo que
+## mantiene el evento de gas (TearGasCanister) igual; el agente del jefe lo sube a 2 (frente 4).
+var cloud_damage: int = 1
 var _sprite: Sprite2D
 var _landed: bool = false
 
@@ -58,6 +61,7 @@ func _land() -> void:
 	var cloud := GasCloud.new()
 	cloud.radius = _cloud_radius
 	cloud.stay_time = _cloud_time
+	cloud.damage = cloud_damage   # frente 4: las nubes del jefe pegan más fuerte (2); el evento sigue en 1
 	get_tree().current_scene.add_child(cloud)
 	cloud.global_position = _to
 	GameFeel.burst(_to, Color(0.9, 0.95, 0.6), 18, 200.0, 6.0)
