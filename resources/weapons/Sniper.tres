@@ -10,4 +10,5 @@ damage = 36
 fire_rate = 0.143
 bullet_lifetime = 10.0
 icon = ExtResource("1_7587s")
+shoot_sound = "sniper"
 metadata/_custom_type_script = "uid://bvw8flucf2bag"

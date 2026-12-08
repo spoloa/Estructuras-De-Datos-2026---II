@@ -98,7 +98,7 @@ func _on_play_pressed() -> void:
 		_ask_character_if_needed()   # sin personaje elegido no se puede jugar
 		return
 	ScreenManager.pause_enabled = true  # ya dentro del juego, Esc vuelve a abrir la pausa
-	get_tree().change_scene_to_file(GAME_SCENE)
+	get_tree().change_scene_to_file("res://scenes/LoreIntro.tscn")
 
 
 ## Abre el ranking de mejores partidas (se apila con ScreenManager; Esc o "Volver" lo cierran).

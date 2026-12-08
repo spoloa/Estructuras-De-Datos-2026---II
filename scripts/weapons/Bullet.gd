@@ -89,16 +89,29 @@ func _on_body_entered(body: Node) -> void:
 	# Sin fuego amigo: las balas de un enemigo atraviesan a otros enemigos
 	if shooter_is_enemy and body.is_in_group("enemy"):
 		return
+		
 	if body.has_method("take_damage"):
 		if _already_hit.has(body):
 			return
 		_already_hit[body] = true
 		
-		# --- AQUÍ ESTÁ EL CAMBIO ---
+		# 1. Revisamos si el enemigo tiene el escudo arriba
+		var has_shield_up := false
+		if "shield_up" in body:
+			has_shield_up = body.shield_up
+			
+		# 2. Aplicamos el daño
 		body.take_damage(damage, pierce_shield) 
-		# ---------------------------
 		
-		if pierce_left > 0 and body.is_in_group("enemy"):
+		# 3. Si le pegamos a un escudo con la mejora del Sniper, la bala se DETIENE aquí
+		if has_shield_up and pierce_shield:
+			queue_free()
+			return
+			
+		# 4. Si no es un escudo (o es un enemigo normal), sigue atravesando
+		var is_enemy = body.is_in_group("enemy")
+		if pierce_left > 0 and is_enemy:
 			pierce_left -= 1
 			return  # atraviesa al enemigo y sigue su camino
+			
 	queue_free()
