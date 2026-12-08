@@ -2,6 +2,8 @@
 
 [ext_resource type="Script" uid="uid://dphase3hbscript01" path="res://scripts/boss/HelicopterBoss.gd" id="1_heli"]
 [ext_resource type="Texture2D" uid="uid://bphase3heli99x1" path="res://animations/Esirf/helicoptero_tigre.png" id="2_sheet"]
+[ext_resource type="PackedScene" path="res://scenes/tiger.tscn" id="3_tiger"]
+[ext_resource type="PackedScene" uid="uid://bbonbonscn01a" path="res://scenes/BonBonBum.tscn" id="4_bombombun"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_fly0"]
 atlas = ExtResource("2_sheet")
@@ -164,6 +166,8 @@ size = Vector2(320, 240)
 collision_layer = 3
 collision_mask = 1
 script = ExtResource("1_heli")
+tiger_scene = ExtResource("3_tiger")
+bombombun_scene = ExtResource("4_bombombun")
 
 [node name="Body" type="AnimatedSprite2D" parent="."]
 texture_filter = 1

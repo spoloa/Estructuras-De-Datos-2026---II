@@ -26,6 +26,25 @@ signal defeated
 ## Escena del proyectil de bolsa de dinero. Si queda vacía se crea una MoneyBag por código.
 @export var money_bag_scene: PackedScene
 
+# ---- oleadas de refuerzos (FEAT-004) ----
+## Escena del tigre normal (res://scenes/tiger.tscn) que va saliendo durante la fase 3.
+@export var tiger_scene: PackedScene
+## Escena del bombombun (res://scenes/BonBonBum.tscn) que va saliendo durante la fase 3.
+## Sale menos seguido que el tigre: al morir suelta 6-7 chicles (ver bombombun.gd), así que
+## muchos a la vez llenarían la arena de chicles y la harían injugable.
+@export var bombombun_scene: PackedScene
+
+## --- Afinado de la dificultad de las oleadas (FEAT-005 lo termina de ajustar; es "una línea") ---
+## Tope de refuerzos VIVOS a la vez: evita que la arena se vuelva imposible o un festival de lag.
+## Sube para más presión, baja si va muy cargado. Rango razonable 8-10.
+@export var max_alive: int = 9
+## Cadencia (s) entre un intento de aparición y el siguiente mientras haya cupo libre.
+## Más bajo = salen más seguido = más difícil. Rango razonable 1.5-2.2 s.
+@export var spawn_interval: float = 1.8
+## Proporción de tigres frente a bombombunes (0.0-1.0): con 0.7 sale ~70% tigre / ~30% bombombun.
+## El bombombun es más raro porque su muerte suelta 6-7 chicles (mucho peligro extra).
+@export var tiger_ratio: float = 0.7
+
 # ---- disparos aire-tierra (FLYING) ----
 ## Daño del disparo aire-tierra si el jugador está dentro de la zona marcada.
 @export var air_shot_damage: int = 3
@@ -81,6 +100,13 @@ var _slam_done: bool = false
 var _slam_hit: bool = false
 var _slam_telegraph_t: float = -1.0
 
+## Refuerzos (tigres/bombombunes) que ha hecho aparecer este jefe. Se purga con is_instance_valid.
+## NO se registran en el WaveManager de las salas: la victoria del combate la decide SOLO que el
+## helicóptero muera (defeated), no estos refuerzos (ver _clear_adds / _spawn_tick).
+var _adds: Array[Node] = []
+## Cuenta atrás (s) hasta el próximo intento de aparición de refuerzo.
+var _spawn_cooldown: float = 0.0
+
 @onready var body: AnimatedSprite2D = $Body
 
 
@@ -114,6 +140,7 @@ func halt() -> void:
 	_halted = true
 	velocity = Vector2.ZERO
 	set_physics_process(false)
+	_clear_adds()   # al detenerse (jugador muerto / fin) se para la oleada y se liberan los refuerzos
 
 
 # ------------------------------------------------------------------ franjas de la arena
@@ -157,6 +184,7 @@ func _physics_process(delta: float) -> void:
 		return
 	_time += delta
 	_state_time += delta
+	_spawn_tick(delta)
 	# bamboleo del helicóptero en el aire (no en el suelo)
 	if _state == State.FLYING or _state == State.ASCEND:
 		body.position.y = sin(_time * 6.0) * 5.0
@@ -381,6 +409,92 @@ func _process(_delta: float) -> void:
 		queue_redraw()
 
 
+# ------------------------------------------------------------------ oleadas de refuerzos (FEAT-004)
+
+## Mientras la fase 3 está activa (vivo, no detenido, con jugador vivo y ya en vuelo), va
+## soltando tigres y bombombunes con un tope de vivos (max_alive) y una cadencia (spawn_interval).
+## Cada tick purga los refuerzos que ya no existen y, si hay cupo, suelta uno. Estos refuerzos
+## NUNCA se registran en el WaveManager de las salas (no tocan register_spawned_enemy ni el conteo
+## de oleadas / puertas): se instancian directo en la arena como hace TankBoss._spawn_agent.
+func _spawn_tick(delta: float) -> void:
+	# No empezar antes de que la fase 3 esté de verdad en marcha ni tras morir/detenerse.
+	if _dead or _halted:
+		return
+	if _state == State.ENTER or _state == State.DEAD:
+		return
+	if _player == null or not is_instance_valid(_player) or _player.health <= 0:
+		return
+	_prune_adds()
+	_spawn_cooldown = maxf(0.0, _spawn_cooldown - delta)
+	if _spawn_cooldown > 0.0:
+		return
+	_spawn_cooldown = spawn_interval
+	if _adds.size() >= max_alive:
+		return
+	_spawn_add()
+
+
+## Quita del seguimiento los refuerzos que ya murieron / fueron liberados.
+func _prune_adds() -> void:
+	var alive: Array[Node] = []
+	for a in _adds:
+		if is_instance_valid(a):
+			alive.append(a)
+	_adds = alive
+
+
+## Suelta UN refuerzo: tigre (tiger_ratio) o, con menos probabilidad, un bombombun. Lo mete en
+## el MISMO padre que usa el jefe (get_parent()), lo coloca dentro de la arena con un margen y
+## lejos del jugador, y le da una pequeña entrada (fade-in + escala) como TankBoss._spawn_agent.
+func _spawn_add() -> void:
+	var use_tiger: bool = true
+	if bombombun_scene != null and (tiger_scene == null or randf() > tiger_ratio):
+		use_tiger = false
+	var scene: PackedScene = tiger_scene if use_tiger else bombombun_scene
+	if scene == null:
+		return   # sin escena asignada no hay nada que soltar (no es un error fatal)
+	var add := scene.instantiate() as Node2D
+	if add == null:
+		return
+	var parent: Node = get_parent()
+	if parent == null:
+		parent = get_tree().current_scene
+	if parent == null:
+		return
+	parent.add_child(add)
+	add.global_position = _pick_spawn_point()
+	# Los refuerzos se autoadquieren al jugador por su propia DetectionArea (tigre 900px,
+	# bombombun 520px); aun así, si la escena expone 'player', se lo pasamos de una vez.
+	if "player" in add and _player != null and is_instance_valid(_player):
+		add.set("player", _player)
+	# Entrada corta: aparece translúcido y pequeño y crece (como TankBoss._spawn_agent).
+	add.modulate.a = 0.0
+	var start_scale: Vector2 = add.scale
+	add.scale = start_scale * 0.6
+	var tween := add.create_tween().set_parallel(true)
+	tween.tween_property(add, "modulate:a", 1.0, 0.25)
+	tween.tween_property(add, "scale", start_scale, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	GameFeel.burst(add.global_position, Color(1.0, 0.85, 0.5), 10, 160.0, 5.0)
+	_adds.append(add)
+
+
+## Punto de aparición dentro de la arena con margen y lejos de la posición inmediata del jugador
+## (reintenta unas veces para no soltar el refuerzo encima del jugador).
+func _pick_spawn_point() -> Vector2:
+	var margin: float = 260.0
+	var min_x: float = _arena.position.x + margin
+	var max_x: float = _arena.end.x - margin
+	var min_y: float = _arena.position.y + margin
+	var max_y: float = _arena.end.y - margin
+	var point: Vector2 = Vector2(randf_range(min_x, max_x), randf_range(min_y, max_y))
+	if _player != null and is_instance_valid(_player):
+		for _i in 6:
+			if point.distance_to(_player.global_position) >= 360.0:
+				break
+			point = Vector2(randf_range(min_x, max_x), randf_range(min_y, max_y))
+	return point
+
+
 # ------------------------------------------------------------------ daño
 
 # Contrato obligatorio: toda clase golpeable por Bullet.gd declara
@@ -428,10 +542,22 @@ func _die() -> void:
 	_death_sequence()
 
 
-## Hook de limpieza de las oleadas (tigres y bombombunes) que acompañan a la fase 3.
-## FEAT-004 lo rellena; aquí queda vacío (sobreescribible) para que el hook exista.
+## Limpieza de las oleadas de la fase 3 (FEAT-004). Se llama desde _die(); también se usa en
+## halt() (jugador muerto / fin de partida). Detiene la aparición de refuerzos (el guard de
+## _spawn_tick ya corta con _dead/_halted) y libera lo que dejó el combate, con el mismo alcance
+## que TankBoss._die(): los refuerzos que ESTE jefe soltó (tigres/bombombunes) más los restos del
+## suelo por grupos ('gas_cloud', 'danger_zone') y los chicles que sueltan los bombombunes al morir
+## (grupo 'enemy'). No se sale de ese alcance: en la arena del jefe no hay otros nodos de esos
+## grupos, así que no se tocan nodos ajenos al combate.
 func _clear_adds() -> void:
-	pass
+	for add in _adds:
+		if is_instance_valid(add):
+			add.queue_free()
+	_adds.clear()
+	for group in ["gas_cloud", "danger_zone", "enemy"]:
+		for node in get_tree().get_nodes_in_group(group):
+			if is_instance_valid(node) and node != self:
+				node.queue_free()
 
 
 func _death_sequence() -> void:
