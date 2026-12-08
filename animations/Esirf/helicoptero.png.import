@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bphase3heli99x1"
-path="res://.godot/imported/helicoptero_tigre.png-a7f3c90e2b14d8605f2c661a9d33e118.ctex"
+uid="uid://ds2026heli3a1"
+path="res://.godot/imported/helicoptero.png-11a2b3c4d5e6f7089a1b2c3d4e5f6071.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://animations/Esirf/helicoptero_tigre.png"
-dest_files=["res://.godot/imported/helicoptero_tigre.png-a7f3c90e2b14d8605f2c661a9d33e118.ctex"]
+source_file="res://animations/Esirf/helicoptero.png"
+dest_files=["res://.godot/imported/helicoptero.png-11a2b3c4d5e6f7089a1b2c3d4e5f6071.ctex"]
 
 [params]
 
