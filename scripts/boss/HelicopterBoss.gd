@@ -21,10 +21,11 @@ signal health_changed(current: int, maximum: int)
 signal enraged
 signal defeated
 
-## Vida de la fase 3. FEAT-005 lo deja en 600 (rango afinado 500-700), en línea con la tanqueta del
-## frente 4 (650): jefe bastante difícil pero vencible con armas nivel 5 y hasta ~10 vidas/i-frames,
-## porque solo recibe daño en las ventanas LANDED (~3.5 s) y es invulnerable mientras vuela.
-@export var max_health: int = 600
+## Vida de la fase 3. Se sube a 700 (rango afinado 600-750, antes 600) porque la ventana vulnerable
+## en el piso se alargó de 3.6 a 6.5 s: el jefe queda expuesto casi el doble de tiempo por bajada, así
+## que con armas nivel 5 moriría demasiado rápido si quedara en 600. Con 700 la pelea en el suelo dura
+## más y es satisfactoria, sigue bastante difícil pero vencible. Invulnerable mientras vuela.
+@export var max_health: int = 700
 ## Escena del proyectil de bolsa de dinero. Si queda vacía se crea una MoneyBag por código.
 @export var money_bag_scene: PackedScene
 
@@ -73,8 +74,10 @@ signal defeated
 # ---- tiempos de estado ----
 ## Cuánto vuela antes de bajar (se acorta al enfurecerse).
 @export var fly_duration: float = 6.5
-## Cuánto dura la ventana vulnerable en el suelo.
-@export var landed_window: float = 3.6
+## Cuánto dura la ventana vulnerable en el suelo. Se alargó de 3.6 a 6.5 s (rango 6.0-7.0) para que
+## la pelea en el piso sea más larga y satisfactoria: cabe una secuencia de DOS ciclos de ataques del
+## tigre (slam en área -> bolsa dirigida -> respiro -> slam -> bolsa) dentro de la ventana.
+@export var landed_window: float = 6.5
 ## Altura de vuelo sobre el suelo (negativo = más arriba del punto del suelo).
 @export var fly_height: float = -430.0
 
@@ -98,10 +101,13 @@ var _fly_target: Vector2 = Vector2.ZERO
 var _ground_target: Vector2 = Vector2.ZERO
 var _descend_from: Vector2 = Vector2.ZERO
 var _air_shot_cooldown: float = 0.0
-## true cuando ya se hizo el cabezazo de esta bajada (un golpe por LANDED).
-var _slam_done: bool = false
-var _slam_hit: bool = false
+## Temporización del cabezazo en área en curso. _slam_telegraph_t = -1 significa "no hay slam activo";
+## 0..slam_windup es el anillo de aviso creciendo; al cruzar slam_windup golpea una vez (_slam_hit) y
+## luego se apaga el dibujo. _slam_sequence_running evita relanzar la secuencia de ataques del tigre.
 var _slam_telegraph_t: float = -1.0
+var _slam_hit: bool = false
+## true mientras corre la corutina que encadena los ciclos de ataque del tigre en LANDED.
+var _attack_seq_running: bool = false
 
 ## Refuerzos (tigres/bombombunes) que ha hecho aparecer este jefe. Se purga con is_instance_valid.
 ## NO se registran en el WaveManager de las salas: la victoria del combate la decide SOLO que el
@@ -110,15 +116,23 @@ var _adds: Array[Node] = []
 ## Cuenta atrás (s) hasta el próximo intento de aparición de refuerzo.
 var _spawn_cooldown: float = 0.0
 
-@onready var body: AnimatedSprite2D = $Body
+## Los dos sprites del jefe: el helicóptero (visible en el aire, invulnerable) y el tigre militar
+## (visible solo en LANDED, representa al jefe vulnerable). Son UNA sola entidad con UNA barra de vida.
+@onready var heli: AnimatedSprite2D = $Helicopter
+@onready var tigre: AnimatedSprite2D = $TigreMilitar
 
 
 func _ready() -> void:
 	EnemyBody.link_player(self)   # el jugador no puede empujar al helicóptero
 	add_to_group("boss")
-	body.sprite_frames = EsirfSprites.helicopter()
-	body.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	body.play(&"fly")
+	heli.sprite_frames = EsirfSprites.helicopter()
+	heli.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	tigre.sprite_frames = EsirfSprites.tigre_militar()
+	tigre.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	# Arranca en el aire: se ve el heli volando y el tigre oculto.
+	heli.visible = true
+	tigre.visible = false
+	heli.play(&"fly")
 	health = max_health
 
 
@@ -178,7 +192,10 @@ func _enter_flying() -> void:
 	_vulnerable = false
 	_fly_target = _pick_fly_target()
 	_air_shot_cooldown = 1.0
-	body.play(&"fly")
+	# En el aire solo se ve el helicóptero; el tigre queda oculto hasta aterrizar.
+	heli.visible = true
+	tigre.visible = false
+	heli.play(&"fly")
 	_set_state(State.FLYING)
 
 
@@ -188,9 +205,9 @@ func _physics_process(delta: float) -> void:
 	_time += delta
 	_state_time += delta
 	_spawn_tick(delta)
-	# bamboleo del helicóptero en el aire (no en el suelo)
+	# bamboleo del helicóptero en el aire (solo sobre el heli, nunca sobre el tigre ni en el suelo)
 	if _state == State.FLYING or _state == State.ASCEND:
-		body.position.y = sin(_time * 6.0) * 5.0
+		heli.position.y = sin(_time * 6.0) * 5.0
 	match _state:
 		State.FLYING:
 			_tick_flying(delta)
@@ -230,7 +247,8 @@ func _tick_flying(delta: float) -> void:
 func _fire_air_shot() -> void:
 	if _player == null or not is_instance_valid(_player):
 		return
-	body.play(&"air_shoot")
+	# Fogonazo desde el aire: la animación shoot lleva el destello en su frame central.
+	heli.play(&"shoot")
 	var target: Vector2 = _player.global_position
 	var marker := Tiger.LandingMarker.new()
 	marker.top_level = true
@@ -264,7 +282,7 @@ func _resolve_air_shot(marker: Node2D, from: Vector2, target: Vector2) -> void:
 	GameFeel.shake(6.0, 0.25)
 	AudioManager.play("explosion", -8.0, 0.1, 1.5)
 	if _state == State.FLYING:
-		body.play(&"fly")
+		heli.play(&"fly")
 
 
 # ---- DESCEND (telegrafiado) ------------------------------------------------
@@ -273,17 +291,22 @@ func _begin_descend() -> void:
 	_vulnerable = false
 	_ground_target = _pick_ground_target()
 	_descend_from = global_position
-	body.play(&"descend")
+	# El tigre sigue oculto durante la bajada: aparece recién al tocar el suelo.
+	heli.visible = true
+	tigre.visible = false
+	heli.play(&"descend")
 	AudioManager.play("wave_start", -6.0, 0.0, 0.7)
 	_set_state(State.DESCEND)
 
 
 func _tick_descend() -> void:
 	var dur: float = 0.9
-	var k: float = clampf(_state_time / dur, 0.0, 1.0)
+	# Suavizado tipo ease-out para una bajada con peso (acelera y frena cerca del suelo).
+	var raw: float = clampf(_state_time / dur, 0.0, 1.0)
+	var k: float = 1.0 - pow(1.0 - raw, 3.0)
 	global_position = _descend_from.lerp(_ground_target, k)
-	body.position.y = 0.0
-	if k >= 1.0:
+	heli.position.y = 0.0
+	if raw >= 1.0:
 		global_position = _ground_target
 		GameFeel.shake(10.0, 0.4)
 		GameFeel.burst(_ground_target, Color(0.7, 0.6, 0.45), 20, 300.0, 6.0)
@@ -295,36 +318,135 @@ func _tick_descend() -> void:
 
 func _enter_landed() -> void:
 	_vulnerable = true
-	_slam_done = false
 	_slam_hit = false
 	_slam_telegraph_t = -1.0
-	body.play(&"slam")
-	# arranca el cabezazo en área con un aviso visible (anillo que crece en _draw)
-	_slam_telegraph_t = 0.0
-	queue_redraw()
+	velocity = Vector2.ZERO
+	# El heli queda posado (fly a cámara lenta, rotor todavía girando) y SALE el tigre militar: es
+	# la representación del jefe vulnerable. El tigre entra con un pequeño "pop" (escala + fade).
+	heli.visible = true
+	heli.play(&"fly")
+	heli.speed_scale = 0.5
+	_tiger_enter()
 	_set_state(State.LANDED)
+	# Lanza la secuencia de ataques que llena toda la ventana vulnerable.
+	_run_attack_sequence()
+
+
+## Entrada del tigre al aterrizar: aparece pequeño y translúcido y crece con un rebote, y arranca
+## en idle. Es solo presentación (game feel), no toca la vida ni la vulnerabilidad.
+func _tiger_enter() -> void:
+	tigre.visible = true
+	tigre.play(&"idle")
+	tigre.speed_scale = 1.0
+	tigre.modulate.a = 0.0
+	var base_scale := Vector2(4, 4)
+	tigre.scale = base_scale * 0.6
+	var tw := tigre.create_tween().set_parallel(true)
+	tw.tween_property(tigre, "modulate:a", 1.0, 0.18)
+	tw.tween_property(tigre, "scale", base_scale, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	GameFeel.burst(global_position, Color(1.0, 0.7, 0.3), 14, 220.0, 5.0)
+
+
+## Salida del tigre al terminar la ventana: se encoge y se desvanece justo antes de que el heli
+## despegue. Deja la escala base restaurada para la próxima bajada.
+func _tiger_exit() -> void:
+	if not tigre.visible:
+		return
+	var base_scale := Vector2(4, 4)
+	var tw := tigre.create_tween().set_parallel(true)
+	tw.tween_property(tigre, "modulate:a", 0.0, 0.22)
+	tw.tween_property(tigre, "scale", base_scale * 0.7, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	await tw.finished
+	tigre.visible = false
+	tigre.scale = base_scale
+	tigre.modulate.a = 1.0
 
 
 func _tick_landed() -> void:
 	velocity = Vector2.ZERO
-	# ataque (1): cabezazo en área con aviso; golpea una sola vez al cruzar el windup
+	# El anillo de aviso del slam avanza aquí; el golpe lo dispara la secuencia (_do_slam).
 	if _slam_telegraph_t >= 0.0:
 		_slam_telegraph_t += get_physics_process_delta_time()
 		queue_redraw()
-		if not _slam_hit and _slam_telegraph_t >= slam_windup:
-			_slam_attack()
-			_slam_hit = true
-			_slam_done = true
-			GameFeel.shake(9.0, 0.35)
-			# tras un pequeño respiro, lanza la otra bolsa
-			_throw_bag_delayed()
-	if _state_time >= landed_window * (0.8 if enraged_mode else 1.0):
+	# La salida de LANDED la decide la secuencia de ataques (_run_attack_sequence), que corre durante
+	# toda landed_window y al terminar llama a _begin_ascend. Este guard es un respaldo por si la
+	# secuencia se cortó (p.ej. jugador perdido): fuerza el ascenso al vencer la ventana.
+	if _state_time >= landed_window + 0.5 and _attack_seq_running == false and _state == State.LANDED:
 		_begin_ascend()
 
 
-## Ataque (1) cabezazo en ÁREA alrededor del helicóptero. Copia el patrón de
+## Secuencia de ataques del tigre que LLENA la ventana vulnerable: dos ciclos de
+## "slam en área -> bolsa dirigida -> respiro". Con landed_window ~6.5 s cada ciclo dura ~3 s, de
+## modo que el jefe está atacando (y expuesto) casi todo el tiempo en el suelo. Se corta limpio si
+## el jefe muere, se detiene o pierde al jugador, y al final sube el tigre y despega el heli.
+func _run_attack_sequence() -> void:
+	if _attack_seq_running:
+		return
+	_attack_seq_running = true
+	var cycles: int = 2
+	for i in cycles:
+		if not _landed_active():
+			break
+		# --- ataque (1): cabezazo en ÁREA con anillo de aviso ---
+		await _do_slam()
+		if not _landed_active():
+			break
+		await _wait(0.35)
+		if not _landed_active():
+			break
+		# --- ataque (2): lanza la bolsa dirigida al jugador ---
+		_throw_bag()
+		await _wait(0.9)
+		if not _landed_active():
+			break
+		# respiro corto entre ciclos (salvo tras el último, que encadena con el ascenso)
+		if i < cycles - 1:
+			tigre.play(&"idle")
+			await _wait(0.6)
+	_attack_seq_running = false
+	# Termina la ventana: sale el tigre y el heli despega.
+	if _state == State.LANDED and not _dead and not _halted:
+		_begin_ascend()
+
+
+## true mientras el jefe sigue vivo, en LANDED, con jugador válido y dentro del árbol. La secuencia
+## de ataques lo consulta entre pasos para cortar sin golpear si la pelea terminó.
+func _landed_active() -> bool:
+	return _state == State.LANDED and not _dead and not _halted and is_inside_tree() \
+		and _player != null and is_instance_valid(_player)
+
+
+## Espera corta que respeta la pausa del juego (process_always = false), como los demás awaits.
+func _wait(seconds: float) -> void:
+	await get_tree().create_timer(seconds, false).timeout
+
+
+## Dispara un cabezazo en área: muestra el anillo de aviso, anima el balanceo de la bolsa y, al
+## cruzar el windup, golpea UNA vez. Es una corutina para que la secuencia espere al impacto.
+func _do_slam() -> void:
+	tigre.play(&"slam")
+	AudioManager.play("swing", -3.0, 0.0, 0.5)
+	# anticipación: arranca el anillo creciente
+	_slam_hit = false
+	_slam_telegraph_t = 0.0
+	queue_redraw()
+	await _wait(slam_windup)
+	if not _landed_active():
+		_slam_telegraph_t = -1.0
+		return
+	_slam_attack()
+	_slam_hit = true
+	GameFeel.shake(9.0, 0.35)
+	queue_redraw()
+	# deja un instante el destello de impacto del anillo y luego lo apaga
+	await _wait(0.3)
+	_slam_telegraph_t = -1.0
+	queue_redraw()
+
+
+## Ataque (1) cabezazo en ÁREA alrededor del tigre. Copia el patrón de
 ## bombombun._slam_attack: CircleShape2D + PhysicsShapeQueryParameters2D + intersect_shape(64)
-## + dedupe con already_hit, filtrando para que SOLO el jugador reciba el golpe.
+## + dedupe con already_hit, filtrando para que SOLO el jugador reciba el golpe (un golpe por evento).
 func _slam_attack() -> void:
 	AudioManager.play("swing", -2.0, 0.0, 0.4)
 	var shape := CircleShape2D.new()
@@ -346,18 +468,12 @@ func _slam_attack() -> void:
 			target.take_damage(slam_damage)
 
 
-## Ataque (2): tras un instante lanza la otra bolsa hacia donde esté el jugador en ese momento.
-func _throw_bag_delayed() -> void:
-	await get_tree().create_timer(0.5, false).timeout
-	if _dead or _halted or not is_inside_tree() or _state != State.LANDED:
-		return
-	_throw_bag()
-
-
+## Ataque (2): lanza la bolsa hacia donde esté el jugador en ese momento. La MoneyBag marca su punto
+## de caída y hace su propio golpe en área con dedupe (un golpe por evento, solo al jugador).
 func _throw_bag() -> void:
 	if _player == null or not is_instance_valid(_player):
 		return
-	body.play(&"throw")
+	tigre.play(&"throw")
 	AudioManager.play("swing", -2.0, 0.08, 0.6)
 	var target: Vector2 = _player.global_position
 	var bag: Node2D
@@ -375,7 +491,13 @@ func _throw_bag() -> void:
 func _begin_ascend() -> void:
 	_vulnerable = false
 	_slam_telegraph_t = -1.0
-	body.play(&"descend")
+	_slam_hit = false
+	queue_redraw()
+	# El tigre se retira (sube al heli) y el helicóptero recupera el ritmo de rotor para despegar.
+	_tiger_exit()
+	heli.visible = true
+	heli.speed_scale = 1.0
+	heli.play(&"ascend")
 	AudioManager.play("wave_start", -7.0, 0.0, 1.2)
 	_set_state(State.ASCEND)
 
@@ -519,7 +641,8 @@ func take_damage(amount: int, _pierce_shield: bool = false) -> void:
 		return
 	health = maxi(0, health - amount)
 	health_changed.emit(health, max_health)
-	GameFeel.enemy_hit(body)
+	# El daño solo entra en LANDED, donde el vulnerable es el tigre: el parpadeo de golpe va sobre él.
+	GameFeel.enemy_hit(tigre)
 	if not enraged_mode and health <= max_health / 2:
 		enraged_mode = true
 		enraged.emit()
@@ -581,7 +704,7 @@ func _death_sequence() -> void:
 		var p: Vector2 = global_position + Vector2(randf_range(-half.x, half.x), randf_range(-half.y, half.y))
 		GameFeel.burst(p, Color(1.0, randf_range(0.4, 0.8), 0.15), 26, 360.0, 8.0)
 		GameFeel.shake(10.0, 0.25)
-		GameFeel.flash(body, Color(2.5, 1.5, 1.0), 0.12)
+		GameFeel.flash(heli, Color(2.5, 1.5, 1.0), 0.12)
 		AudioManager.play("explosion", -6.0, 0.15, randf_range(0.8, 1.3))
 		await get_tree().create_timer(0.22, false).timeout
 		if not is_inside_tree():

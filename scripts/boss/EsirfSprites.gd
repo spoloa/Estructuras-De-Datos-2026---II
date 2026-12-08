@@ -10,17 +10,20 @@ const TANK: Texture2D = preload("res://animations/Esirf/tanqueta.png")
 const HATCH: Texture2D = preload("res://animations/Esirf/tanqueta_puerta.png")
 const CANNON: Texture2D = preload("res://animations/Esirf/canon_agua.png")
 const GRENADE: Texture2D = preload("res://animations/Esirf/granada_gas.png")
-## Fase 3: helicóptero con el tigre militar frentón, y la bolsa de dinero (proyectil / cabezazo).
-const HELICOPTER: Texture2D = preload("res://animations/Esirf/helicoptero_tigre.png")
+## Fase 3: hojas SEPARADAS del helicóptero, del tigre militar frentón y de la bolsa de dinero.
+const HELICOPTER: Texture2D = preload("res://animations/Esirf/helicoptero.png")
+const TIGRE: Texture2D = preload("res://animations/Esirf/tigre_militar.png")
 const MONEY_BAG: Texture2D = preload("res://animations/Esirf/bolsa_dinero.png")
 
 ## Tamaño de un cuadro (px) de cada hoja.
 const AGENT_CELL := Vector2i(52, 52)   # 44x44 + 4 px de margen por lado
 const TANK_CELL := Vector2i(128, 80)
 const HATCH_CELL := Vector2i(20, 32)
-## Fase 3: hoja del helicóptero 384x480, cuadro 96 (4 cols x 5 filas). Bolsa 128x64, cuadro 32 (4x2).
-const HELICOPTER_CELL := Vector2i(96, 96)
-const MONEY_BAG_CELL := Vector2i(32, 32)
+## Fase 3: helicóptero 512x512, cuadro 128 (4x4). Tigre militar 512x512, cuadro 128 (4x4).
+## Bolsa de dinero 224x112, cuadro 56 (4 cols x 2 filas).
+const HELICOPTER_CELL := Vector2i(128, 128)
+const TIGRE_CELL := Vector2i(128, 128)
+const MONEY_BAG_CELL := Vector2i(56, 56)
 
 
 ## anims: {"nombre": {"frames": [indices], "fps": 8.0, "loop": true}}
@@ -69,27 +72,40 @@ static func tank() -> SpriteFrames:
 	})
 
 
-## Fase 3: helicóptero con el tigre militar frentón.
-## Mapa de cuadros (índice = fila*4 + columna) de res://animations/Esirf/helicoptero_tigre.png:
-##   fly       = 0,1,2,3    (rotor girando + bamboleo)
-##   descend   = 4,5,6,7    (baja / aterriza)
-##   air_shoot = 8,9,10     (apunta / fogonazo en 9 / retroceso; 11 relleno transparente)
-##   slam      = 12,13,14,15 (cabezazo en área con una bolsa, ya en el suelo)
-##   throw     = 16,17,18   (lanza la otra bolsa; 19 relleno transparente)
+## Fase 3: helicóptero de combate (hoja propia, sin el tigre adentro).
+## Mapa de cuadros (índice = fila*4 + columna) de res://animations/Esirf/helicoptero.png:
+##   fly     = 0,1,2,3    (rotor girando + leve bamboleo)
+##   descend = 4,5,6,7    (baja / aterriza, rotor más lento)
+##   shoot   = 8,9,10,11  (apunta / FOGONAZO en el 9 / retroceso / recupera)
+##   ascend  = 12,13,14,15 (reasciende; descend invertido)
 static func helicopter() -> SpriteFrames:
 	return make(HELICOPTER, HELICOPTER_CELL, {
 		&"fly": {"frames": [0, 1, 2, 3], "fps": 16.0, "loop": true},
 		&"descend": {"frames": [4, 5, 6, 7], "fps": 10.0, "loop": false},
-		&"air_shoot": {"frames": [8, 9, 10], "fps": 12.0, "loop": false},
-		&"slam": {"frames": [12, 13, 14, 15], "fps": 11.0, "loop": false},
-		&"throw": {"frames": [16, 17, 18], "fps": 11.0, "loop": false},
+		&"shoot": {"frames": [8, 9, 10, 11], "fps": 12.0, "loop": false},
+		&"ascend": {"frames": [12, 13, 14, 15], "fps": 10.0, "loop": false},
+	})
+
+
+## Fase 3: tigre militar frentón (entidad vulnerable que sale al aterrizar el heli).
+## Mapa de cuadros (índice = fila*4 + columna) de res://animations/Esirf/tigre_militar.png:
+##   idle  = 0,1,2,3    (respiración / leve bamboleo de pie)
+##   run   = 4,5,6,7    (trote al moverse por el piso)
+##   slam  = 8,9,10,11  (balancea la bolsa para el golpe en área)
+##   throw = 12,13,14,15 (lanza la otra bolsa dirigida)
+static func tigre_militar() -> SpriteFrames:
+	return make(TIGRE, TIGRE_CELL, {
+		&"idle": {"frames": [0, 1, 2, 3], "fps": 6.0, "loop": true},
+		&"run": {"frames": [4, 5, 6, 7], "fps": 12.0, "loop": true},
+		&"slam": {"frames": [8, 9, 10, 11], "fps": 11.0, "loop": false},
+		&"throw": {"frames": [12, 13, 14, 15], "fps": 11.0, "loop": false},
 	})
 
 
 ## Fase 3: bolsa de dinero (sirve como proyectil que se lanza y como objeto del cabezazo).
-## Mapa de res://animations/Esirf/bolsa_dinero.png:
+## Mapa de res://animations/Esirf/bolsa_dinero.png (rejilla 4x2, cuadro 56):
 ##   spin   = 0,1,2,3  (saco de $ girando)
-##   impact = 4,5,6    (grieta / reventón / monedas; 7 relleno transparente)
+##   impact = 4,5,6    (grieta / reventón / monedas; el frame 7 queda transparente)
 static func money_bag() -> SpriteFrames:
 	return make(MONEY_BAG, MONEY_BAG_CELL, {
 		&"spin": {"frames": [0, 1, 2, 3], "fps": 14.0, "loop": true},
