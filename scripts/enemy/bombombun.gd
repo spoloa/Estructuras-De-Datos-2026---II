@@ -15,7 +15,7 @@ signal died
 
 enum State { CHASE, WINDUP, DASH, SLAM, RECOVER }
 
-@export var max_health: int = 26
+@export var max_health: int = 36
 ## Velocidad al perseguir (medio: el jugador va a 300, el perseguidor a 225).
 @export var move_speed: float = 150.0
 @export var contact_damage: int = 1
@@ -53,8 +53,10 @@ enum State { CHASE, WINDUP, DASH, SLAM, RECOVER }
 
 ## Escena del Chicle que nace al morir (fase 2). Se asigna en scenes/BonBonBum.tscn.
 @export var chicle_scene: PackedScene
-## Cuántos chicles salen al morir (>=3). Se dispersan en círculo alrededor.
-@export var chicle_count: int = 3
+## Cuántos chicles salen al morir. El número exacto se sortea al morir con
+## randi_range(chicle_count_min, chicle_count_max) para que varíe entre muertes.
+@export var chicle_count_min: int = 6
+@export var chicle_count_max: int = 7
 
 var health: int
 var _dead := false  # true en cuanto muere (evita morir dos veces)
@@ -302,14 +304,20 @@ func take_damage(amount: int, _pierce_shield: bool = false) -> void:
 	if health <= 0:
 		_dead = true
 		GameFeel.enemy_died(global_position)
-		# ORDEN IMPORTANTE: el chicle se instancia y se REGISTRA en la oleada ANTES de
-		# died.emit(). died.emit() ejecuta síncronamente WaveManager._on_enemy_died, que
-		# borra al BonBonBum de _enemies y llama _check_wave_finished; si el BonBonBum era
-		# el último enemigo vivo, la oleada se marcaría completada (y la puerta se abriría)
-		# antes de que el chicle existiera. Al registrar el chicle primero, _enemies ya
-		# contiene la entrada del chicle cuando se procesa la muerte del BonBonBum, así que
-		# la oleada sigue esperando al chicle y la puerta no se abre antes de tiempo.
-		_spawn_chicle()   # fase 2: de su interior sale un chiclesito pegajoso
+		# ORDEN IMPORTANTE: el drop de chicles se lanza ANTES de died.emit(). died.emit()
+		# ejecuta síncronamente WaveManager._on_enemy_died, que borra al BonBonBum de
+		# _enemies y llama _check_wave_finished; si el BonBonBum era el último enemigo
+		# vivo, la oleada se marcaría completada (y la puerta se abriría) antes de que
+		# existiera ningún chicle.
+		#
+		# Ahora los chicles salen ESCALONADOS en el tiempo, así que el BonBonBum (que hace
+		# queue_free a continuación) ya no estará vivo cuando salgan los últimos. Para que
+		# no haya un hueco en el que _enemies quede vacío y la puerta se abra, _spawn_chicles
+		# instancia y REGISTRA el PRIMER chicle de inmediato (síncrono) ANTES de died.emit();
+		# el resto los suelta un nodo EMISOR independiente que sobrevive al BonBonBum. Así,
+		# cuando se procesa la muerte del BonBonBum, _enemies ya contiene al menos un chicle
+		# vivo y la oleada sigue esperando.
+		_spawn_chicles()   # fase 2: de su interior salen varios chiclesitos pegajosos
 		died.emit()
 		UpgradeManager.drop_xp(self, xp_min, xp_max)
 		ItemDrop.try_drop(self)
@@ -318,18 +326,33 @@ func take_damage(amount: int, _pierce_shield: bool = false) -> void:
 		GameFeel.enemy_hit(sprite)
 
 
-## Instancia AL MENOS 3 Chicles (chicle_count) en la posición del BonBonBum al morir,
-## dispersados radialmente a su alrededor, le pasa a cada uno el jugador que perseguía y
-## REGISTRA cada uno en el conteo de la oleada. Todos se instancian y registran ANTES de
-## died.emit() (ver take_damage), así la oleada/puerta sigue esperando mientras quede
-## cualquiera de los chicles vivo, igual que antes con un solo chicle.
+## Suelta entre chicle_count_min y chicle_count_max Chicles al morir el BonBonBum. El
+## número se sortea con randi_range(6,7). A diferencia del drop antiguo (todos en el mismo
+## frame y en el mismo punto, fáciles de barrer de un cohetazo), ahora los chicles salen
+## ESCALONADOS en el tiempo (intervalo aleatorio por un nodo emisor) y ESPACIADOS en el
+## espacio (radial con jitter de ángulo y distancia).
 ##
-## ACOPLAMIENTO con WaveManager (grupo "wave_manager"): expone register_spawned_enemy(enemy,
-## "chicle") para que la puerta de la sala no se abra mientras queden chicles vivos. Cada
-## chicle se registra con un null-check + has_method guard para que el BonBonBum siga
-## funcionando aunque ese método no exista (p.ej. en Main.tscn en modo oleadas sin salas,
-## donde no hay WaveManager).
-func _spawn_chicle() -> void:
+## MECANISMO (por qué el conteo de oleada no se descuadra):
+##   1. El BonBonBum hace queue_free() justo después de morir, así que NO puede seguir vivo
+##      para soltar los chicles poco a poco. Por eso delega el goteo en un nodo aparte:
+##      ChicleEmitter, que se cuelga del MISMO parent (la sala/escena) y sigue vivo cuando
+##      el BonBonBum ya desapareció.
+##   2. El PRIMER chicle se instancia y se REGISTRA en WaveManager de forma SÍNCRONA aquí,
+##      ANTES de died.emit() (ver take_damage). Así _enemies nunca queda vacío en el hueco
+##      entre la muerte del BonBonBum y la salida de los chicles siguientes: siempre hay al
+##      menos un chicle vivo registrado, y _check_wave_finished no abre la puerta.
+##   3. El emisor suelta los chicles RESTANTES uno a uno con un intervalo aleatorio
+##      (0.15-0.35 s) y registra CADA uno en WaveManager al instanciarlo. Cada chicle es una
+##      entrada NUEVA e independiente en _enemies; el BonBonBum ya se borró de _enemies por
+##      su propia muerte, así que no hay doble conteo.
+##   4. El EMISOR no cuenta como enemigo: no se añade al grupo "enemy" ni se registra en
+##      WaveManager. Solo es un temporizador que gotea chicles y se autolibera al terminar.
+##
+## ACOPLAMIENTO con WaveManager (grupo "wave_manager"): register_spawned_enemy(enemy,
+## "chicle") mantiene la puerta cerrada mientras queden chicles vivos. Se usa con null-check
+## + has_method guard para que el BonBonBum siga funcionando aunque no exista WaveManager
+## (p. ej. Main.tscn en modo oleadas sin salas).
+func _spawn_chicles() -> void:
 	if chicle_scene == null:
 		return
 	var parent := get_parent()
@@ -337,14 +360,73 @@ func _spawn_chicle() -> void:
 		parent = get_tree().current_scene
 	if parent == null:
 		return
-	var count: int = maxi(3, chicle_count)   # garantiza >=3 aunque el export baje
-	var spread_radius := 50.0                # entre 40 y 60 px alrededor del cuerpo
+	var count: int = randi_range(maxi(1, chicle_count_min), maxi(chicle_count_min, chicle_count_max))
+	var origin := global_position
 	var wm := get_tree().get_first_node_in_group("wave_manager")
-	for i in count:
-		var chicle := chicle_scene.instantiate()
-		parent.add_child(chicle)
-		chicle.global_position = global_position + Vector2.RIGHT.rotated(TAU * i / count) * spread_radius
-		if "player" in chicle:
-			chicle.player = player
-		if wm != null and wm.has_method("register_spawned_enemy"):
-			wm.register_spawned_enemy(chicle, "chicle")
+
+	# (2) PRIMER chicle de inmediato y registrado ANTES de died.emit(): evita el hueco en el
+	# que _enemies quedaría vacío y la puerta se abriría antes de tiempo.
+	BonBonBum.make_chicle(parent, chicle_scene, player, origin, 0, count, wm)
+
+	# (1)+(3) El resto los gotea un nodo emisor que sobrevive al queue_free del BonBonBum.
+	if count <= 1:
+		return
+	var emitter := ChicleEmitter.new()
+	emitter.chicle_scene = chicle_scene
+	emitter.player = player
+	emitter.origin = origin
+	emitter.count = count
+	emitter.start_index = 1   # el índice 0 ya salió arriba
+	emitter.wave_manager = wm
+	# Se cuelga del parent (sala/escena), NO del BonBonBum, para seguir vivo tras su muerte.
+	parent.add_child(emitter)
+
+
+## Instancia UN chicle en una posición radial alrededor de 'origin' con jitter de ángulo y
+## distancia (para que no queden apilados), le pasa el jugador y lo registra en la oleada.
+## Compartido por el BonBonBum (primer chicle, síncrono) y por ChicleEmitter (los restantes,
+## goteados), así el reparto radial y el registro son idénticos para todos. Es static para
+## que el emisor pueda llamarlo sin depender del BonBonBum, que ya fue liberado.
+static func make_chicle(parent: Node, scene: PackedScene, p: Player, origin: Vector2, index: int, count: int, wm: Object) -> void:
+	if scene == null or parent == null or not is_instance_valid(parent):
+		return
+	var chicle := scene.instantiate()
+	parent.add_child(chicle)
+	# Radial: un sector por chicle (TAU*index/count) + jitter de ángulo; radio con jitter.
+	var angle: float = TAU * float(index) / float(maxi(1, count)) + randf_range(-0.4, 0.4)
+	var radius: float = randf_range(40.0, 90.0)
+	chicle.global_position = origin + Vector2.RIGHT.rotated(angle) * radius
+	if "player" in chicle and p != null and is_instance_valid(p):
+		chicle.player = p
+	if wm != null and wm.has_method("register_spawned_enemy"):
+		wm.register_spawned_enemy(chicle, "chicle")
+
+
+## Nodo EMISOR que gotea los chicles restantes uno a uno después de que el BonBonBum murió y
+## se liberó. Es un simple temporizador: NO está en el grupo "enemy" y NO se registra en
+## WaveManager, así que no cuenta como enemigo. Al soltar el último chicle se autolibera.
+class ChicleEmitter extends Node2D:
+	var chicle_scene: PackedScene
+	var player: Player
+	var origin: Vector2
+	var count: int = 0
+	var start_index: int = 1
+	var wave_manager: Object = null
+
+	func _ready() -> void:
+		_emit_loop()
+
+	## Suelta los chicles desde start_index hasta count con un intervalo aleatorio entre
+	## cada uno (0.15-0.35 s) usando await sobre un timer ligado al árbol (ignore_time_scale
+	## = false). Tras soltar el último, el emisor se autolibera con queue_free.
+	func _emit_loop() -> void:
+		for i in range(start_index, count):
+			await get_tree().create_timer(randf_range(0.15, 0.35), false).timeout
+			if not is_inside_tree():
+				return   # la sala/escena se cerró a mitad del goteo
+			var parent := get_parent()
+			if parent == null or not is_instance_valid(parent):
+				queue_free()
+				return
+			BonBonBum.make_chicle(parent, chicle_scene, player, origin, i, count, wave_manager)
+		queue_free()

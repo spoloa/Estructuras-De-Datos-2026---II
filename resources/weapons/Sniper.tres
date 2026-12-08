@@ -6,7 +6,7 @@
 [resource]
 script = ExtResource("1_r2kki")
 weapon_name = "Sniper"
-damage = 27
+damage = 36
 fire_rate = 0.143
 bullet_lifetime = 10.0
 icon = ExtResource("1_7587s")
