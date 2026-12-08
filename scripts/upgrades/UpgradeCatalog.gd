@@ -72,7 +72,7 @@ const WEAPONS: Dictionary = {
 	"Machete": [
 		{"name": "Sangría", "desc": "Los cortes sangran más: +1 de daño por tic y duran más.", "cost": 20, "mods": {"bleed": 1, "bleed_duration": 1.5}},
 		{"name": "Machete oxidado", "desc": "El óxido infecta la herida: el sangrado se vuelve veneno y pierden mucha más vida con el tiempo.", "cost": 45, "mods": {"poison": 2, "poison_duration": 4.0}},
-		{"name": "Filo serrado", "desc": "Cortes más profundos: +2 de sangrado por tic y los tics llegan más seguido.", "cost": 80, "mods": {"bleed": 2, "bleed_interval": -0.15}},
+		{"name": "Filo serrado", "desc": "Cortes más profundos: la infección hace +1 de veneno por tic y los tics llegan más seguido.", "cost": 80, "mods": {"poison": 1, "poison_interval": -0.15}},
 		{"name": "Veneno de barrio", "desc": "La infección es letal: +3 de veneno por tic y dura mucho más.", "cost": 135, "mods": {"poison": 3, "poison_duration": 3.0}},
 	],
 	"Sniper": [

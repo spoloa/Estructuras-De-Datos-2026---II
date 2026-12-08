@@ -13,7 +13,7 @@ enum Status { OWNED, AVAILABLE, NO_XP, LOCKED }
 var xp: int = 0
 ## MULTIPLICADOR DE XP (para el evento "Conocimiento Doble")
 var xp_multiplier: float = 1.0 
-## Árbol de mejoras (raíz -> categorías -> objeto base -> nivel 2 -> nivel 3).
+## Árbol de mejoras (raíz -> categorías -> objeto base -> niveles 2 a 5).
 var tree: NaryTree
 
 var _purchased: Dictionary = {}
@@ -204,7 +204,7 @@ func _ensure_open_action() -> void:
 func unlock_all_upgrades() -> void:
 	for node in tree.preorder():
 		var data: UpgradeData = node.value
-		# Los niveles 2 y 3 son los que se compran en el árbol
+		# Los niveles 2 a 5 son los que se compran en el árbol (el nivel 1 es la base)
 		if data.level >= 2:
 			_purchased[data.id] = true
 	xp_changed.emit(xp) # Actualiza el HUD

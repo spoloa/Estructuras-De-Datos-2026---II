@@ -730,7 +730,8 @@ func _melee_attack() -> void:
 		if to_target == Vector2.ZERO or absf(aim.angle_to(to_target)) <= half_arc:
 			target.take_damage(melee_damage)
 			# Daño por el tiempo del Machete: sangrado (rojo) de base/nivel 2 que el
-			# "Machete oxidado" (nivel 3) convierte en veneno/infección (verde) más fuerte.
+			# "Machete oxidado" (nivel 3) convierte en veneno/infección (verde), que los
+			# niveles 4 ("Filo serrado") y 5 ("Veneno de barrio") siguen reforzando.
 			# Para cualquier otra arma, poison y bleed valen 0 y no pasa nada.
 			if is_instance_valid(target as Node):
 				var poison: int = roundi(UpgradeManager.stat(weapon.weapon_name, "poison", 0.0))

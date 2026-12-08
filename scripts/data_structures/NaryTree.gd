@@ -5,8 +5,9 @@ extends RefCounted
 ## Uso en el juego: árbol de mejoras (ver UpgradeCatalog.gd y UpgradeManager.gd).
 ##
 ## Por qué un árbol n-ario: las mejoras tienen dependencias. Una mejora de nivel 2 solo
-## se puede comprar si ya se tiene la de nivel 1 (su padre), y la de nivel 3 solo si ya
-## se tiene la de nivel 2. Además, cada arma / objeto / habilidad es una rama distinta
+## se puede comprar si ya se tiene la de nivel 1 (su padre), la de nivel 3 solo si ya
+## se tiene la de nivel 2, y así sucesivamente hasta el nivel 5. Además, cada arma /
+## objeto / habilidad es una rama distinta
 ## y todas cuelgan de una categoría (Armas, Objetos, Habilidades). Esa relación
 ## "para llegar a un nodo hay que pasar por su padre" es justo la de un árbol, y como
 ## un padre puede tener muchos hijos (la categoría Armas tiene 4 armas) no basta
@@ -14,8 +15,8 @@ extends RefCounted
 ##
 ## Estructura del juego:
 ##   Raíz
-##   ├── Armas ──── Pistola ── Nivel 2 ── Nivel 3
-##   │         └─── Escopeta ─ Nivel 2 ── Nivel 3 ...
+##   ├── Armas ──── Pistola ── Nivel 2 ── Nivel 3 ── Nivel 4 ── Nivel 5
+##   │         └─── Escopeta ─ Nivel 2 ── Nivel 3 ── Nivel 4 ── Nivel 5 ...
 ##   ├── Objetos ── Corazón ... / Bomba ...
 ##   └── Habilidades ── Dash ...
 ##

@@ -559,12 +559,13 @@ func _test_upgrade_changes() -> void:
 	um._purchased["machete_3"] = true
 	# Nivel 3 'Machete oxidado': el DoT sube a veneno potenciado (poison y poison_duration mayores que antes).
 	_check(um.stat("Machete", "poison", 0.0) == 2.0 and um.stat("Machete", "poison_duration", 0.0) == 4.0, "Machete nivel 3 (oxidado): el óxido infecta (poison=2, poison_duration=4.0)")
-	# Nivel 4 'Filo serrado': refuerza el sangrado (bleed 1 base +1 +2 = 4) sin tocar el veneno.
+	# Nivel 4 'Filo serrado': refuerza el veneno activo (poison 2+1=3) y acelera sus tics
+	# (poison_interval 0.5 base -0.15 = 0.35). Es la rama que el juego sí lee desde el nivel 3.
 	um._purchased["machete_4"] = true
-	_check(um.stat("Machete", "bleed", 1.0) == 4.0 and um.stat("Machete", "poison", 0.0) == 2.0, "Machete nivel 4 (Filo serrado): más sangrado (bleed=4), veneno sin cambios")
-	# Nivel 5 'Veneno de barrio': el veneno se acumula (poison 2+3=5, poison_duration 4.0+3.0=7.0).
+	_check(um.stat("Machete", "poison", 0.0) == 3.0 and is_equal_approx(um.stat("Machete", "poison_interval", 0.5), 0.35), "Machete nivel 4 (Filo serrado): veneno más fuerte (poison=3) y tics más seguidos (0.35s)")
+	# Nivel 5 'Veneno de barrio': el veneno se acumula (poison 2+1+3=6, poison_duration 4.0+3.0=7.0).
 	um._purchased["machete_5"] = true
-	_check(um.stat("Machete", "poison", 0.0) == 5.0 and um.stat("Machete", "poison_duration", 0.0) == 7.0, "Machete nivel 5 (Veneno de barrio): veneno letal (poison=5, poison_duration=7.0)")
+	_check(um.stat("Machete", "poison", 0.0) == 6.0 and um.stat("Machete", "poison_duration", 0.0) == 7.0, "Machete nivel 5 (Veneno de barrio): veneno letal (poison=6, poison_duration=7.0)")
 	# Personaje: nivel 2 'Mas vida' sube la vida máxima de 5 a 10; nivel 3 'Piel dura' da 1s de i-frames.
 	var player_base: NaryNode = tree.find(func(n: NaryNode) -> bool: return (n.value as UpgradeData).id == "personaje_1")
 	um._base_nodes["Personaje"] = player_base

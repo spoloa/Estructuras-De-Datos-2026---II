@@ -215,7 +215,7 @@ func _add_slot(entity: Resource, key: String, kind: UpgradeData.Kind, texture: T
 
 
 ## Ventana 2: recorre las categorías del árbol y, por cada objeto, dibuja su cadena de niveles.
-## (En este catálogo cada objeto es una cadena: nivel 1 -> nivel 2 -> nivel 3.)
+## (En este catálogo cada objeto es una cadena: nivel 1 -> nivel 2 -> ... -> nivel 5.)
 func _fill_tree() -> void:
 	for category in UpgradeManager.tree.root.children:
 		var header := Label.new()
