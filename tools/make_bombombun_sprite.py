@@ -73,6 +73,12 @@ TRANSPARENT = (0, 0, 0, 0)
 BB_FRAME = 64
 BB_COLS = 4
 BB_ROWS = 4
+# Tamano del "pixel logico" del BonBonBum: cada celda de 64x64 se cuantiza sobre
+# una rejilla de bloques BB_PIXEL x BB_PIXEL (pixel-snap), de modo que los bordes
+# se leen como bloques gruesos = pixel art mas chunky. NO cambia el tamano de la
+# hoja (256x256) ni del frame (64) ni el orden de los frames: solo "engorda" el
+# pixel dentro de cada celda. Debe dividir a BB_FRAME para alinear los bloques.
+BB_PIXEL = 2
 
 # --- Layout de la hoja del Chicle ---
 CH_FRAME = 32
@@ -258,8 +264,33 @@ def _draw_bombombun(px, col, row, phase, step):
     # SIN BOCA: la cara es SOLO el ojo ciclopeo (mas creepy y protagonista).
     _draw_eye(cell, cx, sphere_cy, rx, ry, glint_boost, lean, phase, step)
 
+    # Pixel-snap: cuantiza la celda sobre la rejilla BB_PIXEL ANTES del contorno,
+    # para que la silueta se engrose en bloques y el contorno abrace la forma
+    # chunky. Determinista: solo depende de los pixeles ya dibujados.
+    _quantize_cell(cell, BB_PIXEL)
     _outline_silhouette(cell, OUTLINE)
     _blit(px, cell, ox, oy)
+
+
+def _quantize_cell(cell, block):
+    """Reduce la resolucion logica de la celda a bloques block x block.
+
+    Para cada bloque toma el color del pixel superior-izquierdo del bloque y lo
+    aplica a todo el bloque (incluido su canal alfa), de modo que los bordes se
+    convierten en escalones gruesos = pixel art chunky. Es idempotente y 100%
+    determinista (no usa azar). Si block <= 1 no hace nada. La celda debe ser
+    cuadrada de lado multiplo de block (BB_FRAME lo es)."""
+    if block <= 1:
+        return
+    h = len(cell)
+    w = len(cell[0])
+    for by in range(0, h, block):
+        for bx in range(0, w, block):
+            anchor = cell[by][bx]
+            for yy in range(by, min(by + block, h)):
+                row = cell[yy]
+                for xx in range(bx, min(bx + block, w)):
+                    row[xx] = anchor
 
 
 def _draw_sphere(cell, cx, cy, rx, ry):

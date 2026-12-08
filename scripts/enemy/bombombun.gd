@@ -15,7 +15,7 @@ signal died
 
 enum State { CHASE, WINDUP, DASH, SLAM, RECOVER }
 
-@export var max_health: int = 16
+@export var max_health: int = 26
 ## Velocidad al perseguir (medio: el jugador va a 300, el perseguidor a 225).
 @export var move_speed: float = 150.0
 @export var contact_damage: int = 1
@@ -31,23 +31,23 @@ enum State { CHASE, WINDUP, DASH, SLAM, RECOVER }
 ## Tiempo de anticipación antes de lanzarse (se comprime y parpadea).
 @export var windup_time: float = 0.4
 ## Duración de la embestida en sí (más larga => recorre más distancia).
-@export var dash_time: float = 0.33
+@export var dash_time: float = 0.38
 ## Velocidad de la embestida (muy por encima de la de persecución).
-@export var dash_speed: float = 700.0
+@export var dash_speed: float = 820.0
 ## Espera mínima entre una embestida y la siguiente.
 @export var dash_cooldown: float = 1.6
 ## Distancia al jugador a la que decide empezar a cargar la embestida.
-@export var dash_trigger_distance: float = 340.0
+@export var dash_trigger_distance: float = 480.0
 ## Descanso breve tras la embestida antes de volver a perseguir.
 @export var recover_time: float = 0.45
 
 ## --- Cabezazo giratorio (SLAM) tras la embestida ---
 ## Radio del golpe en área del cabezazo (el jugador puede salir corriendo de él).
-@export var slam_radius: float = 180.0
+@export var slam_radius: float = 280.0
 ## Daño del cabezazo (más fuerte que el contacto normal).
 @export var slam_damage: int = 2
 ## Anticipación visible antes del golpe (gira sobre sí mismo y marca el anillo).
-@export var slam_windup: float = 0.28
+@export var slam_windup: float = 0.36
 ## Duración del giro/golpe en sí tras el windup.
 @export var slam_time: float = 0.35
 
