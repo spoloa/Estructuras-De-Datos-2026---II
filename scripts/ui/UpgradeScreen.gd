@@ -12,8 +12,9 @@ const PERKS := preload("res://scripts/player/CharacterPerks.gd")
 
 ## Tamaño de cada casilla de la ventana 1 en píxeles.
 const SLOT_SIZE: float = 64.0
-## Ancho de cada botón de mejora de la ventana 2.
-const NODE_WIDTH: float = 150.0
+## Ancho de cada botón de mejora de la ventana 2. Reducido para que una fila de 5 niveles
+## quepa mejor; aun así hay scroll horizontal en el árbol por si una fila se pasa de ancho.
+const NODE_WIDTH: float = 120.0
 const NODE_HEIGHT: float = 52.0
 ## Ancho de las ventanas.
 const OWNED_WIDTH: float = 300.0
@@ -106,14 +107,15 @@ func _build_tree_window() -> void:
 	var col: VBoxContainer = _make_window("ÁRBOL DE MEJORAS", TREE_WIDTH)
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(0, TREE_HEIGHT)
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	# Con 5 niveles cada fila es más ancha (5 botones + 4 flechas + nombre); si se pasa del ancho
+	# de la ventana, el scroll horizontal deja alcanzar los niveles 4 y 5 sin cortarlos.
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	# Barra de desplazamiento siempre visible (arrastrable con el mouse), por si no hay rueda.
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_ALWAYS
 	scroll.get_v_scroll_bar().custom_minimum_size.x = 14.0
 	col.add_child(scroll)
 	_tree_box = VBoxContainer.new()
 	_tree_box.add_theme_constant_override("separation", 6)
-	_tree_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(_tree_box)
 
 	col.add_child(HSeparator.new())
@@ -199,13 +201,13 @@ func _add_slot(entity: Resource, key: String, kind: UpgradeData.Kind, texture: T
 		badge.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 4)
 		button.add_child(badge)
 
-	# Tres casillitas: cuántos niveles tienes de este objeto (igual que en el HUD).
+	# Una casillita por cada nivel del objeto (dinámico: 5 niveles => 5 casillas).
 	var pips := HBoxContainer.new()
 	pips.alignment = BoxContainer.ALIGNMENT_CENTER
 	pips.add_theme_constant_override("separation", 4)
 	cell.add_child(pips)
 	var level: int = UpgradeManager.level_of(key)
-	for n in range(1, 4):
+	for n in range(1, _max_level(key) + 1):
 		var pip := ColorRect.new()
 		pip.custom_minimum_size = Vector2(14, 14)
 		pip.color = COLOR_ACCENT if n <= level else PIP_OFF
@@ -310,10 +312,23 @@ func _on_node_pressed(node: NaryNode) -> void:
 # Textos
 # ---------------------------------------------------------------------------
 
+## Cantidad de niveles de un objeto: recorre la cadena desde el nodo base bajando por
+## children[0] hasta la hoja y cuenta los nodos (p. ej. 5 para un objeto de 5 niveles).
+func _max_level(key: String) -> int:
+	var node: NaryNode = UpgradeManager.item_node(key)
+	var count: int = 0
+	while node != null:
+		count += 1
+		if node.is_leaf():
+			break
+		node = node.children[0]
+	return maxi(count, 1)
+
+
 ## Detalle de un objeto que tienes: nivel, estadísticas actuales y mejoras compradas.
 func _owned_text(entity: Resource, key: String, kind: UpgradeData.Kind) -> String:
 	var lines: PackedStringArray = PackedStringArray()
-	lines.append("%s  (nivel %d/3)" % [key.to_upper(), UpgradeManager.level_of(key)])
+	lines.append("%s  (nivel %d/%d)" % [key.to_upper(), UpgradeManager.level_of(key), _max_level(key)])
 	if kind == UpgradeData.Kind.CONSUMABLE:
 		lines.append("Unidades: %d" % UpgradeManager.get_player().get_consumable_count(entity))
 	lines.append(_stats_text(entity, key, kind))
