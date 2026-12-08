@@ -117,8 +117,9 @@ func _ready() -> void:
 	# (Al añadir un Player a la escena, UpgradeManager.reset() borra las compras, así que al
 	# iniciar la stat devuelve 5, que es lo correcto para una partida nueva.)
 	_refresh_max_health()
+	_refresh_speed()
 	health = max_health
-	# Refresca el máximo si se compra la mejora a mitad de partida.
+	# Refresca el máximo y la velocidad si se compran mejoras a mitad de partida.
 	UpgradeManager.upgrade_purchased.connect(_on_upgrade_purchased)
 	for w in starting_weapons:
 		inventory.add(w)
@@ -163,11 +164,19 @@ func _refresh_max_health() -> void:
 	max_health = roundi(UpgradeManager.stat("Personaje", "max_health", 5))
 
 
+## Recalcula la velocidad efectiva desde el árbol de mejoras del personaje (base 300).
+## La mejora "Pies ligeros" suma a move_speed. No toca speed_factor (chicle/aturdidora)
+## ni el dash (usa _dash_velocity, independiente de speed).
+func _refresh_speed() -> void:
+	speed = UpgradeManager.stat("Personaje", "move_speed", 300.0)
+
+
 ## Al comprar una mejora del personaje, recalcula el máximo. Si subió, cura la diferencia
 ## (para que el corazón extra no quede vacío) y avisa al HUD.
 func _on_upgrade_purchased(_data: UpgradeData) -> void:
 	var previous: int = max_health
 	_refresh_max_health()
+	_refresh_speed()
 	if max_health > previous:
 		health = mini(max_health, health + (max_health - previous))
 		health_changed.emit(health, max_health)
@@ -803,6 +812,7 @@ func _max_out_all_upgrades() -> void:
 	# como comprada pero no emite upgrade_purchased, así que recalculamos el máximo
 	# aquí y curamos al tope (es un truco que lleva todo al máximo).
 	_refresh_max_health()
+	_refresh_speed()
 	health = max_health
 	health_changed.emit(health, max_health)
 

@@ -523,8 +523,8 @@ func _test_ranking_limit() -> void:
 		n.free()
 
 
-## Mejoras cambiadas: escopeta (cadencia y doble cañón), dash nivel 3 (bomba de humo)
-## y machete (sangrado de base/nivel 2 que el nivel 3 "oxidado" convierte en veneno).
+## Árbol de mejoras de 5 niveles: comprueba que stat() SUMA los mods del camino hasta el
+## nivel 5 en escopeta, machete y personaje (incluida la nueva mejora de velocidad move_speed).
 func _test_upgrade_changes() -> void:
 	var tree: NaryTree = UpgradeCatalog.build_tree()
 	var um: Node = UpgradeManagerScript.new()
@@ -537,6 +537,11 @@ func _test_upgrade_changes() -> void:
 	um._purchased["escopeta_3"] = true
 	_check(um.stat("Escopeta", "bullets_per_shot", 5.0) == 9.0 and um.stat("Escopeta", "pierce", 0.0) == 1.0, "Escopeta nivel 3: 9 perdigones que atraviesan 1 enemigo")
 	_check(um.stat("Escopeta", "damage", 2.0) == 2.0, "Escopeta nivel 3: ya no es solo +1 de daño")
+	# Niveles 4 y 5 de la Escopeta: los mods se SUMAN a lo largo del camino.
+	um._purchased["escopeta_4"] = true
+	_check(um.stat("Escopeta", "bullets_per_shot", 5.0) == 11.0 and um.stat("Escopeta", "damage", 2.0) == 3.0, "Escopeta nivel 4 (Postas pesadas): 11 perdigones y +1 de daño (daño=3)")
+	um._purchased["escopeta_5"] = true
+	_check(um.stat("Escopeta", "bullets_per_shot", 5.0) == 14.0 and um.stat("Escopeta", "pierce", 0.0) == 3.0, "Escopeta nivel 5 (Lluvia de plomo): 14 perdigones que atraviesan 3 enemigos")
 	var dash_base: NaryNode = tree.find(func(n: NaryNode) -> bool: return (n.value as UpgradeData).id == "dash_1")
 	um._base_nodes["Dash"] = dash_base
 	_check(um.stat("Dash", "dash_phase", 0.0) == 0.0, "Dash: sin la mejora 3 no atraviesa nada")
@@ -554,6 +559,12 @@ func _test_upgrade_changes() -> void:
 	um._purchased["machete_3"] = true
 	# Nivel 3 'Machete oxidado': el DoT sube a veneno potenciado (poison y poison_duration mayores que antes).
 	_check(um.stat("Machete", "poison", 0.0) == 2.0 and um.stat("Machete", "poison_duration", 0.0) == 4.0, "Machete nivel 3 (oxidado): el óxido infecta (poison=2, poison_duration=4.0)")
+	# Nivel 4 'Filo serrado': refuerza el sangrado (bleed 1 base +1 +2 = 4) sin tocar el veneno.
+	um._purchased["machete_4"] = true
+	_check(um.stat("Machete", "bleed", 1.0) == 4.0 and um.stat("Machete", "poison", 0.0) == 2.0, "Machete nivel 4 (Filo serrado): más sangrado (bleed=4), veneno sin cambios")
+	# Nivel 5 'Veneno de barrio': el veneno se acumula (poison 2+3=5, poison_duration 4.0+3.0=7.0).
+	um._purchased["machete_5"] = true
+	_check(um.stat("Machete", "poison", 0.0) == 5.0 and um.stat("Machete", "poison_duration", 0.0) == 7.0, "Machete nivel 5 (Veneno de barrio): veneno letal (poison=5, poison_duration=7.0)")
 	# Personaje: nivel 2 'Mas vida' sube la vida máxima de 5 a 10; nivel 3 'Piel dura' da 1s de i-frames.
 	var player_base: NaryNode = tree.find(func(n: NaryNode) -> bool: return (n.value as UpgradeData).id == "personaje_1")
 	um._base_nodes["Personaje"] = player_base
@@ -563,6 +574,13 @@ func _test_upgrade_changes() -> void:
 	_check(um.stat("Personaje", "hurt_iframes", 0.0) == 0.0, "Personaje nivel 2: todavía sin invencibilidad tras daño")
 	um._purchased["personaje_3"] = true
 	_check(um.stat("Personaje", "hurt_iframes", 0.0) == 1.0, "Personaje nivel 3 (Piel dura): 1 segundo de invencibilidad tras daño")
+	# Nivel 4 'Pies ligeros': la nueva mejora de velocidad. La velocidad base es 300.
+	_check(um.stat("Personaje", "move_speed", 300.0) == 300.0, "Personaje: sin la mejora la velocidad es la base (300)")
+	um._purchased["personaje_4"] = true
+	_check(um.stat("Personaje", "move_speed", 300.0) == 380.0, "Personaje nivel 4 (Pies ligeros): la velocidad sube de 300 a 380")
+	# Nivel 5 'Cuerpo de hierro': suma vida máxima (5+5+5=15) e i-frames (1.0+0.5=1.5).
+	um._purchased["personaje_5"] = true
+	_check(um.stat("Personaje", "max_health", 5.0) == 15.0 and um.stat("Personaje", "hurt_iframes", 0.0) == 1.5, "Personaje nivel 5 (Cuerpo de hierro): vida máxima 15 e invencibilidad 1.5s")
 	um.reset()
 	_check(um.stat("Escopeta", "bullets_per_shot", 5.0) == 5.0 and um.stat("Dash", "dash_phase", 0.0) == 0.0, "reset borra las mejoras compradas")
 	um.free()
