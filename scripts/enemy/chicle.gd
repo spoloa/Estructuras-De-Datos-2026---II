@@ -12,9 +12,10 @@ extends CharacterBody2D
 
 signal died
 
-@export var max_health: int = 3
-## Ágil pero sin pasar al jugador (el jugador va a 300).
-@export var move_speed: float = 230.0
+@export var max_health: int = 7
+## Muy rápido: por encima del jugador (300) para que se sientan "muy rápidos",
+## pero aún esquivable. Compensa su mayor vida con un daño de contacto bajo.
+@export var move_speed: float = 360.0
 @export var contact_damage: int = 1
 @export var contact_cooldown: float = 0.8
 ## Si el dibujo original del sprite mira a la IZQUIERDA, déjalo en true.
