@@ -17,17 +17,17 @@ signal enraged
 signal agent_defeated(type: String)
 signal defeated
 
-## Vida de la fase 2.
-@export var max_health: int = 300
+## Vida de la fase 2 (300 -> 420: jefe más duro pero aún vencible).
+@export var max_health: int = 420
 @export var agent_shield_scene: PackedScene
 @export var agent_gas_scene: PackedScene
 
 ## Escuadrones de la fase 1: cuántos agentes de cada tipo salen en cada uno. Edita a gusto.
 const SQUADS: Array[Dictionary] = [
-	{"shield": 3, "gas": 2},
-	{"shield": 4, "gas": 3},
-	{"shield": 5, "gas": 3},
+	{"shield": 3, "gas": 3},
+	{"shield": 4, "gas": 4},
 	{"shield": 5, "gas": 4},
+	{"shield": 6, "gas": 5},
 ]
 ## Segundos entre un agente y el siguiente al salir de la puerta.
 const AGENT_INTERVAL: float = 0.7
@@ -448,7 +448,7 @@ func _tick_fire(delta: float) -> void:
 
 func _tick_recover() -> void:
 	_roam()
-	var wait: float = 0.9 if enraged_mode else 1.5
+	var wait: float = 0.7 if enraged_mode else 1.2
 	if _state_time >= wait:
 		_go_drive()
 
@@ -496,7 +496,7 @@ func _tick_charge(_delta: float) -> void:
 	# daña con TODA el área del sprite; si sigue encima, vuelve a pegar cada 0.7 s
 	if _charge_hit_time <= 0.0 and _player_in_sprite_rect(0.0):
 		_charge_hit_time = 0.7
-		_player.take_damage(2)
+		_player.take_damage(3)
 		_push_player(_charge_dir * 420.0)
 	if _state_time >= 0.9 or get_slide_collision_count() > 0 and _state_time > 0.15:
 		velocity = Vector2.ZERO
