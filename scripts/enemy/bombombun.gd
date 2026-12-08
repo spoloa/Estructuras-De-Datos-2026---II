@@ -362,11 +362,21 @@ func _spawn_chicles() -> void:
 		return
 	var count: int = randi_range(maxi(1, chicle_count_min), maxi(chicle_count_min, chicle_count_max))
 	var origin := global_position
-	var wm := get_tree().get_first_node_in_group("wave_manager")
+	# DESACOPLE DEL WAVEMANAGER PARA REFUERZOS DEL JEFE (fase 3):
+	# Un bombombun que soltó HelicopterBoss._spawn_add queda marcado en el grupo
+	# "boss_arena_add". En ese caso NO se busca el WaveManager de las salas: sus chicles y su
+	# ChicleEmitter se crean con wm = null, así que no entran en _enemies/_pending_spawners y
+	# el combate del jefe no toca el conteo de oleadas, el puntaje (enemy_killed) ni el
+	# reubicador de atascados (_relocate_stuck_enemies) de las salas (la victoria del jefe la
+	# decide solo HelicopterBoss.defeated). Para los bombombunes NORMALES de las salas el flujo
+	# sigue EXACTO: se busca el grupo "wave_manager" y los chicles se registran para que la
+	# puerta no se abra hasta que mueran los 6-7 chicles (lógica de b0bbc16/066fdd5).
+	var is_boss_add: bool = is_in_group("boss_arena_add")
+	var wm: Object = null if is_boss_add else get_tree().get_first_node_in_group("wave_manager")
 
 	# (2) PRIMER chicle de inmediato y registrado ANTES de died.emit(): evita el hueco en el
 	# que _enemies quedaría vacío y la puerta se abriría antes de tiempo.
-	BonBonBum.make_chicle(parent, chicle_scene, player, origin, 0, count, wm)
+	BonBonBum.make_chicle(parent, chicle_scene, player, origin, 0, count, wm, is_boss_add)
 
 	# (1)+(3) El resto los gotea un nodo emisor que sobrevive al queue_free del BonBonBum.
 	if count <= 1:
@@ -378,6 +388,7 @@ func _spawn_chicles() -> void:
 	emitter.count = count
 	emitter.start_index = 1   # el índice 0 ya salió arriba
 	emitter.wave_manager = wm
+	emitter.boss_add = is_boss_add   # propaga la marca para que sus chicles tampoco se registren
 	# (5) El emisor se registra como "pendiente" en la oleada ANTES de died.emit() (este método
 	# corre justo antes; ver take_damage). Así la puerta NO se abre aunque el jugador mate el
 	# primer chicle en el hueco de 0.15-0.35 s antes de que salga el segundo: mientras el emisor
@@ -394,11 +405,17 @@ func _spawn_chicles() -> void:
 ## Compartido por el BonBonBum (primer chicle, síncrono) y por ChicleEmitter (los restantes,
 ## goteados), así el reparto radial y el registro son idénticos para todos. Es static para
 ## que el emisor pueda llamarlo sin depender del BonBonBum, que ya fue liberado.
-static func make_chicle(parent: Node, scene: PackedScene, p: Player, origin: Vector2, index: int, count: int, wm: Object) -> void:
+## El parámetro boss_add marca el chicle en el grupo "boss_arena_add" cuando viene de un
+## bombombun del jefe (fase 3): así el HelicopterBoss puede limpiarlo por pertenencia (no por
+## barrer grupos enteros) y queda explícito que NO pertenece a las oleadas de las salas. En ese
+## caso wm llega null, de modo que tampoco se registra en el WaveManager.
+static func make_chicle(parent: Node, scene: PackedScene, p: Player, origin: Vector2, index: int, count: int, wm: Object, boss_add: bool = false) -> void:
 	if scene == null or parent == null or not is_instance_valid(parent):
 		return
 	var chicle := scene.instantiate()
 	parent.add_child(chicle)
+	if boss_add:
+		chicle.add_to_group("boss_arena_add")
 	# Radial: un sector por chicle (TAU*index/count) + jitter de ángulo; radio con jitter.
 	var angle: float = TAU * float(index) / float(maxi(1, count)) + randf_range(-0.4, 0.4)
 	var radius: float = randf_range(40.0, 90.0)
@@ -422,6 +439,9 @@ class ChicleEmitter extends Node2D:
 	var count: int = 0
 	var start_index: int = 1
 	var wave_manager: Object = null
+	## true si el bombombun de origen era un refuerzo del jefe (fase 3): marca cada chicle en
+	## "boss_arena_add" y, como wave_manager llega null, no se registra en el WaveManager.
+	var boss_add: bool = false
 	## Evita avisar al WaveManager dos veces (al terminar normalmente y luego en _exit_tree).
 	var _released: bool = false
 
@@ -440,7 +460,7 @@ class ChicleEmitter extends Node2D:
 			if parent == null or not is_instance_valid(parent):
 				queue_free()   # _exit_tree dará de baja el candado
 				return
-			BonBonBum.make_chicle(parent, chicle_scene, player, origin, i, count, wave_manager)
+			BonBonBum.make_chicle(parent, chicle_scene, player, origin, i, count, wave_manager, boss_add)
 		# Ya salieron TODOS los chicles: estos quedan en _enemies hasta que el jugador los mate,
 		# así que ya es seguro soltar el candado y dejar que la oleada pueda terminar.
 		_release()

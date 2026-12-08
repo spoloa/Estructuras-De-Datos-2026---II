@@ -465,6 +465,14 @@ func _spawn_add() -> void:
 	if parent == null:
 		return
 	parent.add_child(add)
+	# Marca de PERTENENCIA al combate del jefe. Sirve para dos cosas:
+	#  1) Desacople del WaveManager: bombombun._spawn_chicles lo lee (is_in_group) y, si es un
+	#     refuerzo del jefe, NO busca el WaveManager de las salas, así sus chicles/emisor no se
+	#     registran en el conteo de oleadas, el puntaje ni el reubicador de atascados.
+	#  2) Limpieza acotada: _clear_adds puede liberar por este grupo (los chicles que sueltan los
+	#     bombombunes del jefe también quedan marcados, ver BonBonBum.make_chicle) sin barrer
+	#     nodos ajenos que casualmente estén en "enemy"/"gas_cloud"/"danger_zone".
+	add.add_to_group("boss_arena_add")
 	add.global_position = _pick_spawn_point()
 	# Los refuerzos se autoadquieren al jugador por su propia DetectionArea (tigre 900px,
 	# bombombun 520px); aun así, si la escena expone 'player', se lo pasamos de una vez.
@@ -547,20 +555,23 @@ func _die() -> void:
 
 ## Limpieza de las oleadas de la fase 3 (FEAT-004). Se llama desde _die(); también se usa en
 ## halt() (jugador muerto / fin de partida). Detiene la aparición de refuerzos (el guard de
-## _spawn_tick ya corta con _dead/_halted) y libera lo que dejó el combate, con el mismo alcance
-## que TankBoss._die(): los refuerzos que ESTE jefe soltó (tigres/bombombunes) más los restos del
-## suelo por grupos ('gas_cloud', 'danger_zone') y los chicles que sueltan los bombombunes al morir
-## (grupo 'enemy'). No se sale de ese alcance: en la arena del jefe no hay otros nodos de esos
-## grupos, así que no se tocan nodos ajenos al combate.
+## _spawn_tick ya corta con _dead/_halted) y libera SOLO lo que pertenece a este combate:
+##   - los refuerzos que ESTE jefe soltó, trackeados en _adds (tigres/bombombunes); y
+##   - todo nodo marcado en el grupo "boss_arena_add": _spawn_add marca cada refuerzo con ese
+##     grupo y BonBonBum.make_chicle marca los chicles que sueltan los bombombunes del jefe. Así
+##     también se recogen los chicles (y cualquier resto derivado) sin barrer grupos genéricos.
+## Limpieza ACOTADA POR PERTENENCIA (review #2): antes se barrían los grupos enteros
+## "enemy"/"gas_cloud"/"danger_zone", lo que podía liberar nodos ajenos al combate si algún día
+## la arena contuviera otros. Ahora solo se libera lo que lleva la marca del jefe, de modo que
+## un nodo que no sea del encuentro nunca se toca.
 func _clear_adds() -> void:
 	for add in _adds:
 		if is_instance_valid(add):
 			add.queue_free()
 	_adds.clear()
-	for group in ["gas_cloud", "danger_zone", "enemy"]:
-		for node in get_tree().get_nodes_in_group(group):
-			if is_instance_valid(node) and node != self:
-				node.queue_free()
+	for node in get_tree().get_nodes_in_group("boss_arena_add"):
+		if is_instance_valid(node) and node != self:
+			node.queue_free()
 
 
 func _death_sequence() -> void:
@@ -580,6 +591,13 @@ func _death_sequence() -> void:
 	fade.tween_property(self, "modulate:a", 0.0, 0.9)
 	fade.tween_property(self, "scale", Vector2(1.0, 0.85), 0.9)
 	await get_tree().create_timer(0.9, false).timeout
+	# No declarar victoria si el combate se detuvo DURANTE la secuencia de muerte (~3 s): si el
+	# jugador murió en ese intervalo, BossEncounter._on_player_died llamó halt() (_halted = true),
+	# y la derrota del jugador debe prevalecer sobre la victoria. Mismo blindaje que usa TankBoss
+	# en sus awaits (is_inside_tree()/_halted). (review #3)
+	if _halted or not is_inside_tree():
+		queue_free()
+		return
 	defeated.emit()
 	queue_free()
 
