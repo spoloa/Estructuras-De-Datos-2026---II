@@ -389,6 +389,16 @@ func _spawn_chicles() -> void:
 	emitter.start_index = 1   # el índice 0 ya salió arriba
 	emitter.wave_manager = wm
 	emitter.boss_add = is_boss_add   # propaga la marca para que sus chicles tampoco se registren
+	# LIMPIEZA AL MORIR EL JEFE (review v2 #1): el propio EMISOR también entra en el grupo
+	# "boss_arena_add" cuando es un refuerzo del jefe. Así HelicopterBoss._clear_adds (que libera
+	# _adds + el grupo "boss_arena_add") también lo libera al morir/detenerse el jefe aereo y el
+	# goteo se detiene; sin esto, los chicles que el emisor soltara DESPUÉS del único barrido de
+	# _clear_adds sobrevivirían al final del encuentro. Es seguro: _emit_loop comprueba
+	# is_inside_tree() tras cada timer y _exit_tree/_release maneja el candado (no-op aquí porque
+	# wm es null). Solo el camino del jefe recibe la marca; el emisor de un bombombun NORMAL
+	# sigue sin pertenecer a "boss_arena_add" y conserva su registro en el WaveManager de salas.
+	if is_boss_add:
+		emitter.add_to_group("boss_arena_add")
 	# (5) El emisor se registra como "pendiente" en la oleada ANTES de died.emit() (este método
 	# corre justo antes; ver take_damage). Así la puerta NO se abre aunque el jugador mate el
 	# primer chicle en el hueco de 0.15-0.35 s antes de que salga el segundo: mientras el emisor
