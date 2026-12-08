@@ -151,6 +151,10 @@ func _spawn_boss() -> void:
 func _on_phase_changed(phase: int) -> void:
 	if phase == 2:
 		_announce("¡LA TANQUETA SE ACTIVA!", Color(1.0, 0.45, 0.3))
+	elif phase == 3:
+		# La tanqueta cayó: llega el jefe aéreo. La barra sigue enlazada a la tanqueta (que reenvía
+		# las señales del jefe aéreo), así que no hay que recablear nada.
+		_announce("¡LLEGA EL HELICÓPTERO DEL TIGRE MILITAR!", Color(0.5, 0.85, 0.45))
 
 
 func _on_boss_defeated() -> void:

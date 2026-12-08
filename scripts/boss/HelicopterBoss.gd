@@ -21,7 +21,9 @@ signal health_changed(current: int, maximum: int)
 signal enraged
 signal defeated
 
-## Vida de la fase 3 (el valor afinado final lo ajusta FEAT-005). Arranca alta: jefe bastante difícil.
+## Vida de la fase 3. FEAT-005 lo deja en 600 (rango afinado 500-700), en línea con la tanqueta del
+## frente 4 (650): jefe bastante difícil pero vencible con armas nivel 5 y hasta ~10 vidas/i-frames,
+## porque solo recibe daño en las ventanas LANDED (~3.5 s) y es invulnerable mientras vuela.
 @export var max_health: int = 600
 ## Escena del proyectil de bolsa de dinero. Si queda vacía se crea una MoneyBag por código.
 @export var money_bag_scene: PackedScene
@@ -58,14 +60,15 @@ signal defeated
 # ---- ataques de bolsa (LANDED) ----
 ## Radio del cabezazo en área con la bolsa.
 @export var slam_radius: float = 300.0
-## Daño del cabezazo en área.
-@export var slam_damage: int = 4
-## Aviso (s) del cabezazo (crece el anillo).
+## Daño del cabezazo en área (FEAT-005: ~3, golpe único con dedupe; antes 4). Alto pero esquivable
+## gracias al anillo de aviso de slam_windup.
+@export var slam_damage: int = 3
+## Aviso (s) del cabezazo (crece el anillo). FEAT-005: ~0.5-0.7 s de anticipación.
 @export var slam_windup: float = 0.7
 ## Radio del reventón de la bolsa lanzada.
 @export var throw_radius: float = 160.0
-## Daño de la bolsa lanzada.
-@export var throw_damage: int = 4
+## Daño de la bolsa lanzada (FEAT-005: ~3 en radio pequeño dirigido al jugador; antes 4).
+@export var throw_damage: int = 3
 
 # ---- tiempos de estado ----
 ## Cuánto vuela antes de bajar (se acorta al enfurecerse).

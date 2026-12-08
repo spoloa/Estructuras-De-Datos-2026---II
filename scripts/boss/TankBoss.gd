@@ -6,8 +6,17 @@ extends CharacterBody2D
 ##   escuadrones de agentes (con escudo y con lanzagás). Hay que derrotarlos a todos.
 ## FASE 2 (expuesta): se activan los cañones de agua del techo y la tanqueta ataca con chorros
 ##   (barrido, seguimiento, cruzado) y, cuando está enfurecida (poca vida), embiste.
+## FASE 3 (aérea): cuando la tanqueta llega a 0 de vida en la fase 2 NO termina el combate:
+##   se retira (sin emitir defeated) y entra el HelicopterBoss (tigre militar frentón en un
+##   helicóptero). La VICTORIA real (defeated) solo se emite cuando ese jefe aéreo muere.
 ##
 ## Quien la maneja es BossEncounter: llama a setup() y luego a start().
+##
+## DECISIÓN (fase 3): el jefe aéreo lo instancia y encadena ESTA tanqueta (no BossEncounter), con
+## un preload de scenes/boss/HelicopterBoss.tscn, para no tener que tocar la escena ni añadir un
+## @export. La tanqueta reenvía las señales del jefe aéreo (health_changed/defeated) como propias
+## para que la BossHealthBar ya enlazada a la tanqueta siga funcionando sin recablear nada.
+const HELICOPTER_SCENE: PackedScene = preload("res://scenes/boss/HelicopterBoss.tscn")
 
 signal armor_progress(cleared: int, total: int)
 signal health_changed(current: int, maximum: int)
@@ -87,6 +96,8 @@ var _last_ping_msec: int = 0
 var _time: float = 0.0
 var _sirens: Sirens
 var _steam: CPUParticles2D
+## Jefe aéreo de la fase 3 (se instancia al caer la tanqueta en la fase 2). null hasta entonces.
+var _boss3: HelicopterBoss = null
 
 @onready var body: AnimatedSprite2D = $Body
 @onready var hatch: AnimatedSprite2D = $Hatch
@@ -132,12 +143,15 @@ func start() -> void:
 	_run_phase_one()
 
 
-## Detiene todo (el jugador murió o terminó la partida).
+## Detiene todo (el jugador murió o terminó la partida). Si ya está en la fase 3, también detiene
+## el jefe aéreo (para su oleada y lo congela).
 func halt() -> void:
 	_halted = true
 	_set_jets_off()
 	velocity = Vector2.ZERO
 	set_physics_process(false)
+	if _boss3 != null and is_instance_valid(_boss3):
+		_boss3.halt()
 
 
 # ------------------------------------------------------------------ FASE 1
@@ -209,7 +223,10 @@ func _on_agent_died(agent: Node) -> void:
 
 # ------------------------------------------------------------------ FASE 2
 
-## Truco: se salta la fase de los agentes y pasa directo a la tanqueta (fase 2). Solo sirve en la fase 1.
+## Truco: se salta la fase de los agentes y pasa directo a la tanqueta (fase 2). Solo sirve en la
+## fase 1 (el guard `phase != 1` lo impide en cualquier otra fase). NO puede saltar la fase 3:
+## la fase 3 solo se alcanza derrotando a la tanqueta en la fase 2 (ver _start_phase_three), nunca
+## por este truco.
 func skip_to_phase_two() -> bool:
 	if _dead or _halted or phase != 1:
 		return false
@@ -593,7 +610,9 @@ func take_damage(amount: int, _pierce_shield: bool = false) -> void:
 		GameFeel.shake(10.0, 0.6)
 		_charge_on_enrage()
 	if health <= 0:
-		_die()
+		# La tanqueta cae en la fase 2 -> NO termina el combate: pasa a la fase 3 (jefe aéreo).
+		# El `defeated` del combate solo se emitirá cuando muera el jefe aéreo (señal reenviada).
+		_start_phase_three()
 
 
 ## Fase 1: el blindaje rechaza los ataques (chispas y "clang").
@@ -608,15 +627,49 @@ func _ping() -> void:
 		AudioManager.play("hit", -10.0, 0.05, 2.2)
 
 
-func _die() -> void:
-	if _dead:
+# ------------------------------------------------------------------ FASE 3 (jefe aéreo)
+
+## La tanqueta cayó en la fase 2: en vez de terminar el combate, se retira (sin emitir defeated)
+## y entra el HelicopterBoss. Reenviamos sus señales (health_changed/defeated) como propias para
+## que la BossHealthBar ya enlazada a la tanqueta siga actualizándose con el jefe aéreo.
+func _start_phase_three() -> void:
+	if _dead or _halted or phase == 3:
 		return
-	_dead = true
-	_state = State.DEAD
+	phase = 3
+	_retire_tank()
+	# Instancia el jefe aéreo en el MISMO padre que la tanqueta (get_parent()).
+	var boss3: HelicopterBoss = HELICOPTER_SCENE.instantiate() as HelicopterBoss
+	get_parent().add_child(boss3)
+	boss3.global_position = Vector2(_arena.get_center().x, _arena.position.y + _arena.size.y * 0.22)
+	# Las escenas de refuerzos ya vienen asignadas en HelicopterBoss.tscn (FEAT-004): solo las
+	# ponemos si estuvieran vacías, para no pisar la configuración de la escena.
+	if boss3.tiger_scene == null:
+		boss3.tiger_scene = preload("res://scenes/tiger.tscn")
+	if boss3.bombombun_scene == null:
+		boss3.bombombun_scene = preload("res://scenes/BonBonBum.tscn")
+	# Reenvío de señales: la barra de vida sigue enlazada a la tanqueta, así que re-emitimos.
+	boss3.health_changed.connect(func(current: int, maximum: int) -> void:
+		health_changed.emit(current, maximum))
+	boss3.defeated.connect(func() -> void:
+		defeated.emit())   # victoria REAL del combate: solo al morir el jefe aéreo
+	_boss3 = boss3
+	# ORDEN IMPORTANTE para la barra: primero reenviamos la vida LLENA del jefe aéreo (start() emite
+	# health_changed(max, max) -> la barra fija max_value y value con el máximo del jefe aéreo) y
+	# LUEGO phase_changed(3) (pinta título/subtítulo de la fase 3 y deja la barra llena). Así la
+	# barra muestra el máximo real del jefe aéreo, no el de la tanqueta.
+	boss3.setup(_arena, _player)
+	boss3.start()
+	phase_changed.emit(3)
+
+
+## Retira la tanqueta al pasar a la fase 3: apaga chorros, esconde cuerpo/cañones, deja de ser
+## vulnerable (las balas perdidas rebotan sin efecto) y detiene su máquina de estados y el contacto.
+## Un pequeño humo/flash de "se retira", pero NO emite defeated (la victoria la decide el jefe aéreo).
+func _retire_tank() -> void:
 	_vulnerable = false
+	_state = State.DEAD   # frena _physics_process (match cae al default: velocity = 0) y el contacto
 	_set_jets_off()
 	velocity = Vector2.ZERO
-	body.play(&"idle")
 	_sirens.fast = false
 	_sirens.visible = false
 	for agent in _agents:
@@ -625,27 +678,17 @@ func _die() -> void:
 	_agents.clear()
 	for cloud in get_tree().get_nodes_in_group("gas_cloud"):
 		cloud.queue_free()
-	_death_sequence()
-
-
-func _death_sequence() -> void:
-	# serie de explosiones por todo el cuerpo y una grande al final
-	for i in 11:
-		var p: Vector2 = global_position + Vector2(randf_range(-BODY_HALF.x, BODY_HALF.x), randf_range(-BODY_HALF.y, BODY_HALF.y))
-		GameFeel.burst(p, Color(1.0, randf_range(0.4, 0.8), 0.15), 26, 360.0, 8.0)
-		GameFeel.shake(10.0, 0.25)
-		GameFeel.flash(body, Color(2.5, 1.5, 1.0), 0.12)
-		AudioManager.play("explosion", -6.0, 0.15, randf_range(0.8, 1.3))
-		await get_tree().create_timer(0.22, false).timeout
-		if not is_inside_tree():
-			return
-	GameFeel.enemy_died(global_position, true)
+	# Humo + chispazo de retirada y se desvanece (queda oculta, sin emitir defeated).
+	_steam.emitting = true
+	GameFeel.flash(body, Color(2.5, 1.5, 1.0), 0.2)
+	GameFeel.shake(8.0, 0.4)
+	AudioManager.play("explosion", -8.0, 0.1, 0.9)
 	var fade := create_tween().set_parallel(true)
-	fade.tween_property(self, "modulate:a", 0.0, 0.9)
-	fade.tween_property(self, "scale", Vector2(1.0, 0.85), 0.9)
-	await get_tree().create_timer(0.9, false).timeout
-	defeated.emit()
-	queue_free()
+	fade.tween_property(self, "modulate:a", 0.0, 0.8)
+	fade.tween_property(body, "scale", Vector2(0.9, 0.85), 0.8)
+	fade.chain().tween_callback(func() -> void:
+		visible = false
+		_steam.emitting = false)
 
 
 # ------------------------------------------------------------------ utilidades

@@ -85,6 +85,19 @@ func _on_phase_changed(phase: int) -> void:
 		_fill.bg_color = STEEL
 		_fill.border_color = STEEL_DARK
 		_subtitle.text = "BLINDAJE ACTIVO  -  derrota a los agentes del ESIRF"
+	elif phase == 3:
+		# Fase 3: jefe aéreo (helicóptero + tigre militar frentón). La tanqueta reenvía las señales
+		# del jefe aéreo, así que la barra sigue enlazada a la tanqueta. El max del jefe aéreo NO es
+		# _boss.max_health (esa es la vida de la tanqueta): se toma del health_changed reenviado
+		# (su `maximum`), que _on_health_changed ya aplica a _bar.max_value. El jefe aéreo emite su
+		# health_changed con la vida llena ANTES de este phase_changed(3)? No garantizado, así que
+		# dejamos la barra llena de momento y el primer health_changed reenviado fijará el max real.
+		_fill.bg_color = RED
+		_fill.border_color = RED_DARK
+		if _bar.max_value > 0.0:
+			_bar.value = _bar.max_value
+		_title.text = "TIGRE MILITAR EN HELICÓPTERO"
+		_subtitle.text = "¡Baja del aire para golpearlo! Esquiva disparos y bolsas de dinero"
 	else:
 		_fill.bg_color = RED
 		_fill.border_color = RED_DARK
