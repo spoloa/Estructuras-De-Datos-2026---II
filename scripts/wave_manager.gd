@@ -75,6 +75,13 @@ var _spawn_rng := RandomNumberGenerator.new()
 var _check_timer: float = 0.0
 ## Apariciones con aviso en curso: la oleada no termina mientras haya alguna pendiente.
 var _pending: int = 0
+## "Emisores" que todavía están soltando enemigos a cuentagotas (p. ej. el ChicleEmitter que
+## suelta los 6-7 chicles de un BonBonBum escalonados en el tiempo). Mientras haya alguno vivo
+## aquí, la oleada/sala NO se considera terminada y la puerta NO se abre, aunque _enemies quede
+## vacío un instante entre chicle y chicle. NO son enemigos contables (no están en el grupo
+## "enemy" ni dan puntaje); son solo un candado "todavía estoy generando". Se registran con
+## register_pending_spawner y se liberan con release_pending_spawner (o al ser freed: _purge_freed).
+var _pending_spawners: Dictionary = {}
 ## Sectores (de 8, alrededor del jugador) usados hace poco; se evita repetirlos para variar.
 var _recent_sectors: Array[int] = []
 var _flank_sector: int = -1
@@ -139,6 +146,7 @@ func enter_room_mode() -> void:
 	_starting_wave = false
 	_spawning = false
 	_completed = true   # así nunca se emite all_waves_completed: el jefe lo inicia la puerta
+	_pending_spawners.clear()   # al cambiar de modo no queda ningún goteo pendiente del modo anterior
 	waves.clear()
 
 
@@ -367,9 +375,29 @@ func register_spawned_enemy(enemy: Node, type: String) -> void:
 	enemy.died.connect(_on_enemy_died.bind(enemy))
 
 
+## Registra un "emisor" que seguirá soltando enemigos a cuentagotas (el ChicleEmitter de un
+## BonBonBum; ver scripts/enemy/bombombun.gd). Debe llamarse de forma SÍNCRONA ANTES de que el
+## BonBonBum emita 'died', para que la oleada no se complete en el hueco entre su muerte y la
+## salida de los chicles siguientes. Mientras el emisor siga registrado, _check_wave_finished no
+## abre la puerta aunque _enemies quede vacío un instante. El emisor se libera solo cuando suelta
+## su último chicle (release_pending_spawner) o si es destruido (_purge_freed lo descarta).
+func register_pending_spawner(spawner: Node) -> void:
+	if spawner == null or not is_instance_valid(spawner):
+		return
+	_pending_spawners[spawner] = true
+
+
+## Quita a un emisor del candado (ya terminó de soltar sus enemigos). Si con eso ya no queda
+## nada pendiente, reevalúa si la oleada terminó (los chicles que soltó siguen en _enemies hasta
+## que el jugador los mate; entonces _on_enemy_died cerrará la oleada).
+func release_pending_spawner(spawner: Node) -> void:
+	if _pending_spawners.erase(spawner):
+		_check_wave_finished()
+
+
 func _check_wave_finished() -> void:
 	_purge_freed()
-	if _enemies.is_empty() and not _spawning and _pending == 0:
+	if _enemies.is_empty() and not _spawning and _pending == 0 and _pending_spawners.is_empty():
 		if _reported_wave != _wave_number:  # se anuncia una sola vez por oleada
 			_reported_wave = _wave_number
 			wave_completed.emit(_wave_number)
@@ -384,6 +412,12 @@ func _purge_freed() -> bool:
 		if not is_instance_valid(enemy):
 			_enemies.erase(enemy)
 			_track.erase(enemy)
+			removed = true
+	# Un emisor destruido (p. ej. por cierre de la sala/escena) no debe dejar la oleada
+	# atascada para siempre: se descarta del candado igual que los enemigos fantasma.
+	for spawner in _pending_spawners.keys():
+		if not is_instance_valid(spawner):
+			_pending_spawners.erase(spawner)
 			removed = true
 	return removed
 
@@ -429,6 +463,9 @@ func skip_to_boss_wave() -> void:
 	_enemies.clear()
 	_track.clear()
 	_pending = 0
+	# Soltar cualquier emisor de chicles pendiente: si no, el candado podría dejar la
+	# transición al jefe esperando a un goteo que ya no importa.
+	_pending_spawners.clear()
 	
 	# 2. Vaciar la cola de oleadas
 	waves.clear()

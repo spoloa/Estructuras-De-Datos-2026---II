@@ -378,6 +378,13 @@ func _spawn_chicles() -> void:
 	emitter.count = count
 	emitter.start_index = 1   # el índice 0 ya salió arriba
 	emitter.wave_manager = wm
+	# (5) El emisor se registra como "pendiente" en la oleada ANTES de died.emit() (este método
+	# corre justo antes; ver take_damage). Así la puerta NO se abre aunque el jugador mate el
+	# primer chicle en el hueco de 0.15-0.35 s antes de que salga el segundo: mientras el emisor
+	# siga goteando chicles, la oleada no se considera terminada. El emisor se da de baja solo
+	# cuando suelta su ÚLTIMO chicle (release_pending_spawner en _emit_loop / _exit_tree).
+	if wm != null and wm.has_method("register_pending_spawner"):
+		wm.register_pending_spawner(emitter)
 	# Se cuelga del parent (sala/escena), NO del BonBonBum, para seguir vivo tras su muerte.
 	parent.add_child(emitter)
 
@@ -404,7 +411,10 @@ static func make_chicle(parent: Node, scene: PackedScene, p: Player, origin: Vec
 
 ## Nodo EMISOR que gotea los chicles restantes uno a uno después de que el BonBonBum murió y
 ## se liberó. Es un simple temporizador: NO está en el grupo "enemy" y NO se registra en
-## WaveManager, así que no cuenta como enemigo. Al soltar el último chicle se autolibera.
+## WaveManager como enemigo contable (no da puntaje). SÍ se registra como "pendiente" en la
+## oleada (register_pending_spawner), de modo que mientras siga goteando chicles la puerta no se
+## abre aunque _enemies quede vacío un instante entre chicle y chicle. Al soltar el último chicle
+## se da de baja del candado (release_pending_spawner) y se autolibera con queue_free.
 class ChicleEmitter extends Node2D:
 	var chicle_scene: PackedScene
 	var player: Player
@@ -412,21 +422,40 @@ class ChicleEmitter extends Node2D:
 	var count: int = 0
 	var start_index: int = 1
 	var wave_manager: Object = null
+	## Evita avisar al WaveManager dos veces (al terminar normalmente y luego en _exit_tree).
+	var _released: bool = false
 
 	func _ready() -> void:
 		_emit_loop()
 
 	## Suelta los chicles desde start_index hasta count con un intervalo aleatorio entre
 	## cada uno (0.15-0.35 s) usando await sobre un timer ligado al árbol (ignore_time_scale
-	## = false). Tras soltar el último, el emisor se autolibera con queue_free.
+	## = false). Tras soltar el último se da de baja del candado de la oleada y se autolibera.
 	func _emit_loop() -> void:
 		for i in range(start_index, count):
 			await get_tree().create_timer(randf_range(0.15, 0.35), false).timeout
 			if not is_inside_tree():
-				return   # la sala/escena se cerró a mitad del goteo
+				return   # la sala/escena se cerró a mitad del goteo (release corre en _exit_tree)
 			var parent := get_parent()
 			if parent == null or not is_instance_valid(parent):
-				queue_free()
+				queue_free()   # _exit_tree dará de baja el candado
 				return
 			BonBonBum.make_chicle(parent, chicle_scene, player, origin, i, count, wave_manager)
+		# Ya salieron TODOS los chicles: estos quedan en _enemies hasta que el jugador los mate,
+		# así que ya es seguro soltar el candado y dejar que la oleada pueda terminar.
+		_release()
 		queue_free()
+
+	## Da de baja el candado "pendiente" en el WaveManager (idempotente). Se llama al terminar
+	## el goteo y también en _exit_tree por si la sala/escena se cierra a mitad (teardown): así
+	## un emisor forzado a liberarse nunca deja la oleada atascada para siempre.
+	func _release() -> void:
+		if _released:
+			return
+		_released = true
+		if wave_manager != null and is_instance_valid(wave_manager) \
+				and wave_manager.has_method("release_pending_spawner"):
+			wave_manager.release_pending_spawner(self)
+
+	func _exit_tree() -> void:
+		_release()
