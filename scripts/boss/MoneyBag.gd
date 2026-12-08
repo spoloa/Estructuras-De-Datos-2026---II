@@ -7,9 +7,8 @@ extends Node2D
 ##
 ## Modelo: scripts/boss/GasGrenade.gd (arco a objetivo + marca de caída en _draw).
 
-## Tamaño del dibujo en pantalla. El sprite de la bolsa ahora es de 56x56 px (antes 32x32), así que
-## se baja la escala para que la bolsa en pantalla quede de un tamaño parecido al anterior.
-const DRAW_SCALE: float = 2.0
+## Tamaño del dibujo en pantalla: el cuadro de la bolsa es de 32x32 px -> 96x96 px en pantalla.
+const DRAW_SCALE: float = 3.0
 ## Altura máxima del arco (px).
 const ARC_HEIGHT: float = 230.0
 

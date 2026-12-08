@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ds2026bolsa3c3"
-path="res://.godot/imported/bolsa_dinero.png-33c4d5e6f708192a3b4c5d6e7f081933.ctex"
+uid="uid://bad3vj6sa0xue"
+path="res://.godot/imported/bolsa_dinero.png-4943ce99424793948e3ca116e4bc74e3.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://animations/Esirf/bolsa_dinero.png"
-dest_files=["res://.godot/imported/bolsa_dinero.png-33c4d5e6f708192a3b4c5d6e7f081933.ctex"]
+dest_files=["res://.godot/imported/bolsa_dinero.png-4943ce99424793948e3ca116e4bc74e3.ctex"]
 
 [params]
 
