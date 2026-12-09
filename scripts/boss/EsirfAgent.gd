@@ -11,18 +11,22 @@ signal died
 enum Role { SHIELD, GAS }
 
 @export var role: Role = Role.SHIELD
-@export var max_health: int = 14
+## Frente dificultad: agentes de la fase 1 un poco más duros (antes 14 -> 18 de vida).
+@export var max_health: int = 18
 @export var move_speed: float = 120.0
 ## Segundos con el escudo arriba (inmune) y abajo (vulnerable). El ciclo arranca en un punto al azar.
-@export var shield_up_time: float = 2.4
-@export var shield_down_time: float = 2.2
+## Frente dificultad: aguantan el escudo un pelín más (2.4 -> 2.7) y la ventana vulnerable es más
+## corta (2.2 -> 1.9), así que hay que afinar más el momento de dispararles.
+@export var shield_up_time: float = 2.7
+@export var shield_down_time: float = 1.9
 ## XP que suelta al morir.
 @export var xp_min: int = 3
 @export var xp_max: int = 5
 
 @export_group("Bastón (bolillo)")
 @export var melee_range: float = 120.0
-@export var melee_damage: int = 1
+## Frente dificultad: el bolillazo pega 2 (antes 1) para que la fase 1 presione más de cerca.
+@export var melee_damage: int = 2
 @export var melee_windup: float = 0.35
 @export var melee_cooldown: float = 1.1
 
