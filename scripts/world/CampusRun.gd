@@ -35,6 +35,9 @@ const DOOR_INSET: float = 170.0
 var graph: Graph
 var current: RoomData
 var keys: int = 0
+## Índices (0..4) de los snacks realmente recogidos en esta run. Progresa igual que 'keys' pero
+## recuerda CUÁLES snacks se tienen, para que el HUD ilumine el icono correcto (no por orden).
+var collected_snacks: Array[int] = []
 
 var _main: Node
 var _wave_manager: WaveManager
@@ -85,7 +88,7 @@ func setup(main: Node, wave_manager: WaveManager, player: Player, boss: BossEnco
 	add_child(_hud)
 	_hud.bind(graph)
 	_setup_skin_missions()
-	_hud.set_keys(0, KEYS_REQUIRED)
+	_hud.set_snacks_collected(collected_snacks, KEYS_REQUIRED)
 	# diferido: GameFlow ya pidió las paredes del mapa inicial y se agregan "diferidas"
 	call_deferred("_start_run")
 
@@ -159,7 +162,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	# Depuración: F9 da los 5 pedazos de llave (solo desde el editor).
 	if OS.is_debug_build() and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F9:
 		keys = KEYS_REQUIRED
-		_hud.set_keys(keys, KEYS_REQUIRED)
+		# Marca los 5 índices 0..4 como recogidos (todos los iconos encendidos), no solo "count=5".
+		collected_snacks = [0, 1, 2, 3, 4]
+		_hud.set_snacks_collected(collected_snacks, KEYS_REQUIRED)
 		_refresh_door_states()
 		_hud.show_message("[DEBUG] 5 pedazos de llave")
 
@@ -528,7 +533,10 @@ func _on_key_collected(piece: KeyPiece, room: RoomData) -> void:
 		return
 	room.pedazo_recogido = true
 	keys += 1
-	_hud.set_keys(keys, KEYS_REQUIRED)
+	# Registra CUÁL snack se recogió (su snack_index) para que el HUD ilumine ese icono y no otro.
+	if not collected_snacks.has(piece.snack_index):
+		collected_snacks.append(piece.snack_index)
+	_hud.mark_snack(piece.snack_index)
 	_refresh_door_states()
 	key_collected.emit(keys)
 	# Nombre de la provisión recogida (alineado con KeyPiece.SNACK_TEXTURES por snack_index).

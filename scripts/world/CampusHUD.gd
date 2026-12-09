@@ -52,10 +52,34 @@ func set_room(room: RoomData) -> void:
 
 
 func set_keys(count: int, total: int) -> void:
-	_keys_bar.count = count
 	_keys_bar.total = total
 	_keys_bar.queue_redraw()
 	_map.keys_complete = count >= total
+	_map.invalidate()
+
+
+## Recibe el CONJUNTO de snacks realmente recogidos (índices 0..4) y el total requerido. El HUD
+## ilumina SOLO los iconos de esos índices, en lugar de los primeros N por orden. 'indices' puede
+## ser un Array[int] o un Dictionary cuyas claves son los índices.
+func set_snacks_collected(indices, total: int) -> void:
+	_keys_bar.collected.clear()
+	if indices is Dictionary:
+		for i in indices.keys():
+			_keys_bar.collected[int(i)] = true
+	else:
+		for i in indices:
+			_keys_bar.collected[int(i)] = true
+	_keys_bar.total = total
+	_keys_bar.queue_redraw()
+	_map.keys_complete = _keys_bar.collected.size() >= total
+	_map.invalidate()
+
+
+## Marca un único snack recogido (por su snack_index) y repinta.
+func mark_snack(snack_index: int) -> void:
+	_keys_bar.collected[snack_index] = true
+	_keys_bar.queue_redraw()
+	_map.keys_complete = _keys_bar.collected.size() >= _keys_bar.total
 	_map.invalidate()
 
 
@@ -122,7 +146,9 @@ func _style_label(label: Label, font_size: int) -> void:
 ## Contador de provisiones (antes "llaves"): el rótulo PROVISIONES, los 5 iconos de snack (a color
 ## los recogidos, apagados los que faltan) y el "%d/%d".
 class KeyBar extends Control:
-	var count: int = 0
+	## Conjunto de snacks recogidos: claves = snack_index (0..4) recogidos. Se ilumina el icono i
+	## SOLO si i está aquí, nunca por orden/posición.
+	var collected: Dictionary = {}
 	var total: int = 5
 
 	## Iconos de los 5 snacks (mini versiones de los sprites de KeyPiece). El orden es el mismo.
@@ -164,12 +190,13 @@ class KeyBar extends Control:
 		for i in total:
 			var rect := Rect2(Vector2(x0 + i * (ICON + ICON_GAP), y0), Vector2(ICON, ICON))
 			var tex: Texture2D = SNACK_ICONS[i % SNACK_ICONS.size()]
-			# Recogido = a color; pendiente = apagado (gris translúcido), como antes.
-			var tint: Color = Color.WHITE if i < count else Color(0.35, 0.35, 0.38, 0.75)
+			# Recogido = a color; pendiente = apagado (gris translúcido). Se enciende el icono i
+			# SOLO si ese snack_index está en 'collected', no por posición.
+			var tint: Color = Color.WHITE if collected.has(i) else Color(0.35, 0.35, 0.38, 0.75)
 			draw_texture_rect(tex, rect, false, tint)
 		var icons_w: float = total * ICON + (total - 1) * ICON_GAP
 		var count_x: float = x0 + icons_w + 12.0
-		draw_string(font, Vector2(count_x, 24), "%d/%d" % [count, total], HORIZONTAL_ALIGNMENT_LEFT, -1, 22, CampusHUD.GOLD)
+		draw_string(font, Vector2(count_x, 24), "%d/%d" % [collected.size(), total], HORIZONTAL_ALIGNMENT_LEFT, -1, 22, CampusHUD.GOLD)
 
 
 ## Minimapa del grafo (nodos = salas, líneas = puertas).
