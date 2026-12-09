@@ -515,6 +515,9 @@ func _on_reward_picked(item: ItemPickup, room: RoomData) -> void:
 
 func _spawn_key_piece(room: RoomData, pos: Vector2) -> void:
 	var piece := KeyPiece.new()
+	# Cada sala de llave trae un snack distinto (0..4); si por lo que sea no se asignó, usa el
+	# contador de llaves recogidas para que igual salgan variados.
+	piece.snack_index = room.snack_index if room.snack_index >= 0 else (keys % KeyPiece.SNACK_TEXTURES.size())
 	piece.collected.connect(_on_key_collected.bind(room))
 	piece.position = (_main as Node2D).to_local(pos)
 	_main.add_child.call_deferred(piece)

@@ -21,6 +21,10 @@ var limpiada: bool = false
 var dificultad: int = 1
 var tiene_pedazo_llave: bool = false
 var pedazo_recogido: bool = false
+## Qué snack (provisión) muestra el pedazo de esta sala: 0 agua, 1 salchipapa, 2 arepa, 3 doritos,
+## 4 gomitas. Lo fija el generador del mapa para que cada sala de llave tenga un snack distinto y
+## estable (ver KeyPiece.SNACK_TEXTURES). -1 = sin asignar.
+var snack_index: int = -1
 ## true si ya se limpió la sala y el arma de recompensa todavía está sin recoger.
 var recompensa_pendiente: bool = false
 ## Recompensa que se le ofreció al jugador en esta sala (arma o habilidad). Se guarda para que, si sale sin

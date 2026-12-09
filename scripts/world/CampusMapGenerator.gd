@@ -242,10 +242,12 @@ static func _place_keys(graph: Graph, rng: RandomNumberGenerator) -> void:
 			if id != CampusData.START_ID and id != CampusData.BOSS_ID and not chosen.has(id):
 				chosen.append(id)
 
-	for id in chosen:
-		var room: RoomData = graph.get_payload(id)
+	for i in chosen.size():
+		var room: RoomData = graph.get_payload(chosen[i])
 		room.tiene_pedazo_llave = true
 		room.tipo_sala = RoomData.Tipo.LLAVE
+		# Cada sala de llave muestra un snack distinto (0..4), estable para esta partida.
+		room.snack_index = i
 	graph.metadata["key_ids"] = chosen
 
 
