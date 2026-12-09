@@ -1,0 +1,58 @@
+[gd_scene format=3 uid="uid://ddanhpuegbwet"]
+
+[ext_resource type="Script" uid="uid://cecysuae5v0su" path="res://scripts/enemy/Esbirro.gd" id="1_nwn2x"]
+[ext_resource type="Texture2D" uid="uid://byd7k40pnjlad" path="res://animations/Esbirro/esbrirro1.png" id="2_5xvxx"]
+[ext_resource type="Texture2D" uid="uid://42b4imyx2wju" path="res://animations/Esbirro/esbrirro2.png" id="3_84d1p"]
+[ext_resource type="Texture2D" uid="uid://g6mf0c48e5t" path="res://animations/Esbirro/esbrirro3.png" id="4_lj1dw"]
+[ext_resource type="Texture2D" uid="uid://dfbpws3ssan0t" path="res://animations/Esbirro/esbrirro4.png" id="5_s8c3k"]
+[ext_resource type="Texture2D" uid="uid://bwd3b0yqvn63e" path="res://animations/Esbirro/esbrirro5.png" id="6_g0d6p"]
+[ext_resource type="Texture2D" uid="uid://sjcw330iequq" path="res://animations/Esbirro/esbrirro.png" id="7_tg342"]
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_jkqf6"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("2_5xvxx")
+}, {
+"duration": 1.0,
+"texture": ExtResource("3_84d1p")
+}, {
+"duration": 1.0,
+"texture": ExtResource("4_lj1dw")
+}, {
+"duration": 1.0,
+"texture": ExtResource("5_s8c3k")
+}, {
+"duration": 1.0,
+"texture": ExtResource("6_g0d6p")
+}, {
+"duration": 1.0,
+"texture": ExtResource("7_tg342")
+}],
+"loop": 1,
+"name": &"walk",
+"speed": 5.0
+}]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_3ntep"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_5xvxx"]
+
+[node name="Esbirro" type="CharacterBody2D" unique_id=1180840861]
+script = ExtResource("1_nwn2x")
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=207350811]
+texture_filter = 1
+scale = Vector2(0.06, 0.06)
+sprite_frames = SubResource("SpriteFrames_jkqf6")
+animation = &"walk"
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=2013480540]
+scale = Vector2(0.15, 0.15)
+shape = SubResource("CircleShape2D_3ntep")
+
+[node name="DetectionArea" type="Area2D" parent="." unique_id=833762498]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="DetectionArea" unique_id=1408277823]
+scale = Vector2(50, 50)
+shape = SubResource("CircleShape2D_5xvxx")

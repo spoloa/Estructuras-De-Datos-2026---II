@@ -13,6 +13,7 @@ signal all_waves_completed
 @export var chaser_scene: PackedScene
 @export var tiger_scene: PackedScene
 @export var bombombun_scene: PackedScene
+@export var calvo_scene: PackedScene
 ## Puntos fijos opcionales (se siguen usando como respaldo y como un punto más de variedad).
 @export var spawn_points: Array[Marker2D] = []
 ## Zona jugable donde pueden aparecer enemigos (coordenadas globales, borde interior de las paredes).
@@ -200,6 +201,8 @@ func _spawn_enemy(type: String) -> void:
 		scene = tiger_scene
 	elif type == "bombombun":
 		scene = bombombun_scene
+	elif type == "calvo":
+		scene = calvo_scene
 	if scene == null:
 		push_warning("WaveManager: falta una escena de enemigo")
 		return
@@ -398,6 +401,11 @@ func release_pending_spawner(spawner: Node) -> void:
 func _check_wave_finished() -> void:
 	_purge_freed()
 	if _enemies.is_empty() and not _spawning and _pending == 0 and _pending_spawners.is_empty():
+		
+		for esbirro in get_tree().get_nodes_in_group("esbirro"):
+			if is_instance_valid(esbirro) and esbirro.has_method("die_on_wave_end"):
+				esbirro.die_on_wave_end()
+				
 		if _reported_wave != _wave_number:  # se anuncia una sola vez por oleada
 			_reported_wave = _wave_number
 			wave_completed.emit(_wave_number)
