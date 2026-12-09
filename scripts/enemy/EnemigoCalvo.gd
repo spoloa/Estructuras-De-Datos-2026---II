@@ -8,7 +8,7 @@ signal died
 enum State { WALK, SPAWN, RECOVER }
 
 @export var max_health: int = 90
-@export var move_speed: float = 65.0
+@export var move_speed: float = 90.0  # antes 65: sigue siendo mini-tanque lento, solo algo mas agil
 @export var contact_damage: int = 1
 @export var contact_cooldown: float = 1.2
 @export var xp_min: int = 12
