@@ -54,6 +54,7 @@ func _ready() -> void:
 	if boss_encounter != null:
 		boss_encounter.enemy_killed.connect(ScoreManager.add_kill)
 		boss_encounter.boss_defeated.connect(_on_victory)
+		boss_encounter.started.connect(func() -> void: AudioManager.play_music("boss", 1.0))   # solo el jefe tiene su música
 	else:
 		wave_manager.all_waves_completed.connect(_on_victory)
 

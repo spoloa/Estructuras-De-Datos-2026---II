@@ -159,7 +159,7 @@ func _start_run() -> void:
 		return
 	# Diálogo de arranque (estilo Undertale), justo después de la intro del lore. Edita los textos aquí.
 	var intro_box := DialogBox.play(self, [
-		"Uff... tengo la re hambre.",
+		"Uff... tengo la de hambre.",
 		"Voy a darme un bote por la U a ver qué encuentro para comer.",
 	])
 	await intro_box.finished

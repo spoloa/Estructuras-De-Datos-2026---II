@@ -48,12 +48,17 @@ const SFX := {
 const MUSIC := {
 	"menu": "res://assets/musica/menu.wav",
 	"game": "res://assets/musica/accion_terror.wav",
-	"game_alerta": "res://assets/musica/accion_alerta.wav",
+	"game_original": "res://assets/musica/bienvenidoalapatriamilagro.mp3",
+	"game_ataque": "res://assets/musica/accion_ataque.wav",
+	"game_hipnotica": "res://assets/musica/accion_hipnotica.wav",
+	"boss": "res://assets/musica/accion_alerta.wav",
 }
-## Canciones que se turnan durante la partida (una vez termina una, empieza otra distinta).
-const GAME_PLAYLIST: Array[String] = ["game", "game_alerta"]
+## Canciones que se mezclan durante la partida normal (NO incluye la del jefe). Suenan en orden
+## aleatorio: salen todas una vez antes de repetir y nunca se repite la misma dos veces seguidas.
+const GAME_PLAYLIST: Array[String] = ["game", "game_original", "game_ataque", "game_hipnotica"]
 ## Volumen de cada música en dB (ajusta aquí si alguna suena muy fuerte).
-const MUSIC_VOLUME := {"menu": -6.0, "game": -3.0, "game_alerta": -4.0}
+## (las pistas están niveladas para sonar parecido entre sí)
+const MUSIC_VOLUME := {"menu": -6.0, "game": -3.0, "game_original": -1.0, "game_ataque": -3.5, "game_hipnotica": 0.0, "boss": -3.0}
 ## Cuántos efectos pueden sonar a la vez.
 const POOL_SIZE: int = 14
 ## Segundos mínimos entre dos veces el mismo efecto (evita que 10 disparos suenen como ruido).
@@ -67,6 +72,8 @@ var _music_name: String = ""
 var _music_tween: Tween
 ## Lista de canciones que se turnan (vacía = la música se repite en bucle).
 var _playlist: Array[String] = []
+## Canciones de la lista que aún no han sonado en esta vuelta (se reparte al azar).
+var _bag: Array[String] = []
 
 
 func _ready() -> void:
@@ -133,20 +140,31 @@ func play_music(music_name: String, fade_time: float = 0.6) -> void:
 	_music_tween.tween_property(_music, "volume_db", float(MUSIC_VOLUME.get(music_name, 0.0)), fade_time * 0.5)
 
 
-## Empieza a turnar las canciones de la lista (la primera ahora, y al terminar cada una pasa a la
-## siguiente en orden, repitiendo desde el inicio). Si ya suena una de la lista no la corta.
+## Empieza a mezclar las canciones de la lista (una al azar ahora y, al terminar cada una, otra distinta).
+## Si ya suena una de la lista no la corta.
 func play_playlist(names: Array[String], fade_time: float = 0.6) -> void:
 	_playlist = names.duplicate()
 	if _playlist.is_empty():
 		return
 	if _music.playing and _playlist.has(_music_name):
 		return
-	play_music(_playlist[0], fade_time)
+	_bag.clear()
+	play_music(_next_random(""), fade_time)
 
 
 func _play_next_in_playlist() -> void:
-	var i: int = _playlist.find(_music_name)
-	play_music(_playlist[(i + 1) % _playlist.size()], 0.8)
+	play_music(_next_random(_music_name), 0.8)
+
+
+## Saca la siguiente canción de la "bolsa" (todas barajadas); al vaciarse se vuelve a llenar y se evita
+## que la primera de la nueva vuelta sea la que acaba de sonar.
+func _next_random(last: String) -> String:
+	if _bag.is_empty():
+		_bag = _playlist.duplicate()
+		_bag.shuffle()
+		if _bag.size() > 1 and _bag[0] == last:
+			_bag.reverse()
+	return _bag.pop_front()
 
 
 ## Apaga la música con un fundido.

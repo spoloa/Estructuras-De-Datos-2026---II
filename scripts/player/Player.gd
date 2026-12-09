@@ -51,6 +51,8 @@ const CHEAT_BOSS: String = "tanqeta"
 const CHEAT_MAX: String = "op"
 ## Truco: salta la fase de los agentes y pelea directo con la tanqueta.
 const CHEAT_TANK: String = "tanqueta"
+## Truco: desbloquea todos los personajes.
+const CHEAT_UNLOCK: String = "volamos"
 # -------------------------------------
 ## Objetos usables que lleva el jugador (ej. corazón con cooldown).
 var consumables: Array[ConsumableData] = []
@@ -242,6 +244,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				_cheat_buffer = ""
 			elif _cheat_buffer.ends_with(CHEAT_TANK):
 				_jump_to_tank_phase()
+				_cheat_buffer = ""
+			elif _cheat_buffer.ends_with(CHEAT_UNLOCK):
+				_unlock_all_characters()
 				_cheat_buffer = ""
 			elif _cheat_buffer.ends_with(CHEAT_MAX): # <--- NUEVO
 				_max_out_all_upgrades()
@@ -794,6 +799,15 @@ func _jump_to_tank_phase() -> void:
 		await get_tree().create_timer(0.2, false).timeout
 		if not is_inside_tree():
 			return
+
+## Truco "volamos": desbloquea todos los personajes (se guardan en el perfil, también para próximas partidas).
+func _unlock_all_characters() -> void:
+	var now: Array[String] = preload("res://scripts/player/SkinUnlocks.gd").unlock_all()
+	var text: String = "¡PERSONAJES DESBLOQUEADOS!" if not now.is_empty() else "Ya tienes todos los personajes"
+	ComboPopup.spawn(get_tree().current_scene, global_position + Vector2(0, -60), text, Color(0.6, 0.9, 1.0), 28)
+	AudioManager.play("combo", 0.0, 0.0, 1.3)
+	print("[TRUCO] Personajes desbloqueados: ", now)
+
 
 ## Truco: Da todas las armas, objetos, habilidad y mejoras al máximo.
 func _max_out_all_upgrades() -> void:

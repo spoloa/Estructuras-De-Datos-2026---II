@@ -18,7 +18,7 @@ const MISSIONS: Dictionary = {
 	"parcera": {"stat": "enemies_killed", "goal": 10, "text": "Elimina 10 enemigos en una partida"},
 	"medicina": {"stat": "hearts_used", "goal": 8, "text": "Usa 8 corazones en una partida"},
 	"capucho": {"stat": "dashes_used", "goal": 25, "text": "Usa el dash 25 veces en una partida"},
-	"hacker": {"stat": "keys_collected", "goal": 5, "text": "Recoge los 5 pedazos de llave en una partida"},
+	"hacker": {"stat": "keys_collected", "goal": 5, "text": "Consigue las 5 provisiones (snacks) en una partida"},
 	"profesor": {"stat": "xp_run", "goal": 300, "text": "Llega a 300 de XP en una partida"},
 	"primera_linea": {"stat": "rooms_no_damage", "goal": 5, "text": "Limpia 5 salas seguidas sin recibir daño"},
 }
@@ -60,6 +60,20 @@ static func is_unlocked(skin_id: String) -> bool:
 	if not MISSIONS.has(skin_id):
 		return false
 	return bool(_load().get_value("unlocked", "%s/%s" % [_key(), skin_id], false))
+
+
+## Truco "volamos": desbloquea TODOS los personajes de este perfil de golpe (sin pasar las misiones).
+## Devuelve los ids que se acaban de desbloquear.
+static func unlock_all() -> Array[String]:
+	var cfg := _load()
+	var now: Array[String] = []
+	for skin_id in MISSIONS:
+		var skey := "%s/%s" % [_key(), skin_id]
+		if not bool(cfg.get_value("unlocked", skey, false)):
+			cfg.set_value("unlocked", skey, true)
+			now.append(String(skin_id))
+	cfg.save(SAVE_PATH)
+	return now
 
 
 ## Reinicia el progreso de las misiones de este perfil (al empezar una partida y al perder).
