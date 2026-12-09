@@ -14,7 +14,10 @@ enum State { MOVE, POUR, WAIT }
 const SHEET: Texture2D = preload("res://animations/Gasolinero/gasolinero_sheet.png")
 const FRAME: int = 1792
 
-@export var max_health: int = 14
+## Vida: 26. El gasolinero es un enemigo de rango que se mantiene lejos, así que aguanta más que
+## el perseguidor (20) sin acercarse al nivel del mini-jefe calvo (90). 14 era muy poca para lo
+## difícil que es acorralarlo.
+@export var max_health: int = 26
 @export var move_speed: float = 150.0
 ## Distancia a la que le gusta quedarse del jugador: se acerca si está más lejos y se aleja si está más cerca.
 @export var near_distance: float = 300.0
@@ -40,6 +43,13 @@ var _state: State = State.MOVE
 var _state_left: float = 0.0
 var _cooldown_left: float = 2.0   # el primer ataque tarda un poco
 var _ignored_player: Player = null
+## Tiempo (s) que lleva listo para atacar pero SIN poder hacerlo (sin línea de visión o en la
+## banda media). Si pasa de _reposition_after deja de quedarse quieto y se mueve para recolocarse
+## y recuperar la visión, así nunca se queda "pensando" congelado.
+var _blocked_time: float = 0.0
+## Sentido del strafe lateral mientras busca línea de visión (alterna para no quedar pegado).
+var _strafe_sign: float = 1.0
+const _REPOSITION_AFTER: float = 0.6
 
 var sprite: AnimatedSprite2D
 var health_bar: ProgressBar
@@ -96,14 +106,43 @@ func _physics_process(delta: float) -> void:
 	var dist: float = to_player.length()
 	match _state:
 		State.MOVE:
-			if dist > far_distance:
-				velocity = to_player.normalized() * move_speed
-			elif dist < near_distance:
-				velocity = -to_player.normalized() * move_speed * 0.8
-			else:
-				velocity = Vector2.ZERO
-			if _cooldown_left <= 0.0 and dist <= line_length + 60.0 and _can_see_player():
+			var in_range: bool = dist <= line_length + 60.0
+			var can_see: bool = _can_see_player()
+			var ready: bool = _cooldown_left <= 0.0
+			# Puede regar: en rango, con cooldown listo y con línea de visión.
+			if ready and in_range and can_see:
+				_blocked_time = 0.0
 				_start_pour(to_player)
+			else:
+				# Movimiento preferido por distancia: se acerca si está lejos, se aleja si está
+				# demasiado cerca. En la banda media se quedaría quieto, PERO solo si no está
+				# esperando para atacar; si lleva rato listo sin poder regar (sin visión), se
+				# reposiciona en vez de congelarse "pensando".
+				var dir: Vector2 = to_player.normalized()
+				if dist > far_distance:
+					velocity = dir * move_speed
+					_blocked_time = 0.0
+				elif dist < near_distance:
+					velocity = -dir * move_speed * 0.8
+					_blocked_time = 0.0
+				else:
+					# Banda media (dentro del rango de ataque). Si no puede atacar porque le falta
+					# la visión, acumula tiempo bloqueado y se mueve para recuperarla.
+					var waiting_to_attack: bool = ready and in_range and not can_see
+					if waiting_to_attack:
+						_blocked_time += delta
+					else:
+						_blocked_time = maxf(0.0, _blocked_time - delta)
+					if _blocked_time >= _REPOSITION_AFTER:
+						# Strafe lateral + leve acercamiento para rodear la pared y recuperar la
+						# línea de visión hacia el jugador.
+						var side: Vector2 = Vector2(-dir.y, dir.x) * _strafe_sign
+						velocity = (side * 0.85 + dir * 0.35).normalized() * move_speed
+						# Alterna el sentido cada cierto tiempo para no empotrarse contra algo.
+						if fmod(_blocked_time, 1.2) < delta:
+							_strafe_sign = -_strafe_sign
+					else:
+						velocity = Vector2.ZERO
 		State.POUR, State.WAIT:
 			velocity = Vector2.ZERO   # quieto mientras riega y prende
 			_state_left -= delta
@@ -129,10 +168,14 @@ func _ignore_player_collisions() -> void:
 	_ignored_player = player
 
 
+## ¿Hay línea de visión limpia hasta el jugador? Solo le importan las PAREDES/edificios (capa 1);
+## ignora su propio cuerpo y el del jugador con 'exclude' para que el rayo no choque consigo mismo
+## ni con el jugador y devuelva un falso "sin visión".
 func _can_see_player() -> bool:
 	var space := get_world_2d().direct_space_state
 	var ray := PhysicsRayQueryParameters2D.create(global_position, player.global_position)
 	ray.collision_mask = 1
+	ray.exclude = [get_rid(), player.get_rid()]
 	return space.intersect_ray(ray).is_empty()
 
 
