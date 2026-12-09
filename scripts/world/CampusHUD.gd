@@ -119,28 +119,57 @@ func _style_label(label: Label, font_size: int) -> void:
 	label.add_theme_constant_override("outline_size", 8)
 
 
-## Contador de pedazos de llave: cinco llaves que se iluminan al recogerlas.
+## Contador de provisiones (antes "llaves"): el rótulo PROVISIONES, los 5 iconos de snack (a color
+## los recogidos, apagados los que faltan) y el "%d/%d".
 class KeyBar extends Control:
 	var count: int = 0
 	var total: int = 5
 
+	## Iconos de los 5 snacks (mini versiones de los sprites de KeyPiece). El orden es el mismo.
+	const SNACK_ICONS: Array[Texture2D] = [
+		preload("res://assets/items/snacks/snack_agua.png"),
+		preload("res://assets/items/snacks/snack_salchipapa.png"),
+		preload("res://assets/items/snacks/snack_arepa.png"),
+		preload("res://assets/items/snacks/snack_doritos.png"),
+		preload("res://assets/items/snacks/snack_gomitas.png"),
+	]
+	const LABEL := "PROVISIONES"
+	const LABEL_FS := 18
+	const ICON := 26.0          # lado de cada icono en el HUD
+	const ICON_GAP := 4.0       # separación entre iconos
+	const PAD := 10.0
+
 	func _init() -> void:
-		size = Vector2(330, 34)
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		_resize()
+
+	## Ajusta el ancho para que quepan: rótulo + 5 iconos + "%d/%d".
+	func _resize() -> void:
+		var font: Font = ThemeDB.fallback_font
+		var label_w: float = font.get_string_size(LABEL, HORIZONTAL_ALIGNMENT_LEFT, -1, LABEL_FS).x
+		var icons_w: float = total * ICON + (total - 1) * ICON_GAP
+		var count_w: float = font.get_string_size("%d/%d" % [total, total], HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
+		var w: float = PAD + label_w + 12.0 + icons_w + 12.0 + count_w + PAD
+		size = Vector2(w, 34)
 
 	func _draw() -> void:
 		var font: Font = ThemeDB.fallback_font
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.5))
 		draw_rect(Rect2(Vector2.ZERO, size), CampusHUD.GOLD, false, 2.0)
-		draw_string(font, Vector2(10, 23), "LLAVES", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, CampusHUD.CREAM)
+		draw_string(font, Vector2(PAD, 23), LABEL, HORIZONTAL_ALIGNMENT_LEFT, -1, LABEL_FS, CampusHUD.CREAM)
+		var label_w: float = font.get_string_size(LABEL, HORIZONTAL_ALIGNMENT_LEFT, -1, LABEL_FS).x
+		var x0: float = PAD + label_w + 12.0
+		var y0: float = (size.y - ICON) * 0.5
 		for i in total:
-			var c := Vector2(112.0 + i * 34.0, 17.0)
-			var col: Color = Color(0.95, 0.78, 0.25) if i < count else Color(0.4, 0.4, 0.4, 0.8)
-			draw_arc(c + Vector2(-7, 0), 5.5, 0.0, TAU, 16, col, 3.0)
-			draw_line(c + Vector2(-1, 0), c + Vector2(12, 0), col, 3.0)
-			draw_line(c + Vector2(8, 0), c + Vector2(8, 6), col, 3.0)
-			draw_line(c + Vector2(12, 0), c + Vector2(12, 4), col, 3.0)
-		draw_string(font, Vector2(284, 24), "%d/%d" % [count, total], HORIZONTAL_ALIGNMENT_LEFT, -1, 22, CampusHUD.GOLD)
+			var rect := Rect2(Vector2(x0 + i * (ICON + ICON_GAP), y0), Vector2(ICON, ICON))
+			var tex: Texture2D = SNACK_ICONS[i % SNACK_ICONS.size()]
+			# Recogido = a color; pendiente = apagado (gris translúcido), como antes.
+			var tint: Color = Color.WHITE if i < count else Color(0.35, 0.35, 0.38, 0.75)
+			draw_texture_rect(tex, rect, false, tint)
+		var icons_w: float = total * ICON + (total - 1) * ICON_GAP
+		var count_x: float = x0 + icons_w + 12.0
+		draw_string(font, Vector2(count_x, 24), "%d/%d" % [count, total], HORIZONTAL_ALIGNMENT_LEFT, -1, 22, CampusHUD.GOLD)
 
 
 ## Minimapa del grafo (nodos = salas, líneas = puertas).
