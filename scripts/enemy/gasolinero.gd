@@ -20,19 +20,27 @@ const FRAME: int = 1792
 @export var max_health: int = 26
 @export var move_speed: float = 150.0
 ## Distancia a la que le gusta quedarse del jugador: se acerca si está más lejos y se aleja si está más cerca.
-@export var near_distance: float = 300.0
-@export var far_distance: float = 520.0
+## Distancia preferida (near/far). Se sube junto con line_length para que su banda preferida quede
+## DENTRO del nuevo rango de ataque (la condición de disparo es dist <= line_length + 60).
+## Antes: near 300 / far 520. Ahora 480 / 760 para que ataque desde más lejos sin dejar de acercarse.
+@export var near_distance: float = 480.0
+@export var far_distance: float = 760.0
 ## Largo máximo de la línea de gasolina (px) y alcance al que se anima a regarla.
-@export var line_length: float = 620.0
+## Frente gasolinero: mucho más alcance de fuego (antes 620 -> 1000). far_distance (760) queda bien
+## dentro de line_length + 60 = 1060, así que riega desde su distancia preferida.
+@export var line_length: float = 1000.0
 @export var line_width: float = 46.0
 ## Segundos que tarda en regar la línea, y que espera antes de prenderla.
-@export var pour_time: float = 1.1
-@export var ignite_delay: float = 0.55
+## Frente gasolinero: telegrafía mínima pero mucho más rápida (antes pour 1.1 / ignite 0.55).
+@export var pour_time: float = 0.7
+@export var ignite_delay: float = 0.35
 ## Segundos que arde la línea y daño por tic (cada 0,35 s) mientras estés encima.
+## Daño por tic sube 2 -> 3 porque ahora ataca mucho más seguido y la línea es más larga de esquivar.
 @export var burn_time: float = 1.4
-@export var fire_damage: int = 2
+@export var fire_damage: int = 3
 ## Segundos entre un ataque y el siguiente.
-@export var attack_cooldown: float = 4.5
+## Frente gasolinero: ataca MUCHO más seguido (antes 4.5 -> 2.2).
+@export var attack_cooldown: float = 2.2
 @export var xp_min: int = 3
 @export var xp_max: int = 5
 
@@ -185,7 +193,12 @@ func _start_pour(to_player: Vector2) -> void:
 	_state_left = pour_time + ignite_delay
 	var dir: Vector2 = to_player.normalized()
 	var origin: Vector2 = global_position + dir * 30.0
-	GasLine.spawn(get_parent(), origin, dir, minf(line_length, to_player.length() + 120.0), line_width, pour_time, ignite_delay, burn_time, fire_damage, self)
+	# La línea llega hasta line_length (recortada solo por paredes en GasLine._clip_to_walls). Antes se
+	# acortaba a la distancia del jugador + 120, lo que dejaba la línea larga a medias; ahora rebasa
+	# al jugador un buen margen (+320) para que la gasolina lo alcance incluso si retrocede, sin pasar
+	# nunca del máximo line_length.
+	var reach: float = minf(line_length, to_player.length() + 320.0)
+	GasLine.spawn(get_parent(), origin, dir, reach, line_width, pour_time, ignite_delay, burn_time, fire_damage, self)
 	AudioManager.play("swing", -8.0, 0.2, 0.6)
 
 
