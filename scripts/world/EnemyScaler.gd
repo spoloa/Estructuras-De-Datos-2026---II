@@ -46,8 +46,9 @@ const BOMBOMBUN_MIN_DIFFICULTY: int = 5
 ## El EnemigoCalvo (mini-jefe que invoca enjambres de esbirros) solo aparece en salas difíciles.
 ## Está por encima del BonBonBum: nunca sale en dificultad baja, así test_graph.gd (que llama
 ## composition(1)) sigue verde. Se añade como UN enemigo extra (como mucho 1), no se resta de
-## chaser/shooter, así que no descuadra los totales que comprueba el test.
-const CALVO_MIN_DIFFICULTY: int = 6
+## chaser/shooter, así que no descuadra los totales que comprueba el test. Bajado de 6 a 5 y ahora
+## también puede salir fuera del arquetipo 'total' (en salas difíciles) para que se vea más seguido.
+const CALVO_MIN_DIFFICULTY: int = 5
 ## A partir de esta dificultad una sala siempre usa el arquetipo 'total' (todos los tipos),
 ## igual que las salas-llave (key_room). Así la dificultad 10 incluye tigre y BonBonBum.
 const TOTAL_ARCHETYPE_MIN_DIFFICULTY: int = 9
@@ -98,13 +99,19 @@ static func composition(dificultad: int, key_room: bool = false, room_seed: int 
 	elif key_room or d >= TOTAL_ARCHETYPE_MIN_DIFFICULTY:
 		archetype = "total"      # pico de dificultad: todos los tipos disponibles
 	else:
-		var options: Array[String] = ["enjambre", "francotiradores"]
+		# Sorteo PONDERADO de arquetipos: a mayor dificultad, los arquetipos con tipos especiales
+		# ('caceria', 'dulce', 'total') pesan más, para que tigres/BonBonBumes salgan con
+		# regularidad en vez de depender de un sorteo uniforme donde casi siempre caía chaser+shooter.
+		var options: Array[String] = []
+		var weights: Array[float] = []
+		options.append("enjambre");        weights.append(2.0)
+		options.append("francotiradores"); weights.append(2.0)
 		if allow_tiger:
-			options.append("caceria")
+			options.append("caceria");  weights.append(2.0 + 0.6 * (d - TIGER_MIN_DIFFICULTY))
 		if allow_bombombun:
-			options.append("dulce")
-		options.append("total")
-		archetype = options[rng.randi_range(0, options.size() - 1)]
+			options.append("dulce");    weights.append(2.0 + 0.6 * (d - BOMBOMBUN_MIN_DIFFICULTY))
+		options.append("total");        weights.append(1.5 + 0.7 * (d - 2))
+		archetype = _weighted_pick(rng, options, weights)
 
 	var chasers: int = 0
 	var shooters: int = 0
@@ -132,15 +139,35 @@ static func composition(dificultad: int, key_room: bool = false, room_seed: int 
 			shooters = maxi(1, roundi((total - tigers - bombombuns) * 0.45))
 			chasers = maxi(1, total - shooters - tigers - bombombuns)
 
+	# "Sprinkle": aunque el arquetipo no sea el especial, una sala de dificultad media-alta puede
+	# traer igual 1-2 de un tipo especial PERMITIDO (tigre o BonBonBum), reemplazando a algunos
+	# chasers para no inflar el total. Así el jugador ve tigres/BonBonBumes con regularidad sin
+	# depender solo del arquetipo. Nunca toca la dificultad 1 ('enjambre', sin tipos permitidos) ni
+	# 'total' (que ya los trae), así composition(1) sigue sin tiger/bombombun.
+	if archetype != "total" and chasers > 1:
+		if allow_tiger and tigers == 0 and rng.randf() < 0.45:
+			var extra_t: int = mini(maxi(1, roundi((d - TIGER_MIN_DIFFICULTY + 1) * 0.4)), chasers - 1)
+			tigers += extra_t
+			chasers -= extra_t
+		if allow_bombombun and bombombuns == 0 and chasers > 1 and rng.randf() < 0.4:
+			var extra_b: int = mini(1 + (1 if d >= 8 else 0), chasers - 1)
+			bombombuns += extra_b
+			chasers -= extra_b
+
 	# EnemigoCalvo: mini-jefe que invoca enjambres. Se añade como UN extra (nunca se resta de los
-	# demás tipos) y solo en salas duras con el arquetipo 'total', a partir de CALVO_MIN_DIFFICULTY.
-	# Con MUY poca cantidad: siempre a lo sumo 1 (cada calvo ya llena la sala de esbirros). Usa el
-	# mismo rng sembrado por sala, así es reproducible y nunca aparece en dificultad baja (d=1 usa
-	# 'enjambre', con lo que test_graph.gd sigue verde).
+	# demás tipos) y a lo sumo 1 por sala (cada calvo ya llena la sala de esbirros). Sale a partir
+	# de CALVO_MIN_DIFFICULTY: seguro-elegible en el arquetipo 'total', y también en otros
+	# arquetipos de dificultad alta con cierta probabilidad. Usa el mismo rng sembrado por sala, así
+	# es reproducible y nunca aparece en dificultad baja (d=1 usa 'enjambre', test_graph sigue verde).
 	var calvos: int = 0
-	if d >= CALVO_MIN_DIFFICULTY and archetype == "total":
-		# A mayor dificultad, más probable que la sala traiga un calvo (de ~40% a ~100%).
-		var calvo_chance: float = clampf(0.4 + 0.1 * (d - CALVO_MIN_DIFFICULTY), 0.0, 1.0)
+	if d >= CALVO_MIN_DIFFICULTY:
+		var calvo_chance: float
+		if archetype == "total":
+			# A mayor dificultad, más probable que la sala traiga un calvo (de ~60% a ~100%).
+			calvo_chance = clampf(0.6 + 0.1 * (d - CALVO_MIN_DIFFICULTY), 0.0, 1.0)
+		else:
+			# Fuera de 'total': probabilidad menor pero real, creciente con la dificultad.
+			calvo_chance = clampf(0.12 + 0.05 * (d - CALVO_MIN_DIFFICULTY), 0.0, 0.5)
 		if rng.randf() < calvo_chance:
 			calvos = 1
 
@@ -188,6 +215,21 @@ static func apply(enemy: Object, _type: String, buffs: Dictionary) -> void:
 		var copy: WeaponData = (weapon as WeaponData).duplicate() as WeaponData
 		copy.fire_rate = (weapon as WeaponData).fire_rate * rate
 		enemy.set("weapon", copy)
+
+
+## Elige un elemento de 'options' con probabilidad proporcional a 'weights' (pesos negativos o 0
+## se tratan como mínimos muy pequeños). Usa el rng sembrado para que sea reproducible por sala.
+static func _weighted_pick(rng: RandomNumberGenerator, options: Array[String], weights: Array[float]) -> String:
+	var total_w: float = 0.0
+	for w in weights:
+		total_w += maxf(0.01, w)
+	var r: float = rng.randf() * total_w
+	var acc: float = 0.0
+	for i in options.size():
+		acc += maxf(0.01, weights[i])
+		if r <= acc:
+			return options[i]
+	return options[options.size() - 1]
 
 
 static func _mul_int(obj: Object, prop: String, mult: float, bonus: int = 0) -> void:
