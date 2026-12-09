@@ -27,7 +27,7 @@ signal wave_bonus_awarded(wave_number: int, bonus: Dictionary)
 const SAVE_PATH: String = "user://ranking.save"
 
 ## Puntos por enemigo según su tipo (los mismos nombres que usa WaveManager).
-const POINTS_PER_KILL: Dictionary = {"chaser": 100, "shooter": 150, "tiger": 300, "bombombun": 200, "chicle": 60}
+const POINTS_PER_KILL: Dictionary = {"chaser": 100, "shooter": 150, "tiger": 300, "bombombun": 200, "chicle": 60, "calvo": 400, "esbirro": 40}
 ## Puntos por un enemigo de tipo desconocido.
 const DEFAULT_KILL_POINTS: int = 50
 ## Puntos por cada oleada completada.

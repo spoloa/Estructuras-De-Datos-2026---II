@@ -43,6 +43,11 @@ static func buffs_for(tier: int) -> Dictionary:
 ## test_graph.gd verde: composition(1) nunca tiene tiger ni bombombun.
 const TIGER_MIN_DIFFICULTY: int = 4
 const BOMBOMBUN_MIN_DIFFICULTY: int = 5
+## El EnemigoCalvo (mini-jefe que invoca enjambres de esbirros) solo aparece en salas difíciles.
+## Está por encima del BonBonBum: nunca sale en dificultad baja, así test_graph.gd (que llama
+## composition(1)) sigue verde. Se añade como UN enemigo extra (como mucho 1), no se resta de
+## chaser/shooter, así que no descuadra los totales que comprueba el test.
+const CALVO_MIN_DIFFICULTY: int = 6
 ## A partir de esta dificultad una sala siempre usa el arquetipo 'total' (todos los tipos),
 ## igual que las salas-llave (key_room). Así la dificultad 10 incluye tigre y BonBonBum.
 const TOTAL_ARCHETYPE_MIN_DIFFICULTY: int = 9
@@ -127,11 +132,25 @@ static func composition(dificultad: int, key_room: bool = false, room_seed: int 
 			shooters = maxi(1, roundi((total - tigers - bombombuns) * 0.45))
 			chasers = maxi(1, total - shooters - tigers - bombombuns)
 
+	# EnemigoCalvo: mini-jefe que invoca enjambres. Se añade como UN extra (nunca se resta de los
+	# demás tipos) y solo en salas duras con el arquetipo 'total', a partir de CALVO_MIN_DIFFICULTY.
+	# Con MUY poca cantidad: siempre a lo sumo 1 (cada calvo ya llena la sala de esbirros). Usa el
+	# mismo rng sembrado por sala, así es reproducible y nunca aparece en dificultad baja (d=1 usa
+	# 'enjambre', con lo que test_graph.gd sigue verde).
+	var calvos: int = 0
+	if d >= CALVO_MIN_DIFFICULTY and archetype == "total":
+		# A mayor dificultad, más probable que la sala traiga un calvo (de ~40% a ~100%).
+		var calvo_chance: float = clampf(0.4 + 0.1 * (d - CALVO_MIN_DIFFICULTY), 0.0, 1.0)
+		if rng.randf() < calvo_chance:
+			calvos = 1
+
 	var wave: Dictionary = {"chaser": chasers, "shooter": shooters}
 	if tigers > 0:
 		wave["tiger"] = tigers
 	if bombombuns > 0:
 		wave["bombombun"] = bombombuns
+	if calvos > 0:
+		wave["calvo"] = calvos
 	wave["interval"] = maxf(0.45, 1.1 - 0.06 * d)
 	return wave
 

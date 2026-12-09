@@ -74,6 +74,11 @@ func take_damage(amount: int, _pierce_shield: bool = false) -> void:
 		_dead = true
 		GameFeel.enemy_died(global_position)
 		died.emit()
+		# El esbirro lo crea el EnemigoCalvo por código, no el WaveManager, así que no está
+		# registrado en la oleada y su muerte no llega a ScoreManager por enemy_killed. Le
+		# sumamos el puntaje directamente aquí (ScoreManager es autoload y add_kill no hace
+		# nada si no hay partida en curso). Esto NO toca el conteo de la oleada ni la puerta.
+		ScoreManager.add_kill("esbirro")
 		UpgradeManager.drop_xp(self, xp_min, xp_max)
 		queue_free()
 	else:
