@@ -20,6 +20,16 @@ const SNACK_TEXTURES: Array[Texture2D] = [
 	preload("res://assets/items/snacks/snack_gomitas.png"),
 ]
 
+## Nombre legible de cada snack, alineado con SNACK_TEXTURES (índice = snack_index 0..4). Se usa en el
+## mensaje "¡CONSEGUISTE <nombre>!" que muestra CampusRun al recoger la provisión.
+const SNACK_NAMES: Array[String] = [
+	"AGUA CRISTAL",
+	"SALCHIPAPA",
+	"AREPA CON QUESO",
+	"DORITOS",
+	"GOMITAS TRULULU",
+]
+
 ## Cuál de los 5 snacks muestra este pedazo. Lo fija CampusRun antes de añadirlo a la escena.
 var snack_index: int = 0
 

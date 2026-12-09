@@ -523,7 +523,7 @@ func _spawn_key_piece(room: RoomData, pos: Vector2) -> void:
 	_main.add_child.call_deferred(piece)
 
 
-func _on_key_collected(_piece: KeyPiece, room: RoomData) -> void:
+func _on_key_collected(piece: KeyPiece, room: RoomData) -> void:
 	if room.pedazo_recogido:
 		return
 	room.pedazo_recogido = true
@@ -531,10 +531,14 @@ func _on_key_collected(_piece: KeyPiece, room: RoomData) -> void:
 	_hud.set_keys(keys, KEYS_REQUIRED)
 	_refresh_door_states()
 	key_collected.emit(keys)
+	# Nombre de la provisión recogida (alineado con KeyPiece.SNACK_TEXTURES por snack_index).
+	var idx: int = clampi(piece.snack_index, 0, KeyPiece.SNACK_NAMES.size() - 1)
+	var nombre: String = KeyPiece.SNACK_NAMES[idx]
 	if keys >= KEYS_REQUIRED:
-		_hud.show_message("¡LLAVE COMPLETA! Ve a la Portería de la Calle 26", Color(1.0, 0.85, 0.3))
+		# Último snack: avisa lo que conseguiste y que ya puede ir a la Salida.
+		_hud.show_message("¡CONSEGUISTE %s! (%d/%d) Ve a la Salida" % [nombre, keys, KEYS_REQUIRED], Color(1.0, 0.85, 0.3))
 	else:
-		_hud.show_message("¡PEDAZO DE LLAVE %d/%d!" % [keys, KEYS_REQUIRED], Color(1.0, 0.85, 0.3))
+		_hud.show_message("¡CONSEGUISTE %s! (%d/%d)" % [nombre, keys, KEYS_REQUIRED], Color(1.0, 0.85, 0.3))
 	_hud.refresh()
 
 
