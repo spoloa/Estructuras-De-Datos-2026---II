@@ -159,6 +159,11 @@ func _set_bomb_look(molotov: bool) -> void:
 	bomb._icon_cache = null   # fuerza a recalcular el ícono recortado
 
 
+## Disparos por segundo del arma con sus mejoras (y la puntería de La Parcera con la pistola).
+func _fire_rate_of(w: WeaponData) -> float:
+	return UpgradeManager.stat(w.weapon_name, "fire_rate", w.fire_rate) * PERKS.pistol_rate_mult(w.weapon_name)
+
+
 ## Recalcula la vida máxima efectiva desde el árbol de mejoras del personaje (base 5).
 func _refresh_max_health() -> void:
 	max_health = roundi(UpgradeManager.stat("Personaje", "max_health", 5))
@@ -204,7 +209,7 @@ func _physics_process(delta: float) -> void:
 	# --- Actualizar el indicador visual ---
 	if _reload_ui != null:
 		if weapon != null:
-			var total_reload = 1.0 / maxf(0.05, UpgradeManager.stat(weapon.weapon_name, "fire_rate", weapon.fire_rate))
+			var total_reload = 1.0 / maxf(0.05, _fire_rate_of(weapon))
 			if total_reload > 1.0: # Solo mostrar en armas lentas (Sniper)
 				_reload_ui.update_indicator(_cooldown, total_reload)
 			else:
@@ -447,7 +452,7 @@ func equip_weapon(slot: int) -> void:
 	weapon = new_weapon
 	
 	# Magia: si cambiamos a un arma que estaba recargando, reiniciamos su cuenta al máximo.
-	var max_reload: float = 1.0 / maxf(0.05, UpgradeManager.stat(weapon.weapon_name, "fire_rate", weapon.fire_rate))
+	var max_reload: float = 1.0 / maxf(0.05, _fire_rate_of(weapon))
 	if _weapon_cooldowns.has(weapon) and _weapon_cooldowns[weapon] > 0.0:
 		_weapon_cooldowns[weapon] = max_reload
 		
@@ -646,7 +651,7 @@ func _dash_step(delta: float) -> void:
 func _shoot() -> void:
 	if weapon == null:
 		return
-	var reload_time: float = 1.0 / maxf(0.05, UpgradeManager.stat(weapon.weapon_name, "fire_rate", weapon.fire_rate))
+	var reload_time: float = 1.0 / maxf(0.05, _fire_rate_of(weapon))
 	_weapon_cooldowns[weapon] = reload_time
 	_cooldown = reload_time
 	
@@ -666,7 +671,7 @@ func _fire_projectiles() -> void:
 	# Estadísticas con las mejoras compradas (ver UpgradeManager.stat).
 	var key: String = weapon.weapon_name
 	var pellets: int = maxi(1, roundi(UpgradeManager.stat(key, "bullets_per_shot", weapon.bullets_per_shot)))
-	var damage: int = roundi(UpgradeManager.stat(key, "damage", weapon.damage))
+	var damage: int = roundi(UpgradeManager.stat(key, "damage", weapon.damage)) + PERKS.pistol_bonus_damage(key)
 	var blast: float = UpgradeManager.stat(key, "blast_radius", weapon.blast_radius)
 	var pierce: int = roundi(UpgradeManager.stat(key, "pierce", 0.0))  # enemigos que atraviesa cada bala
 	var pierce_shield: bool = UpgradeManager.stat(key, "pierce_shield", 0.0) > 0.0 # <--- NUEVA LÍNEA

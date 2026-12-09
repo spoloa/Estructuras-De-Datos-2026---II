@@ -98,11 +98,19 @@ var _xp_earned: int = 0          # XP ganada en esta partida (aunque luego se ga
 var _xp_last: int = 0
 
 
+## Lo que llevas en ESTA partida de cada misión (todas se cumplen en una sola partida).
+var _mission_counts: Dictionary = {}
+
+
 func _setup_skin_missions() -> void:
-	_player.damaged.connect(func(_amount: int) -> void: _streak_no_damage = 0)
+	SKIN_UNLOCKS.reset_progress()   # partida nueva: las misiones empiezan de cero
+	_player.died.connect(func() -> void: SKIN_UNLOCKS.reset_progress())   # si pierdes, se reinician
+	_player.damaged.connect(func(_amount: int) -> void:
+		_streak_no_damage = 0
+		_report_mission("rooms_no_damage", 0, true))
 	room_cleared.connect(func(_room: RoomData) -> void:
 		_streak_no_damage += 1
-		_report_mission("rooms_no_damage", _streak_no_damage))
+		_report_mission("rooms_no_damage", _streak_no_damage, true))
 	_player.consumable_used.connect(func(data: ConsumableData) -> void:
 		if data != null and data.effect == ConsumableData.Effect.HEAL:
 			_report_mission("hearts_used", 1))
@@ -110,6 +118,7 @@ func _setup_skin_missions() -> void:
 		if data != null and data.kind == AbilityData.Kind.DASH:
 			_report_mission("dashes_used", 1))
 	key_collected.connect(func(_total: int) -> void: _report_mission("keys_collected", 1))
+	_wave_manager.enemy_killed.connect(func(_type: String) -> void: _report_mission("enemies_killed", 1))
 	_xp_last = UpgradeManager.xp
 	UpgradeManager.xp_changed.connect(_on_xp_changed_for_missions)
 
@@ -117,12 +126,17 @@ func _setup_skin_missions() -> void:
 func _on_xp_changed_for_missions(new_xp: int) -> void:
 	if new_xp > _xp_last:
 		_xp_earned += new_xp - _xp_last
-		_report_mission("xp_run", _xp_earned)
+		_report_mission("xp_run", _xp_earned, true)
 	_xp_last = new_xp
 
 
 ## Avisa del avance de una misión y, si desbloquea un personaje, lo anuncia en pantalla.
-func _report_mission(stat: String, value: int) -> void:
+func _report_mission(stat: String, value: int, absolute: bool = false) -> void:
+	# Las misiones de contar (kills, corazones, dashes, llaves) suman dentro de la partida; las de
+	# racha y XP ya traen el total de la partida.
+	if not absolute:
+		_mission_counts[stat] = int(_mission_counts.get(stat, 0)) + value
+		value = int(_mission_counts[stat])
 	var skins: GDScript = load("res://scripts/player/Skins.gd") as GDScript
 	for id in SKIN_UNLOCKS.report(stat, value):
 		var skin_name: String = String(skins.SKINS[skins.index_of(id)]["name"])

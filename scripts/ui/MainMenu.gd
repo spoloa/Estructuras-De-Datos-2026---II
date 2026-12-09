@@ -12,7 +12,6 @@ extends MenuScreen
 const GAME_SCENE: String = "res://scenes/Main.tscn"
 
 var _player_label: Label
-var _pick_open: bool = false
 
 
 func _ready() -> void:
@@ -37,8 +36,7 @@ func _ready() -> void:
 	box.add_child(_player_label)
 	_refresh_player_label()
 	PlayerProfile.nickname_changed.connect(func(_name: String) -> void:
-		_refresh_player_label()
-		_ask_character_if_needed.call_deferred())
+		_refresh_player_label())
 
 	add_button(box, "Jugar", _on_play_pressed).grab_focus()
 	add_button(box, "Ranking", _on_ranking_pressed)
@@ -58,22 +56,6 @@ func _ready() -> void:
 	# Primera vez (o perfil borrado): se pide el nombre antes de jugar.
 	if not PlayerProfile.has_nickname():
 		_ask_nickname.call_deferred(true)
-	else:
-		_ask_character_if_needed.call_deferred()
-
-
-## Si este perfil todavía no eligió personaje, se abre la pantalla obligatoria (El Parcero / La Parcera).
-func _ask_character_if_needed() -> void:
-	if not is_inside_tree() or not PlayerProfile.has_nickname():
-		return
-	if preload("res://scripts/player/SkinUnlocks.gd").has_chosen():
-		return
-	if _pick_open:
-		return
-	_pick_open = true
-	var screen := CharacterPickScreen.new()
-	screen.tree_exited.connect(func() -> void: _pick_open = false)
-	ScreenManager.push_screen(screen)
 
 
 ## Muestra "Jugador: nombre" arriba de los botones.
@@ -93,9 +75,6 @@ func _on_change_name_pressed() -> void:
 func _on_play_pressed() -> void:
 	if not PlayerProfile.has_nickname():
 		_ask_nickname(true)
-		return
-	if not preload("res://scripts/player/SkinUnlocks.gd").has_chosen():
-		_ask_character_if_needed()   # sin personaje elegido no se puede jugar
 		return
 	ScreenManager.pause_enabled = true  # ya dentro del juego, Esc vuelve a abrir la pausa
 	get_tree().change_scene_to_file("res://scenes/LoreIntro.tscn")

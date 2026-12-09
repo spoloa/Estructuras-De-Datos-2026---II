@@ -48,9 +48,12 @@ const SFX := {
 const MUSIC := {
 	"menu": "res://assets/musica/menu.wav",
 	"game": "res://assets/musica/accion_terror.wav",
+	"game_alerta": "res://assets/musica/accion_alerta.wav",
 }
+## Canciones que se turnan durante la partida (una vez termina una, empieza otra distinta).
+const GAME_PLAYLIST: Array[String] = ["game", "game_alerta"]
 ## Volumen de cada música en dB (ajusta aquí si alguna suena muy fuerte).
-const MUSIC_VOLUME := {"menu": -6.0, "game": -3.0}
+const MUSIC_VOLUME := {"menu": -6.0, "game": -3.0, "game_alerta": -4.0}
 ## Cuántos efectos pueden sonar a la vez.
 const POOL_SIZE: int = 14
 ## Segundos mínimos entre dos veces el mismo efecto (evita que 10 disparos suenen como ruido).
@@ -62,6 +65,8 @@ var _last_played: Dictionary = {}
 var _music: AudioStreamPlayer
 var _music_name: String = ""
 var _music_tween: Tween
+## Lista de canciones que se turnan (vacía = la música se repite en bucle).
+var _playlist: Array[String] = []
 
 
 func _ready() -> void:
@@ -77,7 +82,11 @@ func _ready() -> void:
 	add_child(_music)
 	# La música es un bucle: al terminar vuelve a empezar (sirve para .wav y .mp3).
 	_music.finished.connect(func() -> void:
-		if _music_name != "":
+		if _music_name == "":
+			return
+		if _playlist.size() > 1:
+			_play_next_in_playlist()   # con lista: sigue la siguiente canción
+		else:
 			_music.play())
 
 
@@ -99,12 +108,19 @@ func play(sound: String, volume_db: float = 0.0, pitch_variation: float = 0.0, p
 
 ## Cambia la música con un fundido corto. Si ya suena esa, no hace nada.
 func play_music(music_name: String, fade_time: float = 0.6) -> void:
+	if not _playlist.has(music_name):
+		_playlist = []   # una música suelta (por ejemplo la del menú) cancela la lista
 	if music_name == _music_name and _music.playing:
 		return
 	var stream: AudioStream = _get_stream(music_name, MUSIC)
 	if stream == null:
 		return
 	_music_name = music_name
+	# En la lista cada canción suena UNA vez y pasa a la siguiente: si el .wav está importado en bucle
+	# se usa una copia sin bucle (así "finished" se emite y la lista avanza).
+	if _playlist.size() > 1 and stream is AudioStreamWAV and (stream as AudioStreamWAV).loop_mode != AudioStreamWAV.LOOP_DISABLED:
+		stream = stream.duplicate()
+		(stream as AudioStreamWAV).loop_mode = AudioStreamWAV.LOOP_DISABLED
 	if _music_tween != null:
 		_music_tween.kill()
 	_music_tween = create_tween()
@@ -115,6 +131,22 @@ func play_music(music_name: String, fade_time: float = 0.6) -> void:
 		_music.volume_db = -40.0
 		_music.play())
 	_music_tween.tween_property(_music, "volume_db", float(MUSIC_VOLUME.get(music_name, 0.0)), fade_time * 0.5)
+
+
+## Empieza a turnar las canciones de la lista (la primera ahora, y al terminar cada una pasa a la
+## siguiente en orden, repitiendo desde el inicio). Si ya suena una de la lista no la corta.
+func play_playlist(names: Array[String], fade_time: float = 0.6) -> void:
+	_playlist = names.duplicate()
+	if _playlist.is_empty():
+		return
+	if _music.playing and _playlist.has(_music_name):
+		return
+	play_music(_playlist[0], fade_time)
+
+
+func _play_next_in_playlist() -> void:
+	var i: int = _playlist.find(_music_name)
+	play_music(_playlist[(i + 1) % _playlist.size()], 0.8)
 
 
 ## Apaga la música con un fundido.

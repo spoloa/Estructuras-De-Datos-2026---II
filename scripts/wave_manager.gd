@@ -32,7 +32,9 @@ signal all_waves_completed
 ## Prioridad de aparición por tipo: mayor número = sale antes.
 ## El "chicle" NO está aquí: no se spawnea desde una oleada (nace al morir un BonBonBum y
 ## se registra con register_spawned_enemy), así que no necesita prioridad de aparición.
-const PRIORITY := {"chaser": 2, "shooter": 1, "tiger": 0, "bombombun": 2}
+const PRIORITY := {"chaser": 2, "shooter": 1, "tiger": 0, "bombombun": 2, "gasolinero": 1}
+## El Gasolinero se carga directo (no hace falta asignarlo en Main.tscn).
+const GASOLINERO_SCENE: PackedScene = preload("res://scenes/Gasolinero.tscn")
 
 ## Anti-atascos: cada STUCK_CHECK_INTERVAL segundos se revisa si algún enemigo lleva
 ## STUCK_SECONDS casi sin moverse estando lejos del jugador (atorado en una pared, por ejemplo).
@@ -203,6 +205,8 @@ func _spawn_enemy(type: String) -> void:
 		scene = bombombun_scene
 	elif type == "calvo":
 		scene = calvo_scene
+	elif type == "gasolinero":
+		scene = GASOLINERO_SCENE
 	if scene == null:
 		push_warning("WaveManager: falta una escena de enemigo")
 		return

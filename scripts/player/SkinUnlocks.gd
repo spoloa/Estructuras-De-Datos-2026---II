@@ -2,23 +2,25 @@ extends RefCounted
 ## Desbloqueo de personajes por misiones sencillas (se guarda por perfil en user://skins.cfg).
 ## No usa class_name a propósito (se carga con preload), igual que Skins.gd.
 ##
-## - "clasico" (El Parcero) y "parcera" (La Parcera) vienen desbloqueados y no llevan habilidad.
-## - Los demás se desbloquean al cumplir su misión. El progreso se acumula entre partidas.
+## - Solo "clasico" (El Parcero) viene desbloqueado y no lleva habilidad.
+## - Los demás (incluida La Parcera) se desbloquean al cumplir su misión; La Parcera es la más fácil. El progreso se acumula entre partidas.
 ##
-## Modos de una misión:
-##   "sum"  = se suma entre partidas (ej. "Usa 5 corazones").
-##   "max"  = cuenta el mejor valor logrado en UNA partida (ej. "Llega a 100 de XP en una partida").
+## TODAS las misiones se tienen que cumplir en UNA sola partida: el progreso cuenta lo que llevas en la
+## partida actual y se reinicia a 0 al empezar una partida nueva y al perder (reset_progress).
+## Una vez desbloqueado, el personaje queda desbloqueado para siempre.
 
 const SAVE_PATH := "user://skins.cfg"
-const DEFAULT_IDS: Array[String] = ["clasico", "parcera"]
+const DEFAULT_IDS: Array[String] = ["clasico"]
 
 ## skin -> misión. "goal" es la meta y "stat" el contador que la alimenta.
 const MISSIONS: Dictionary = {
-	"capucho": {"stat": "dashes_used", "goal": 10, "mode": "sum", "text": "Usa el dash 10 veces"},
-	"primera_linea": {"stat": "rooms_no_damage", "goal": 3, "mode": "max", "text": "Limpia 3 salas seguidas sin recibir daño"},
-	"medicina": {"stat": "hearts_used", "goal": 5, "mode": "sum", "text": "Usa 5 corazones"},
-	"hacker": {"stat": "keys_collected", "goal": 3, "mode": "sum", "text": "Recoge 3 pedazos de llave"},
-	"profesor": {"stat": "xp_run", "goal": 100, "mode": "max", "text": "Llega a 100 de XP en una partida"},
+	# La más fácil: el primer personaje que se desbloquea.
+	"parcera": {"stat": "enemies_killed", "goal": 10, "text": "Elimina 10 enemigos en una partida"},
+	"medicina": {"stat": "hearts_used", "goal": 8, "text": "Usa 8 corazones en una partida"},
+	"capucho": {"stat": "dashes_used", "goal": 25, "text": "Usa el dash 25 veces en una partida"},
+	"hacker": {"stat": "keys_collected", "goal": 5, "text": "Recoge los 5 pedazos de llave en una partida"},
+	"profesor": {"stat": "xp_run", "goal": 300, "text": "Llega a 300 de XP en una partida"},
+	"primera_linea": {"stat": "rooms_no_damage", "goal": 5, "text": "Limpia 5 salas seguidas sin recibir daño"},
 }
 
 
@@ -60,18 +62,20 @@ static func is_unlocked(skin_id: String) -> bool:
 	return bool(_load().get_value("unlocked", "%s/%s" % [_key(), skin_id], false))
 
 
-## ¿Ya eligió el personaje inicial este perfil? (sin elegir no se puede jugar)
-static func has_chosen() -> bool:
-	return bool(_load().get_value("chosen", _key(), false))
-
-
-static func mark_chosen() -> void:
+## Reinicia el progreso de las misiones de este perfil (al empezar una partida y al perder).
+## Los personajes ya desbloqueados se quedan desbloqueados.
+static func reset_progress() -> void:
 	var cfg := _load()
-	cfg.set_value("chosen", _key(), true)
+	var prefix := "%s/" % _key()
+	if cfg.has_section("progress"):
+		for k in cfg.get_section_keys("progress"):
+			if String(k).begins_with(prefix):
+				cfg.set_value("progress", k, 0)
 	cfg.save(SAVE_PATH)
 
 
-## Informa de un avance. Devuelve la lista de ids de personajes que se acaban de desbloquear.
+## Informa del progreso de la partida actual: 'value' es el total que llevas en esta partida
+## (no un incremento). Devuelve la lista de ids de personajes que se acaban de desbloquear.
 static func report(stat: String, value: int) -> Array[String]:
 	var unlocked_now: Array[String] = []
 	var cfg := _load()
@@ -84,12 +88,10 @@ static func report(stat: String, value: int) -> Array[String]:
 		if bool(cfg.get_value("unlocked", skey, false)):
 			continue
 		var pkey := "%s/%s" % [_key(), stat]
-		var old: int = int(cfg.get_value("progress", pkey, 0))
-		var now: int = old + value if String(m["mode"]) == "sum" else maxi(old, value)
-		if now != old:
-			cfg.set_value("progress", pkey, now)
+		if int(cfg.get_value("progress", pkey, 0)) != value:
+			cfg.set_value("progress", pkey, value)
 			changed = true
-		if now >= int(m["goal"]):
+		if value >= int(m["goal"]):
 			cfg.set_value("unlocked", skey, true)
 			unlocked_now.append(String(skin_id))
 			changed = true

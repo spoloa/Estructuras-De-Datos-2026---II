@@ -44,7 +44,7 @@ func _ready() -> void:
 	else:
 		_add_map_rotator()
 	ScoreManager.start_run()
-	AudioManager.play_music("game")
+	AudioManager.play_playlist(AudioManager.GAME_PLAYLIST)
 	wave_manager.enemy_killed.connect(ScoreManager.add_kill)
 	wave_manager.wave_started.connect(_on_wave_started)
 	wave_manager.wave_completed.connect(ScoreManager.add_wave_bonus)

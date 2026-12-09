@@ -16,6 +16,7 @@ const SKINS: Array[Dictionary] = [
 	},
 	{
 		"id": "parcera",
+		"ability": "PUNTERÍA: es muy hábil con la pistola, el arma con la que empieza: dispara 50 % más rápido y hace +1 de daño.",
 		"name": "LA PARCERA",
 		"desc": "Cabello castaño con lazo rosado, aretes dorados, camiseta negra, chaqueta blanca y pantalón beige. La pareja del Parcero.",
 		"sheet": "res://animations/sprites_jugador/player_parcera.png",

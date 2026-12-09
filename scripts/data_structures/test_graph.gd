@@ -142,8 +142,8 @@ func _test_boss_and_keys() -> void:
 func _test_enemy_scaler() -> void:
 	var easy := EnemyScaler.composition(1)
 	var hard := EnemyScaler.composition(10)
-	var easy_total: int = int(easy["chaser"]) + int(easy["shooter"]) + int(easy.get("tiger", 0))
-	var hard_total: int = int(hard["chaser"]) + int(hard["shooter"]) + int(hard.get("tiger", 0))
+	var easy_total: int = int(easy["chaser"]) + int(easy["shooter"]) + int(easy.get("tiger", 0)) + int(easy.get("gasolinero", 0))
+	var hard_total: int = int(hard["chaser"]) + int(hard["shooter"]) + int(hard.get("tiger", 0)) + int(hard.get("gasolinero", 0))
 	_check(hard_total > easy_total, "más enemigos en las salas difíciles (%d vs %d)" % [easy_total, hard_total])
 	_check(not easy.has("tiger") and hard.has("tiger"), "los tigres aparecen solo lejos del inicio")
 	_check(not easy.has("bombombun") and hard.has("bombombun"), "el BonBonBum sale en salas difíciles, no en la dificultad 1")

@@ -144,7 +144,15 @@ static func composition(dificultad: int, key_room: bool = false, room_seed: int 
 		if rng.randf() < calvo_chance:
 			calvos = 1
 
+	# Gasolinero (línea de fuego): desde la dificultad 2, tomando el lugar de algunos perseguidores
+	# para no inflar el total de la sala. A d=1 no aparece (test_graph usa composition(1) sin él).
+	var gasolineros: int = 0
+	if d >= 2:
+		gasolineros = mini(maxi(0, roundi((d - 1) * 0.5)), maxi(0, chasers - 1))
+		chasers -= gasolineros
 	var wave: Dictionary = {"chaser": chasers, "shooter": shooters}
+	if gasolineros > 0:
+		wave["gasolinero"] = gasolineros
 	if tigers > 0:
 		wave["tiger"] = tigers
 	if bombombuns > 0:
