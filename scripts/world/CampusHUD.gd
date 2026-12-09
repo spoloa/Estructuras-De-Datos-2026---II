@@ -502,7 +502,7 @@ class MiniMap extends Control:
 			["Inicio", COL_INICIO, "inicio"],
 			["Combate", COL_COMBATE, ""],
 			["Llave", COL_LLAVE, "key"],
-			["Jefe", COL_JEFE, "boss"],
+			["Salida", COL_JEFE, "boss"],
 			["Limpiada", COL_LIMPIADA, ""],
 			["No visitada", COL_DESCONOCIDA, "dim"],
 		]

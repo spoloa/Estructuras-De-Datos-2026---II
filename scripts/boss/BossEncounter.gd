@@ -154,7 +154,7 @@ func _on_phase_changed(phase: int) -> void:
 	elif phase == 3:
 		# La tanqueta cayó: llega el jefe aéreo. La barra sigue enlazada a la tanqueta (que reenvía
 		# las señales del jefe aéreo), así que no hay que recablear nada.
-		_announce("¡LLEGA EL HELICÓPTERO DEL TIGRE MILITAR!", Color(0.5, 0.85, 0.45))
+		_announce("ENFRENTATE al que ruge y muerde", Color(0.5, 0.85, 0.45))
 
 
 func _on_boss_defeated() -> void:

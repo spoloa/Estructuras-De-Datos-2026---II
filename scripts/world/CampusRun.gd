@@ -359,7 +359,7 @@ func _begin_boss() -> void:
 	_hud.enter_boss_mode()
 	var hud: Node = get_tree().get_first_node_in_group("hud")
 	if hud != null and hud.has_method("set_wave_panel"):
-		hud.set_wave_panel("JEFE", "¡TANQUETA!")
+		hud.set_wave_panel("SALIDA", "¡TANQUETA!")
 	if _boss != null:
 		_boss.start_boss_fight()
 	else:

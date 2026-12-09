@@ -36,5 +36,5 @@ func tipo_texto() -> String:
 		Tipo.LLAVE:
 			return "Pedazo de llave"
 		Tipo.JEFE:
-			return "Jefe"
+			return "Salida"
 	return "Combate"
