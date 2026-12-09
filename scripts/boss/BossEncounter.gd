@@ -95,19 +95,20 @@ func _build_overlay() -> void:
 	_layer.add_child(_banner)
 
 
-## Mensaje grande y centrado sobre un fondo oscuro que se desvanece.
+## Mensaje del jefe en cuadro de diálogo estilo Undertale (ver DialogBox), sobre un fondo que se oscurece.
+## Cada párrafo de 'intro_message' (separados por una línea en blanco) es una línea del diálogo.
 func _show_message() -> void:
 	AudioManager.play("wave_clear")
-	_banner.text = intro_message
-	_banner.offset_top = 0.0
-	_banner.offset_bottom = 0.0
-	_banner.add_theme_font_size_override("font_size", 46)
 	var tween := create_tween()
 	tween.tween_property(_black, "modulate:a", 0.55, 0.5)
-	tween.parallel().tween_property(_banner, "modulate:a", 1.0, 0.5)
-	tween.tween_interval(message_seconds)
-	tween.tween_property(_banner, "modulate:a", 0.0, 0.4)
 	await tween.finished
+	if not is_inside_tree():
+		return
+	var lines: Array = []
+	for part in intro_message.split("\n\n", false):
+		lines.append(part.strip_edges())
+	var box := DialogBox.play(self, lines, Color(1.0, 0.45, 0.35))
+	await box.finished
 
 
 func _fade(target_alpha: float, seconds: float) -> void:

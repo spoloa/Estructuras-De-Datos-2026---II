@@ -155,6 +155,16 @@ func _start_run() -> void:
 		_background.visible = false
 	MapBlockers.clear(_main)
 	await _enter_room(CampusData.START_ID, Vector2i.ZERO)
+	if not is_inside_tree():
+		return
+	# Diálogo de arranque (estilo Undertale), justo después de la intro del lore. Edita los textos aquí.
+	var intro_box := DialogBox.play(self, [
+		"Uff... tengo la re hambre.",
+		"Voy a darme un bote por la U a ver qué encuentro para comer.",
+	])
+	await intro_box.finished
+	if not is_inside_tree():
+		return
 	_hud.show_message("¡BIENVENIDO A LA UNAL!", Color(0.95, 0.9, 0.75))
 
 
@@ -542,12 +552,20 @@ func _on_key_collected(piece: KeyPiece, room: RoomData) -> void:
 	# Nombre de la provisión recogida (alineado con KeyPiece.SNACK_TEXTURES por snack_index).
 	var idx: int = clampi(piece.snack_index, 0, KeyPiece.SNACK_NAMES.size() - 1)
 	var nombre: String = KeyPiece.SNACK_NAMES[idx]
+	_hud.refresh()
 	if keys >= KEYS_REQUIRED:
-		# Último snack: avisa lo que conseguiste y que ya puede ir a la Salida.
+		# Último snack: el personaje dice su frase (diálogo estilo Undertale) y luego se avisa
+		# que ya puede ir a la Salida. Edita los textos aquí.
+		var done_box := DialogBox.play(self, [
+			"¡Uff, severa moncha!",
+			"Ya me voy a la casa.",
+		])
+		await done_box.finished
+		if not is_inside_tree():
+			return
 		_hud.show_message("¡CONSEGUISTE %s! (%d/%d) Ve a la Salida" % [nombre, keys, KEYS_REQUIRED], Color(1.0, 0.85, 0.3))
 	else:
 		_hud.show_message("¡CONSEGUISTE %s! (%d/%d)" % [nombre, keys, KEYS_REQUIRED], Color(1.0, 0.85, 0.3))
-	_hud.refresh()
 
 
 ## Salas limpiadas / total de salas de combate, para el panel del HUD.
