@@ -277,6 +277,7 @@ animations = [{
 }]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_5xvxx"]
+radius = 52.0
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_84d1p"]
 
@@ -287,7 +288,7 @@ swarm_scene = ExtResource("2_io5ms")
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=1389168229]
 texture_filter = 1
 position = Vector2(0, 1)
-scale = Vector2(0.05, 0.05)
+scale = Vector2(0.24, 0.24)
 sprite_frames = SubResource("SpriteFrames_x4bym")
 animation = &"spawn"
 frame_progress = 0.09609685
@@ -303,5 +304,6 @@ scale = Vector2(50, 50)
 shape = SubResource("CircleShape2D_84d1p")
 
 [node name="HealthBar" type="ProgressBar" parent="." unique_id=982708949]
+offset_top = -112.0
 offset_right = 4.0
-offset_bottom = 27.0
+offset_bottom = -92.0
