@@ -84,6 +84,7 @@ func setup(main: Node, wave_manager: WaveManager, player: Player, boss: BossEnco
 	_black.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	layer.add_child(_black)
 
+	add_to_group("campus_run")
 	_hud = CampusHUD.new()
 	add_child(_hud)
 	_hud.bind(graph)
@@ -171,12 +172,18 @@ func _start_run() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	# Depuración: F9 da los 5 pedazos de llave (solo desde el editor).
 	if OS.is_debug_build() and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F9:
-		keys = KEYS_REQUIRED
-		# Marca los 5 índices 0..4 como recogidos (todos los iconos encendidos), no solo "count=5".
-		collected_snacks = [0, 1, 2, 3, 4]
-		_hud.set_snacks_collected(collected_snacks, KEYS_REQUIRED)
-		_refresh_door_states()
+		grant_all_snacks()
 		_hud.show_message("[DEBUG] 5 pedazos de llave")
+
+
+## Da los 5 snacks de golpe (HUD 5/5 y puertas abiertas). Lo usan F9 y los trucos que saltan al jefe.
+## No cuenta para las misiones de desbloqueo.
+func grant_all_snacks() -> void:
+	keys = KEYS_REQUIRED
+	collected_snacks = [0, 1, 2, 3, 4]
+	_hud.set_snacks_collected(collected_snacks, KEYS_REQUIRED)
+	_hud.refresh()
+	_refresh_door_states()
 
 
 # ------------------------------------------------------------------ entrar a una sala

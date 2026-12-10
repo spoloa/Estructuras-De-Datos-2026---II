@@ -770,6 +770,9 @@ func _activate_cheat() -> void:
 	print("[TRUCO] ", mensaje)
 
 func _jump_to_boss() -> void:
+	var run: Node = get_tree().get_first_node_in_group("campus_run")
+	if run != null and run.has_method("grant_all_snacks"):
+		run.grant_all_snacks()
 	var wm = get_tree().get_first_node_in_group("wave_manager")
 	if wm != null and wm.has_method("skip_to_boss_wave"):
 		wm.skip_to_boss_wave()
@@ -781,6 +784,9 @@ func _jump_to_boss() -> void:
 ## Truco "tanqueta": si el jefe ya salió, se salta a su fase 2 (sin agentes); si no, primero se salta a la
 ## oleada del jefe y en cuanto aparece la tanqueta se salta su fase de agentes.
 func _jump_to_tank_phase() -> void:
+	var run: Node = get_tree().get_first_node_in_group("campus_run")
+	if run != null and run.has_method("grant_all_snacks"):
+		run.grant_all_snacks()
 	ComboPopup.spawn(get_tree().current_scene, global_position + Vector2(0, -60), "¡DIRECTO A LA TANQUETA!", Color.ORANGE, 30)
 	AudioManager.play("combo", 0.0, 0.0, 1.5)
 	var tank: TankBoss = get_tree().get_first_node_in_group("boss") as TankBoss
